@@ -2079,6 +2079,7 @@
   function updateHero(sites) {
     const mapSites = sites
       .filter(s => s.status === 'active' || s.status === 'contracted' || s.status === 'pre' || s.status === 'plan')
+      .filter(s => !(s.steps && s.steps.length > 0 && s.steps.every(st => st.status === 'done')))
       .sort((a, b) => getSiteStartKey(a).localeCompare(getSiteStartKey(b)));
     const countEl = document.getElementById('mapSiteCount');
     const chipsEl = document.getElementById('mapChips');
