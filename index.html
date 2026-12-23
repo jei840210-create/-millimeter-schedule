@@ -2424,15 +2424,19 @@
       ie.querySelector('#ieSaveBtn').addEventListener('click', () => {
         const name = ie.querySelector('#ieName').value.trim();
         if (!name) { showToast('현장명을 입력해 주세요.'); return; }
+        const oldStart = parsePeriodToDates(site.period, site.year).start;
+        const newStart = ie.querySelector('#ieStart').value;
+        const newEnd = ie.querySelector('#ieEnd').value;
         const prevRaw = localStorage.getItem('sitemeta:' + site.id);
         const prevMeta = prevRaw ? JSON.parse(prevRaw) : {};
+        const nextYear = newStart ? Number(newStart.slice(0, 4)) : (Number(ie.querySelector('#ieYear').value) || 2026);
         const patch = {
           ...prevMeta,
           name,
           brand: ie.querySelector('#ieBrand').value.trim() || '기타',
-          year: Number(ie.querySelector('#ieYear').value) || 2026,
+          year: nextYear,
           manager: ie.querySelector('#ieManager').value.trim() || '정인용 실장',
-          period: formatPeriodFromDates(ie.querySelector('#ieStart').value, ie.querySelector('#ieEnd').value),
+          period: formatPeriodFromDates(newStart, newEnd),
           address: ie.querySelector('#ieAddress').value.trim(),
           totalAmount: parseNumInput(ie.querySelector('#ieTotal').value),
           deposit: parseNumInput(ie.querySelector('#ieDeposit').value),
@@ -2443,8 +2447,48 @@
         const note = ie.querySelector('#ieNote').value.trim();
         localStorage.setItem('sitemeta:' + site.id, JSON.stringify(patch));
         localStorage.setItem('note:' + site.id, note);
+
+        let shifted = false;
+        if (oldStart && newStart && oldStart !== newStart) {
+          const oldD = new Date(oldStart + 'T00:00:00');
+          const newD = new Date(newStart + 'T00:00:00');
+          const deltaDays = Math.round((newD - oldD) / 86400000);
+          if (!isNaN(deltaDays) && deltaDays !== 0) {
+            const shiftStr = (str, baseYear) => {
+              const ds = expandDates(str, baseYear);
+              if (!ds || !ds.length) return str;
+              const sd = new Date(ds[0] + 'T00:00:00');
+              const ed = new Date(ds[ds.length - 1] + 'T00:00:00');
+              sd.setDate(sd.getDate() + deltaDays);
+              ed.setDate(ed.getDate() + deltaDays);
+              const fmt = d => `${d.getMonth() + 1}/${d.getDate()}`;
+              return ds.length === 1 ? fmt(sd) : `${fmt(sd)}~${fmt(ed)}`;
+            };
+            site.steps.forEach(st => {
+              if (!st.cid && st.origIdx !== undefined && st.date && st.date !== '미정') {
+                const k = `step:${site.id}:${st.origIdx}`;
+                let cur = {};
+                try { const r = localStorage.getItem(k); if (r) cur = JSON.parse(r); } catch {}
+                const nextDate = shiftStr(st.date, site.year);
+                localStorage.setItem(k, JSON.stringify({ ...cur, date: nextDate }));
+              }
+            });
+            try {
+              const cRaw = localStorage.getItem('customsteps:' + site.id);
+              if (cRaw) {
+                const list = JSON.parse(cRaw);
+                const updated = list.map(cs => ({
+                  ...cs,
+                  date: (cs.date && cs.date !== '미정') ? shiftStr(cs.date, site.year) : cs.date
+                }));
+                localStorage.setItem('customsteps:' + site.id, JSON.stringify(updated));
+              }
+            } catch {}
+            shifted = true;
+          }
+        }
         inlineEditSiteId = null;
-        showToast(`'${name}' 현장 정보를 저장했어요.`);
+        showToast(shifted ? `'${name}' 정보와 공정표 날짜를 함께 옮겼어요.` : `'${name}' 현장 정보를 저장했어요.`);
         render();
       });
     }
