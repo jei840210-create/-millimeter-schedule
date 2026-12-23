@@ -1492,6 +1492,11 @@
   </nav>
 
   <main id="app" style="display:flex;flex-direction:column;gap:12px;min-width:0;"></main>
+  <div class="btn-row two" style="margin-top:12px;">
+    <button class="btn" id="backupBtn" type="button">백업 저장</button>
+    <button class="btn" id="restoreBtn" type="button">백업 불러오기</button>
+    <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+  </div>
 </div>
 
 <!-- Step Edit Sheet -->
@@ -1888,9 +1893,10 @@
   let selectedSiteId = null;
   let ledgerYear = 'all';
   let selectedWorker = sessionStorage.getItem(UI_WORKER_KEY) || '진영전기';
-  let calYear = 2026;
-  let calMonth = 11; // 1-12
-  let calSelectedDay = 15;
+  const NOW = new Date();
+  let calYear = NOW.getFullYear();
+  let calMonth = NOW.getMonth() + 1; // 1-12
+  let calSelectedDay = NOW.getDate();
   let calViewMode = 'gantt'; // 'gantt' | 'month'
   let editingRef = null;
   let editingStatus = 'wait';
@@ -2958,8 +2964,8 @@
         initScroll = Number(saved);
       } else if (rowItems.length) {
         const latestMin = Math.min(...rowItems.map(r => r.minIdx));
-        const novIdx = ganttYear === 2026 ? (monthStartIdx[11] ?? latestMin) : latestMin;
-        initScroll = Math.max(0, (ganttYear === 2026 ? novIdx : latestMin) * cellW - 8);
+        const curIdx = ganttYear === NOW.getFullYear() ? (monthStartIdx[NOW.getMonth() + 1] ?? latestMin) : latestMin;
+        initScroll = Math.max(0, curIdx * cellW - 8);
       } else {
         initScroll = 0;
       }
@@ -3006,7 +3012,8 @@
     for (let d = 1; d <= lastDay; d++) {
       const key = `${calYear}-${String(calMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
       const items = dayMap[key] || [];
-      const isToday = (calYear === 2026 && calMonth === 12 && d === 23);
+      const now = new Date();
+      const isToday = (calYear === now.getFullYear() && calMonth === now.getMonth() + 1 && d === now.getDate());
       const isSel = (d === calSelectedDay);
       const dots = items.slice(0, 4).map(it => {
         const cls = it.step.status === 'ready' ? 'status-ready' : (it.step.status === 'done' ? 'status-done' : '');
@@ -3589,6 +3596,48 @@
   });
 
   render();
+})();
+</script>
+<script>
+(() => {
+  const isAppKey = k => k === 'custom_site_ids' ||
+    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid):/.test(k);
+  const snapshot = () => Object.fromEntries(
+    Object.keys(localStorage).filter(isAppKey).map(k => [k, localStorage.getItem(k)]));
+  const write = data => {
+    Object.keys(snapshot()).forEach(k => localStorage.removeItem(k));
+    Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
+  };
+  const file = document.getElementById('restoreFile');
+
+  document.getElementById('backupBtn').addEventListener('click', () => {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const blob = new Blob([JSON.stringify({ app: 'millimeter', data: snapshot() }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `밀리미터_백업_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  document.getElementById('restoreBtn').addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    let data;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== 'millimeter' || !j.data || !Object.entries(j.data).every(([k, v]) => isAppKey(k) && typeof v === 'string')) throw 0;
+      data = j.data;
+    } catch { alert('밀리미터 백업 파일이 아니에요.'); return; }
+    if (!confirm('지금 저장된 내용을 지우고 백업 파일 내용으로 바꿀까요?')) return;
+    const before = snapshot();
+    try { write(data); } catch { write(before); alert('불러오지 못했어요. 기존 내용은 그대로예요.'); return; }
+    location.reload();
+  });
 })();
 </script>
 </body>
