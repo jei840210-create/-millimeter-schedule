@@ -2015,6 +2015,54 @@
     };
   }
 
+  function parsePeriodToDates(period, fallbackYear) {
+    const fy = Number(fallbackYear) || new Date().getFullYear();
+    const s = String(period || '').trim();
+    const m = s.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})\s*~\s*(?:(\d{4})[.\-/])?(\d{1,2})[.\-/](\d{1,2})/);
+    if (m) {
+      const y1 = m[1], m1 = String(m[2]).padStart(2, '0'), d1 = String(m[3]).padStart(2, '0');
+      const y2 = m[4] || y1, m2 = String(m[5]).padStart(2, '0'), d2 = String(m[6]).padStart(2, '0');
+      return { start: `${y1}-${m1}-${d1}`, end: `${y2}-${m2}-${d2}` };
+    }
+    const m2 = s.match(/(\d{1,2})[.\-/](\d{1,2})\s*~\s*(\d{1,2})[.\-/](\d{1,2})/);
+    if (m2) {
+      return {
+        start: `${fy}-${String(m2[1]).padStart(2, '0')}-${String(m2[2]).padStart(2, '0')}`,
+        end: `${fy}-${String(m2[3]).padStart(2, '0')}-${String(m2[4]).padStart(2, '0')}`
+      };
+    }
+    const single = s.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+    if (single) {
+      const d = `${single[1]}-${String(single[2]).padStart(2, '0')}-${String(single[3]).padStart(2, '0')}`;
+      return { start: d, end: d };
+    }
+    return { start: '', end: '' };
+  }
+
+  function formatPeriodFromDates(startIso, endIso) {
+    if (!startIso && !endIso) return '일정 미정';
+    const s = startIso || endIso;
+    const e = endIso || startIso;
+    const sd = new Date(s + 'T00:00:00');
+    const ed = new Date(e + 'T00:00:00');
+    if (isNaN(sd) || isNaN(ed)) return s === e ? s : `${s}~${e}`;
+    const p2 = n => String(n).padStart(2, '0');
+    const sStr = `${sd.getFullYear()}.${p2(sd.getMonth() + 1)}.${p2(sd.getDate())}`;
+    const eStr = sd.getFullYear() === ed.getFullYear()
+      ? `${p2(ed.getMonth() + 1)}.${p2(ed.getDate())}`
+      : `${ed.getFullYear()}.${p2(ed.getMonth() + 1)}.${p2(ed.getDate())}`;
+    const days = Math.max(1, Math.round((ed - sd) / 86400000) + 1);
+    return s === e ? `${sStr} (1일)` : `${sStr}~${eStr} (${days}일)`;
+  }
+
+  function updatePeriodPreview(startId, endId, previewId) {
+    const se = document.getElementById(startId);
+    const ee = document.getElementById(endId);
+    const pe = document.getElementById(previewId);
+    if (!pe) return;
+    pe.textContent = '표시 기간: ' + formatPeriodFromDates(se ? se.value : '', ee ? ee.value : '');
+  }
+
   function getSiteStartKey(s) {
     const first = s.steps && s.steps.length ? expandDates(s.steps[0].date, s.year)[0] : null;
     if (first) return first;
