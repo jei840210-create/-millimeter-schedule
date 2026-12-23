@@ -917,6 +917,16 @@
     color: var(--text);
   }
   .gantt-day.wknd b { color: var(--bad); }
+  .gantt-day.is-today b {
+    background: #2563EB;
+    color: #FFFFFF;
+    border-radius: 999px;
+    padding: 1px 5px;
+  }
+  .gantt-day.is-today span {
+    color: #2563EB;
+    font-weight: 700;
+  }
   .gantt-track {
     position: relative;
     height: 62px;
@@ -2692,7 +2702,8 @@
     return out;
   }
 
-  let ganttYear = Number(sessionStorage.getItem('mm_gantt_year')) || 2026;
+  let ganttYear = new Date().getFullYear();
+  let mmGanttFirstOpen = true;
   let pendingGanttScroll = null;
 
   function renderGantt(sites) {
@@ -2761,7 +2772,7 @@
               ${monthGroups.map(g => `<div class="gantt-month-span" style="flex:0 0 ${g.count * cellW}px;width:${g.count * cellW}px"><span class="gantt-month-label">${g.count >= 4 ? g.label : g.short}</span></div>`).join('')}
             </div>
             <div class="gantt-dates">
-              ${days.map(x => `<div class="gantt-day ${(x.dow===0||x.dow===6)?'wknd':''}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`).join('')}
+              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => `<div class="gantt-day ${(x.dow===0||x.dow===6)?'wknd':''} ${x.key===_tk?'is-today':''}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`).join(''); })()}
             </div>
             <div id="ganttTracks"></div>
           </div>
@@ -2957,11 +2968,20 @@
       });
     }, { passive: true });
 
-    // Determine initial horizontal scroll: explicit jump > saved scroll for this year > active month (Nov for 2026)
     let initScroll = null;
     if (pendingGanttScroll !== null) {
       initScroll = pendingGanttScroll;
       pendingGanttScroll = null;
+      mmGanttFirstOpen = false;
+    } else if (mmGanttFirstOpen) {
+      mmGanttFirstOpen = false;
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+      const todayIdx = dayIndex[todayKey];
+      const latestMin = rowItems.length ? Math.min(...rowItems.map(r => r.minIdx)) : 0;
+      const targetIdx = todayIdx !== undefined ? Math.max(0, todayIdx - 1) : (ganttYear === now.getFullYear() ? (monthStartIdx[now.getMonth()+1] ?? latestMin) : latestMin);
+      initScroll = Math.max(0, targetIdx * cellW - 8);
+      sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(initScroll));
     } else {
       const saved = sessionStorage.getItem('mm_gantt_scroll_' + ganttYear);
       if (saved !== null) {
@@ -2983,10 +3003,17 @@
   }
 
   function wrap_gantt_init(card, scrollEl, initScroll, updateVisibleRows) {
+    const target = initScroll || 0;
     requestAnimationFrame(() => {
-      scrollEl.scrollLeft = initScroll || 0;
+      scrollEl.scrollLeft = target;
       updateVisibleRows();
     });
+    setTimeout(() => {
+      if (Math.abs((scrollEl.scrollLeft || 0) - target) > 4) {
+        scrollEl.scrollLeft = target;
+        updateVisibleRows();
+      }
+    }, 90);
   }
 
   function renderCalendar(sites) {
