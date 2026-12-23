@@ -1674,6 +1674,50 @@
   </div>
 </div>
 
+<div class="sheet-backdrop" id="memoSheet" role="dialog" aria-modal="true" aria-labelledby="memoSheetTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="memoSheetTitle">비고 · 할 일 추가</h2>
+      <button class="icon-btn" id="closeMemoSheet" type="button" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="field">
+      <label for="memoTitle">할 일 / 내용</label>
+      <input class="input-field" id="memoTitle" type="text" placeholder="예: 견적 미팅, 자재 발주, 미수금 확인">
+    </div>
+    <div class="field-2">
+      <div class="field">
+        <label for="memoStart">시작일</label>
+        <input class="input-field" id="memoStart" type="date">
+      </div>
+      <div class="field">
+        <label for="memoEnd">종료일</label>
+        <input class="input-field" id="memoEnd" type="date">
+      </div>
+    </div>
+    <div class="field">
+      <label>막대 색상</label>
+      <div class="color-dot-row" id="memoColorRow"></div>
+    </div>
+    <div class="field">
+      <label for="memoDetail">메모</label>
+      <textarea class="textarea-field" id="memoDetail" rows="2" placeholder="필요한 메모를 자유롭게 적어 두세요"></textarea>
+    </div>
+    <div class="btn-row two">
+      <button class="btn" id="memoDeleteBtn" type="button" style="display:none;color:#B91C1C;border:1px solid #FCA5A5;background:#FEF2F2;">삭제</button>
+      <button class="btn primary" id="memoSaveBtn" type="button" style="width:100%;">저장</button>
+    </div>
+    <div id="memoDeleteConfirm" style="display:none;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:#FEF2F2;border:1px solid #FCA5A5;margin-top:8px;">
+      <div style="font-size:13px;font-weight:700;color:#991B1B;">이 비고 일정을 삭제할까요?</div>
+      <div class="btn-row two">
+        <button class="btn" id="memoDelCancelBtn" type="button">그대로 두기</button>
+        <button class="btn" id="memoDelConfirmBtn" type="button" style="background:#DC2626;color:#FFFFFF;">삭제 확정</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -2892,6 +2936,48 @@
     const visCountEl = card.querySelector('#ganttVisibleCount');
     const rowItems = [];
 
+    // Always-visible top "비고 +" row directly under dates
+    const memoLr = document.createElement('div');
+    memoLr.className = 'gantt-left-row';
+    memoLr.style.cssText = 'height:46px;border-bottom:1px solid rgb(127 127 127 / .16);background:var(--fill);';
+    const memoMain = document.createElement('div');
+    memoMain.className = 'gantt-left-main';
+    memoMain.innerHTML = `<span class="gn" style="color:var(--text);">비고</span><span class="gp">할 일·메모</span>`;
+    const memoAddBtn = document.createElement('button');
+    memoAddBtn.className = 'gantt-add-mini';
+    memoAddBtn.type = 'button';
+    memoAddBtn.textContent = '+';
+    memoAddBtn.title = '비고 · 할 일 추가';
+    memoAddBtn.addEventListener('click', (e) => { e.stopPropagation(); openMemoSheet(null); });
+    memoLr.appendChild(memoMain);
+    memoLr.appendChild(memoAddBtn);
+    leftRows.appendChild(memoLr);
+
+    const memoTr = document.createElement('div');
+    memoTr.className = 'gantt-track';
+    memoTr.style.cssText = 'height:46px;border-bottom:1px solid rgb(127 127 127 / .16);background-image:' + gridBg + ';background-size:' + cellW + 'px 100%;background-repeat:repeat-x;';
+    const ganttMemos = getGanttMemos();
+    ganttMemos.forEach(mm => {
+      const sIso = mm.start || '';
+      const eIso = mm.end || sIso;
+      const i0 = dayIndex[sIso];
+      const i1 = dayIndex[eIso];
+      if (i0 === undefined && i1 === undefined) return;
+      const sIdx = i0 !== undefined ? i0 : 0;
+      const eIdx = i1 !== undefined ? i1 : totalDays - 1;
+      if (eIdx < sIdx) return;
+      const barW = (eIdx - sIdx + 1) * cellW - 1;
+      const mseg = document.createElement('button');
+      mseg.className = 'gantt-seg';
+      mseg.type = 'button';
+      mseg.style.cssText = `top:6px;height:34px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || '#0F766E'};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
+      mseg.textContent = mm.title || '비고';
+      mseg.title = `${mm.title || '비고'}${mm.memo ? ' · ' + mm.memo : ''}`;
+      mseg.addEventListener('click', () => openMemoSheet(mm));
+      memoTr.appendChild(mseg);
+    });
+    tracks.appendChild(memoTr);
+
     card.querySelectorAll('[data-gy]').forEach(b => {
       b.addEventListener('click', () => {
         ganttYear = Number(b.dataset.gy);
@@ -3756,6 +3842,84 @@
   });
   document.getElementById('closeClaimsSheet').addEventListener('click', () => claimsSheet.classList.remove('open'));
   claimsSheet.addEventListener('click', e => { if (e.target === claimsSheet) claimsSheet.classList.remove('open'); });
+  // Gantt "비고" memo sheet
+  const GANTT_MEMOS_KEY = 'gantt_memos';
+  const MEMO_COLORS = ['#0F766E','#2563EB','#D97706','#DC2626','#7C3AED','#475569'];
+  let editingMemoId = null;
+  let editingMemoColor = '#0F766E';
+  function getGanttMemos() {
+    try {
+      const raw = localStorage.getItem(GANTT_MEMOS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  }
+  function saveGanttMemos(list) {
+    localStorage.setItem(GANTT_MEMOS_KEY, JSON.stringify(list));
+  }
+  const memoSheet = document.getElementById('memoSheet');
+  function renderMemoColors() {
+    const row = document.getElementById('memoColorRow');
+    if (!row) return;
+    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot ${c===editingMemoColor?'active':''}" type="button" data-mc="${c}" style="background:${c};" aria-label="${c}"></button>`).join('');
+    row.querySelectorAll('[data-mc]').forEach(b => {
+      b.addEventListener('click', () => {
+        editingMemoColor = b.dataset.mc;
+        renderMemoColors();
+      });
+    });
+  }
+  function openMemoSheet(mm) {
+    const n = new Date();
+    const p2 = x => String(x).padStart(2, '0');
+    const todayIso = `${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`;
+    editingMemoId = mm ? mm.id : null;
+    editingMemoColor = (mm && mm.color) ? mm.color : '#0F766E';
+    document.getElementById('memoSheetTitle').textContent = mm ? '비고 · 할 일 수정' : '비고 · 할 일 추가';
+    document.getElementById('memoTitle').value = mm ? (mm.title || '') : '';
+    document.getElementById('memoStart').value = mm ? (mm.start || todayIso) : todayIso;
+    document.getElementById('memoEnd').value = mm ? (mm.end || mm.start || todayIso) : todayIso;
+    document.getElementById('memoDetail').value = mm ? (mm.memo || '') : '';
+    document.getElementById('memoDeleteBtn').style.display = mm ? 'inline-flex' : 'none';
+    document.getElementById('memoDeleteConfirm').style.display = 'none';
+    renderMemoColors();
+    memoSheet.classList.add('open');
+  }
+  document.getElementById('closeMemoSheet').addEventListener('click', () => memoSheet.classList.remove('open'));
+  memoSheet.addEventListener('click', e => { if (e.target === memoSheet) memoSheet.classList.remove('open'); });
+  document.getElementById('memoSaveBtn').addEventListener('click', () => {
+    const title = document.getElementById('memoTitle').value.trim();
+    const start = document.getElementById('memoStart').value;
+    const end = document.getElementById('memoEnd').value || start;
+    const memo = document.getElementById('memoDetail').value.trim();
+    if (!title) { showToast('할 일 내용을 입력해 주세요.'); return; }
+    if (!start) { showToast('시작일을 골라 주세요.'); return; }
+    const list = getGanttMemos();
+    if (editingMemoId) {
+      const idx = list.findIndex(x => x.id === editingMemoId);
+      if (idx >= 0) list[idx] = { ...list[idx], title, start, end: end < start ? start : end, color: editingMemoColor, memo };
+    } else {
+      list.push({ id: 'gm-' + Date.now(), title, start, end: end < start ? start : end, color: editingMemoColor, memo });
+    }
+    saveGanttMemos(list);
+    memoSheet.classList.remove('open');
+    showToast(editingMemoId ? `'${title}' 비고를 수정했어요.` : `'${title}' 비고를 추가했어요.`);
+    render();
+  });
+  document.getElementById('memoDeleteBtn').addEventListener('click', () => {
+    document.getElementById('memoDeleteConfirm').style.display = 'flex';
+  });
+  document.getElementById('memoDelCancelBtn').addEventListener('click', () => {
+    document.getElementById('memoDeleteConfirm').style.display = 'none';
+  });
+  document.getElementById('memoDelConfirmBtn').addEventListener('click', () => {
+    if (!editingMemoId) return;
+    const list = getGanttMemos().filter(x => x.id !== editingMemoId);
+    saveGanttMemos(list);
+    memoSheet.classList.remove('open');
+    showToast('비고 일정을 삭제했어요.');
+    render();
+  });
+
   updateClaimBadge();
 
   // Tab switcher
@@ -3773,7 +3937,7 @@
 </script>
 <script>
 (() => {
-  const isAppKey = k => k === 'custom_site_ids' ||
+  const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
     /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid):/.test(k);
   const snapshot = () => Object.fromEntries(
     Object.keys(localStorage).filter(isAppKey).map(k => [k, localStorage.getItem(k)]));
