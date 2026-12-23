@@ -1463,7 +1463,7 @@
     </div>
     <div class="map-chips" id="mapChips" role="tablist" aria-label="지도 현장 선택"></div>
     <div class="map-frame-wrap">
-      <iframe id="siteMapFrame" title="현장 위치 지도" src="https://maps.google.com/maps?q=37.652241,126.777611&z=14&output=embed"></iframe>
+      <iframe id="siteMapFrame" title="현장 위치 지도" src="https://www.openstreetmap.org/export/embed.html?bbox=126.769611,37.647241,126.785611,37.657241&amp;layer=mapnik&amp;marker=37.652241,126.777611"></iframe>
     </div>
     <div class="map-meta">
       <button class="map-addr-btn" id="mapAddrText" type="button">현장을 선택해 주세요</button>
@@ -1989,8 +1989,12 @@
     'c-1798005469335': { address: '충남 천안시 (천안 CGV 일대)', lat: 36.813585, lng: 127.141690 }
   };
 
+  function osmEmbedUrl(lat, lng) {
+    const dLon = 0.008, dLat = 0.005;
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${(lng - dLon).toFixed(6)},${(lat - dLat).toFixed(6)},${(lng + dLon).toFixed(6)},${(lat + dLat).toFixed(6)}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  }
   let activeMapSiteId = sessionStorage.getItem('mm_map_site') || 'wooji-ilsan-2611';
-  let lastRenderedMapSrc = 'https://maps.google.com/maps?q=37.652241,126.777611&z=14&output=embed';
+  let lastRenderedMapSrc = osmEmbedUrl(37.652241, 126.777611);
 
   function getSiteGeo(site) {
     const def = DEFAULT_COORDS[site.id] || null;
@@ -2062,7 +2066,7 @@
     const geo = getSiteGeo(current);
     const shortName = current.name.replace('우지커피 ', '').replace('우지 ', '');
     if (geo.lat !== null && geo.lng !== null) {
-      const src = `https://maps.google.com/maps?q=${geo.lat.toFixed(6)},${geo.lng.toFixed(6)}&z=14&output=embed`;
+      const src = osmEmbedUrl(geo.lat, geo.lng);
       if (src !== lastRenderedMapSrc) {
         frameEl.src = src;
         lastRenderedMapSrc = src;
@@ -2964,8 +2968,11 @@
         initScroll = Number(saved);
       } else if (rowItems.length) {
         const latestMin = Math.min(...rowItems.map(r => r.minIdx));
-        const curIdx = ganttYear === NOW.getFullYear() ? (monthStartIdx[NOW.getMonth() + 1] ?? latestMin) : latestMin;
-        initScroll = Math.max(0, curIdx * cellW - 8);
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        const todayIdx = dayIndex[todayKey];
+        const targetIdx = todayIdx !== undefined ? Math.max(0, todayIdx - 1) : (ganttYear === now.getFullYear() ? (monthStartIdx[now.getMonth()+1] ?? latestMin) : latestMin);
+        initScroll = Math.max(0, targetIdx * cellW - 8);
       } else {
         initScroll = 0;
       }
