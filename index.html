@@ -886,6 +886,11 @@
     overflow-x: auto;
     min-width: 0;
     -webkit-overflow-scrolling: touch;
+    cursor: grab;
+  }
+  .gantt-scroll.is-dragging {
+    cursor: grabbing;
+    user-select: none;
   }
   .gantt-inner {
     position: relative;
@@ -3059,6 +3064,46 @@
         updateVisibleRows();
       });
     }, { passive: true });
+
+    // Mouse wheel horizontal scroll + click-and-drag pan for desktop
+    scrollEl.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        scrollEl.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+    let dragDown = false, dragMoved = false, dragStartX = 0, dragStartLeft = 0;
+    scrollEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      dragDown = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartLeft = scrollEl.scrollLeft;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragDown) return;
+      const dx = e.clientX - dragStartX;
+      if (!dragMoved && Math.abs(dx) > 5) {
+        dragMoved = true;
+        scrollEl.classList.add('is-dragging');
+      }
+      if (dragMoved) {
+        scrollEl.scrollLeft = dragStartLeft - dx;
+      }
+    });
+    const endMouseDrag = () => {
+      if (!dragDown) return;
+      dragDown = false;
+      scrollEl.classList.remove('is-dragging');
+    };
+    window.addEventListener('mouseup', endMouseDrag);
+    scrollEl.addEventListener('click', (e) => {
+      if (dragMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragMoved = false;
+      }
+    }, true);
 
     let initScroll = null;
     if (pendingGanttScroll !== null) {
