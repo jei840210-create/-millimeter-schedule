@@ -640,10 +640,10 @@
     background: var(--dot-color, #64748B);
   }
   .cal-dot.status-ready {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     background: var(--dot-color, #64748B);
-    box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text);
+    box-shadow: 0 0 0 1px var(--card), 0 0 0 2px var(--text);
   }
   .cal-dot.status-done {
     width: 6px;
@@ -661,6 +661,21 @@
     padding-top: 4px;
     font-size: 12px;
     color: var(--quiet);
+  }
+  .cal-legend-item .cal-dot,
+  .cal-legend-item .cal-dot.status-done {
+    width: 12px !important;
+    height: 12px !important;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  .cal-legend-item .cal-dot.status-ready {
+    width: 8px !important;
+    height: 8px !important;
+    margin: 2px;
+    box-shadow: 0 0 0 1px var(--card), 0 0 0 2px var(--text);
+    box-sizing: border-box;
+    flex-shrink: 0;
   }
   .cal-legend-item {
     display: inline-flex;
@@ -961,7 +976,7 @@
   }
   .gantt-seg.status-pre {
     background: transparent !important;
-    border: 2px dashed var(--seg-color, #64748B);
+    border: 1px dashed var(--seg-color, #64748B);
     color: var(--seg-color, #64748B);
     box-shadow: none;
   }

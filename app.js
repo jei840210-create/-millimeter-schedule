@@ -1384,12 +1384,10 @@
         </div>
       </div>
       <div class="cal-legend" aria-label="색상 안내">
-        <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:2px dashed #2563EB;"></span>계약 전(테두리)</span>
+        <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:1px dashed #2563EB;"></span>계약 전(테두리)</span>
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
-        ${[...DEFAULT_TRADES, ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
       </div>
-      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 공사가 걸려 있는 점포만</b> 왼쪽에 나타납니다. <b>계약 전</b> 현장은 점선 테두리로 보이고 <b>계약 완료</b> 시 색이 채워져요.</p>
     `;
 
     const scrollEl = card.querySelector('.gantt-scroll');
