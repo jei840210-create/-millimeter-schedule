@@ -1685,11 +1685,11 @@
     <div class="field">
       <label for="memoOwner">구분 (줄 선택)</label>
       <select class="input-field" id="memoOwner">
-        <option value="비고">비고 (할 일·메모)</option>
         <option value="정인용">정인용</option>
         <option value="김기열">김기열</option>
         <option value="정세미">정세미</option>
         <option value="박상협">박상협</option>
+        <option value="비고">비고 (할 일·메모)</option>
       </select>
     </div>
     <div class="field">
@@ -2983,11 +2983,11 @@
     // Always-visible top rows directly under dates: 비고 + 정인용·김기열·정세미·박상협
     const ganttMemos = getGanttMemos();
     const pinnedRows = [
-      { key: '비고', sub: '할 일·메모', defColor: '#0F766E' },
       { key: '정인용', sub: '하루 일정', defColor: '#2563EB' },
       { key: '김기열', sub: '하루 일정', defColor: '#D97706' },
       { key: '정세미', sub: '하루 일정', defColor: '#7C3AED' },
-      { key: '박상협', sub: '하루 일정', defColor: '#0891B2' }
+      { key: '박상협', sub: '하루 일정', defColor: '#0891B2' },
+      { key: '비고', sub: '할 일·메모', defColor: '#0F766E' }
     ];
     pinnedRows.forEach((pr, pIdx) => {
       const isLastPinned = pIdx === pinnedRows.length - 1;
