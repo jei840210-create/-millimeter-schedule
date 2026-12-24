@@ -2935,6 +2935,7 @@
     const tracks = card.querySelector('#ganttTracks');
     const visCountEl = card.querySelector('#ganttVisibleCount');
     const rowItems = [];
+    const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
 
     // Always-visible top "비고 +" row directly under dates
     const memoLr = document.createElement('div');
@@ -2996,8 +2997,6 @@
         updateVisibleRows();
       });
     });
-
-    const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
 
     listSites.forEach(s => {
       const shortName = s.name.replace('우지커피 ', '').replace('우지 ', '');
