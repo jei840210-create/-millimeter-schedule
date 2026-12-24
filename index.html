@@ -2849,6 +2849,22 @@
   let mmGanttFirstOpen = true;
   let pendingGanttScroll = null;
 
+  function expandStepDatesForSite(site, dateStr) {
+    const baseYear = Number(site && site.year) || 2026;
+    const raw = expandDates(dateStr, baseYear);
+    if (!raw.length) return raw;
+    const p = String((site && site.period) || '');
+    const mCross = p.match(/(\d{4})\.(\d{1,2})\.\d{1,2}\s*~\s*(\d{4})\.(\d{1,2})\.\d{1,2}/);
+    if (mCross && Number(mCross[3]) > Number(mCross[1])) {
+      const startMonth = Number(mCross[2]);
+      const stepMonth = Number(raw[0].slice(5, 7));
+      if (stepMonth < startMonth) {
+        return expandDates(dateStr, Number(mCross[3]));
+      }
+    }
+    return raw;
+  }
+
   function renderGantt(sites) {
     const yearSet = new Set([2026]);
     sites.forEach(s => { if (s.year) yearSet.add(Number(s.year)); });
@@ -3033,11 +3049,14 @@
       const placed = [];
       let minIdx = 99999, maxIdx = -1;
       s.steps.forEach((st, idx) => {
-        const list = expandDates(st.date, s.year);
+        const list = expandStepDatesForSite(s, st.date);
         if (!list.length) return;
-        const i0 = dayIndex[list[0]];
-        const i1 = dayIndex[list[list.length - 1]];
-        if (i0 === undefined || i1 === undefined) return;
+        const r0 = dayIndex[list[0]];
+        const r1 = dayIndex[list[list.length - 1]];
+        if (r0 === undefined && r1 === undefined) return;
+        const i0 = r0 !== undefined ? r0 : 0;
+        const i1 = r1 !== undefined ? r1 : totalDays - 1;
+        if (i0 > i1) return;
         if (i0 < minIdx) minIdx = i0;
         if (i1 > maxIdx) maxIdx = i1;
         placed.push({ st, idx, i0, i1, ovLeft: 0, ovRight: 0 });
