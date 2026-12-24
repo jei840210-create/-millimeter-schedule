@@ -729,7 +729,7 @@
         </div>
         <div class="field-2">
           <div class="field"><label for="ieCustomerPhone">고객번호</label><input class="input-field" id="ieCustomerPhone" type="tel" value="${esc(site.customerPhone || '')}" placeholder="010-1234-5678"></div>
-          <div class="field"><label for="ieManager">담당자</label><input class="input-field" id="ieManager" type="text" value="${esc(site.manager || '')}"></div>
+          <div class="field"><label for="ieManager">담당자</label><input class="input-field" id="ieManager" type="text" lang="ko" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(site.manager || '')}"></div>
         </div>
         <div class="field"><label for="ieYear">연도</label><input class="input-field" id="ieYear" type="number" min="2020" max="2035" value="${esc(site.year || 2026)}"></div>
         <div class="field-2">
@@ -756,6 +756,25 @@
       ['ieStart', 'ieEnd'].forEach(id => {
         ie.querySelector('#' + id).addEventListener('change', () => updatePeriodPreview('ieStart', 'ieEnd', 'iePeriodPreview'));
       });
+      function formatKrPhone(raw) {
+        const d = String(raw || '').replace(/\D/g, '').slice(0, 11);
+        if (d.startsWith('02')) {
+          if (d.length <= 2) return d;
+          if (d.length <= 5) return `${d.slice(0,2)}-${d.slice(2)}`;
+          if (d.length <= 9) return `${d.slice(0,2)}-${d.slice(2,5)}-${d.slice(5)}`;
+          return `${d.slice(0,2)}-${d.slice(2,6)}-${d.slice(6)}`;
+        }
+        if (d.length <= 3) return d;
+        if (d.length <= 7) return `${d.slice(0,3)}-${d.slice(3)}`;
+        return `${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}`;
+      }
+      const iePhoneEl = ie.querySelector('#ieCustomerPhone');
+      if (iePhoneEl) {
+        iePhoneEl.addEventListener('input', () => {
+          const f = formatKrPhone(iePhoneEl.value);
+          if (iePhoneEl.value !== f) iePhoneEl.value = f;
+        });
+      }
       function updatePayPctLabels(depLbl, midLbl, balLbl, total, dep, mid, bal) {
         if (!depLbl || !midLbl || !balLbl) return;
         if (total > 0) {
@@ -2192,6 +2211,22 @@
           btn.classList.add('active');
           typeInput.value = btn.dataset.val || 'store';
         });
+      });
+    }
+    const newPhoneEl = document.getElementById('newCustomerPhone');
+    if (newPhoneEl) {
+      newPhoneEl.addEventListener('input', () => {
+        const d = String(newPhoneEl.value || '').replace(/\D/g, '').slice(0, 11);
+        let f = d;
+        if (d.startsWith('02')) {
+          if (d.length > 5 && d.length <= 9) f = `${d.slice(0,2)}-${d.slice(2,5)}-${d.slice(5)}`;
+          else if (d.length > 9) f = `${d.slice(0,2)}-${d.slice(2,6)}-${d.slice(6)}`;
+          else if (d.length > 2) f = `${d.slice(0,2)}-${d.slice(2)}`;
+        } else {
+          if (d.length > 7) f = `${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}`;
+          else if (d.length > 3) f = `${d.slice(0,3)}-${d.slice(3)}`;
+        }
+        if (newPhoneEl.value !== f) newPhoneEl.value = f;
       });
     }
     const totalEl = document.getElementById('newAmount');
