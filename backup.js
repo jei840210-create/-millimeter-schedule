@@ -1,0 +1,74 @@
+(() => {
+  const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
+    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile):/.test(k);
+  const snapshot = () => Object.fromEntries(
+    Object.keys(localStorage).filter(isAppKey).map(k => [k, localStorage.getItem(k)]));
+  const write = data => {
+    Object.keys(snapshot()).forEach(k => localStorage.removeItem(k));
+    Object.entries(data).forEach(([k, v]) => localStorage.setItem(k, v));
+  };
+  const file = document.getElementById('restoreFile');
+
+  document.getElementById('backupBtn').addEventListener('click', () => {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const blob = new Blob([JSON.stringify({ app: 'millimeter', data: snapshot() }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `밀리미터_백업_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  document.getElementById('restoreBtn').addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files[0];
+    file.value = '';
+    if (!f) return;
+    let data;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j.app !== 'millimeter' || !j.data || !Object.entries(j.data).every(([k, v]) => isAppKey(k) && typeof v === 'string')) throw 0;
+      data = j.data;
+    } catch { alert('밀리미터 백업 파일이 아니에요.'); return; }
+    if (!confirm('지금 저장된 내용을 지우고 백업 파일 내용으로 바꿀까요?')) return;
+    const before = snapshot();
+    try { write(data); } catch { write(before); alert('불러오지 못했어요. 기존 내용은 그대로예요.'); return; }
+    location.reload();
+  });
+
+  window.MM_REFRESH_TRADES = () => {
+    try {
+      const list = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
+      list.forEach(item => {
+        if (item && item.name) {
+          TRADE_COLOR[item.name] = item.color || '#64748B';
+        }
+      });
+      if (typeof renderAddStepPickers === 'function') {
+        const curVal = (document.getElementById('stTradeInput') || {}).value || '';
+        renderAddStepPickers(curVal.trim());
+      }
+      if (typeof render === 'function') render();
+    } catch (_) {}
+  };
+
+  window.MM_SCROLL_GANTT_TODAY = () => {
+    try {
+      const now = new Date();
+      ganttYear = now.getFullYear();
+      mmGanttFirstOpen = true;
+      pendingGanttScroll = null;
+      if (typeof render === 'function') render();
+      setTimeout(() => {
+        const sc = document.querySelector('.gantt-scroll');
+        const todayEl = document.querySelector('.gantt-day.is-today');
+        if (sc && todayEl) {
+          const left = Math.max(0, todayEl.offsetLeft - 68);
+          sc.scrollLeft = left;
+        }
+      }, 150);
+    } catch (_) {}
+  };
+})();

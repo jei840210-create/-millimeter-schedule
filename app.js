@@ -1,0 +1,2377 @@
+(() => {
+  const DEFAULT_TRADES = [
+    '철거', '전기', '목공', '금속', '타일', '도장', '전기조명', '가구', '마감'
+  ];
+
+  const TRADE_COLOR = {
+    '철거': '#8B5E3C',
+    '전기': '#2563EB',
+    '목공': '#D97706',
+    '금속': '#475569',
+    '타일': '#0891B2',
+    '도장': '#7C3AED',
+    '전기조명': '#0284C7',
+    '가구': '#059669',
+    '마감': '#DB2777',
+    'AS': '#DC2626',
+    '방수': '#0D9488',
+    '청소': '#65A30D',
+    '에어컨': '#4F46E5'
+  };
+  const PICKER_EXTRA_TRADES = ['AS', '방수', '청소', '에어컨'];
+
+  const STATUS_LABEL = {
+    wait: '대기',
+    confirm: '확인',
+    ready: '준비 완료',
+    done: '작업 완료'
+  };
+
+  const SITE_STATUS_LABEL = {
+    pre: '계약 전',
+    contracted: '계약 완료',
+    active: '진행 중',
+    plan: '계약 전',
+    past: '완료'
+  };
+
+  function make20DaySteps(startMonth, startDay, statuses, memoMap = {}) {
+    const spans = [
+      ['철거', '두리용역', 2, 220000],
+      ['전기', '진영전기', 2, 300000],
+      ['목공', '목공 김팀장', 4, 320000],
+      ['금속', '지우기업', 2, 350000],
+      ['타일', '타일 박팀장', 3, 330000],
+      ['도장', '윤페인트', 2, 280000],
+      ['전기조명', '진영전기', 1, 300000],
+      ['가구', '가구 이팀장', 2, 320000],
+      ['마감', '마감 최팀장', 2, 250000]
+    ];
+    let cur = new Date(2026, startMonth - 1, startDay);
+    return spans.map(([trade, worker, days, rate], i) => {
+      const s = new Date(cur);
+      const e = new Date(cur);
+      e.setDate(e.getDate() + days - 1);
+      const fmt = d => `${d.getMonth() + 1}/${d.getDate()}`;
+      const dateStr = days === 1 ? fmt(s) : `${fmt(s)}~${fmt(e)}`;
+      cur.setDate(cur.getDate() + days);
+      return {
+        trade, worker, date: dateStr, days, rate,
+        status: statuses[i] || 'wait',
+        memo: memoMap[i] || ''
+      };
+    });
+  }
+
+  const BASE_SITES = [
+    {
+      id: 'wooji-ilsan-2611',
+      name: '우지커피 일산점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'past',
+      manager: '정인용 실장',
+      period: '2026.11.01~11.20 (20일)',
+      totalAmount: 43000000,
+      deposit: 25800000,
+      midPay: 12900000,
+      balance: 4300000,
+      paidStage: '전액 정산 완료',
+      note: '20일 공정 (주말 포함) · 11/1 착공 예시',
+      steps: make20DaySteps(11, 1, ['done','done','done','done','done','done','done','done','done'])
+    },
+    {
+      id: 'wooji-baekseok-2611',
+      name: '우지커피 백석점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'active',
+      manager: '김기열 실장',
+      period: '2026.11.04~11.23 (20일)',
+      totalAmount: 41800000,
+      deposit: 25080000,
+      midPay: 12540000,
+      balance: 4180000,
+      paidStage: '중도금 입금 완료',
+      note: '20일 공정 (주말 포함) · 11/4 착공 예시',
+      steps: make20DaySteps(11, 4, ['done','done','done','done','done','ready','confirm','wait','wait'], { 5: '벽체 도장 색상 최종 확인' })
+    },
+    {
+      id: 'wooji-jeongbal-2611',
+      name: '우지커피 정발점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'active',
+      manager: '정인용 실장',
+      period: '2026.11.07~11.26 (20일)',
+      totalAmount: 44200000,
+      deposit: 26520000,
+      midPay: 13260000,
+      balance: 4420000,
+      paidStage: '중도금 예정',
+      note: '20일 공정 (주말 포함) · 11/7 착공 예시',
+      steps: make20DaySteps(11, 7, ['done','done','done','ready','confirm','wait','wait','wait','wait'], { 3: '출입문 프레임 실측 완료' })
+    },
+    {
+      id: 'wooji-tanhyeon-2611',
+      name: '우지커피 탄현점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'active',
+      manager: '정인용 실장',
+      period: '2026.11.10~11.29 (20일)',
+      totalAmount: 42900000,
+      deposit: 25740000,
+      midPay: 12870000,
+      balance: 4290000,
+      paidStage: '계약금 입금 완료',
+      note: '20일 공정 (주말 포함) · 11/10 착공 예시',
+      steps: make20DaySteps(11, 10, ['done','done','ready','confirm','wait','wait','wait','wait','wait'], { 1: '분전반 증설 자재 챙겨 오기' })
+    },
+    {
+      id: 'wooji-paju-2611',
+      name: '우지커피 파주점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'active',
+      manager: '김기열 실장',
+      period: '2026.11.15~12.04 (20일)',
+      totalAmount: 45100000,
+      deposit: 27060000,
+      midPay: 13530000,
+      balance: 4510000,
+      paidStage: '중도금 예정',
+      note: '20일 공정 (주말 포함) · 11/15 착공 예시',
+      steps: make20DaySteps(11, 15, ['done','ready','confirm','wait','wait','wait','wait','wait','wait'], { 1: '간선 배선 확인 필요' })
+    },
+    {
+      id: 'wooji-khu',
+      name: '우지 경희대점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'past',
+      manager: '정인용 실장',
+      period: '2026.01.09~02.13',
+      totalAmount: 58696000,
+      deposit: 35217600,
+      midPay: 17608800,
+      balance: 5869600,
+      paidStage: '전액 정산 완료',
+      note: '2026 매출표 기준 이전 공사 (2026-01-09 계약)',
+      steps: DEFAULT_TRADES.map((t, i) => ({
+        trade: t,
+        worker: ['두리용역','진영전기','목공 신팀장','지우기업','타일 박팀장','윤페인트','진영전기','가구 이팀장','마감 최팀장'][i],
+        date: ['01/12','01/14~15','01/16~19','01/21','01/23~24','01/27~28','01/30','02/03','02/06'][i],
+        days: i === 2 ? 3 : (i === 1 || i === 4 || i === 5 ? 2 : 1),
+        rate: [220000,300000,320000,350000,330000,280000,300000,320000,250000][i],
+        status: 'done',
+        memo: '정산 완료'
+      }))
+    },
+    {
+      id: 'wooji-geumo',
+      name: '우지 의정부금오점',
+      brand: '우지커피',
+      year: 2026,
+      status: 'past',
+      manager: '김기열 실장',
+      period: '2026.01.20~02.27',
+      totalAmount: 41470000,
+      deposit: 24880000,
+      midPay: 12440000,
+      balance: 4150000,
+      paidStage: '전액 정산 완료',
+      note: '2026 매출표 기준 이전 공사 (2026-01-20 계약)',
+      steps: DEFAULT_TRADES.map((t, i) => ({
+        trade: t,
+        worker: ['두리용역','진영전기','목공 김팀장','지우기업','타일 박팀장','윤페인트','진영전기','가구 이팀장','마감 최팀장'][i],
+        date: ['01/22','01/24~25','01/27~29','02/01','02/03~04','02/07~08','02/11','02/16','02/20'][i],
+        days: i === 2 ? 3 : (i === 1 || i === 4 || i === 5 ? 2 : 1),
+        rate: [220000,300000,320000,350000,330000,280000,300000,320000,250000][i],
+        status: 'done',
+        memo: '정산 완료'
+      }))
+    },
+    {
+      id: 'damsot-cheongnyangni',
+      name: '담솥 청량리역점',
+      brand: '담솥',
+      year: 2025,
+      status: 'past',
+      manager: '정인용 실장',
+      period: '2025.03.14~04.11',
+      totalAmount: 68200000,
+      deposit: 41000000,
+      midPay: 20500000,
+      balance: 6700000,
+      paidStage: '전액 정산 완료',
+      note: '2025 매출표 기준 이전 공사 (주방 설비 병행)',
+      steps: DEFAULT_TRADES.map((t, i) => ({
+        trade: t,
+        worker: ['두리용역','진영전기','목공 박팀장','지우기업','타일 박팀장','윤페인트','진영전기','가구 이팀장','마감 최팀장'][i],
+        date: ['03/17','03/19~20','03/21~24','03/26','03/28~29','04/01~02','04/04','04/07','04/09'][i],
+        days: i === 2 ? 3 : (i === 1 || i === 4 || i === 5 ? 2 : 1),
+        rate: [220000,300000,320000,350000,330000,280000,300000,320000,250000][i],
+        status: 'done',
+        memo: '정산 완료'
+      }))
+    }
+  ];
+
+  // State stored per-key in localStorage so concurrent edits don't overwrite each other
+  const UI_TAB_KEY = 'mm_ui_tab';
+  const UI_WORKER_KEY = 'mm_ui_worker';
+  const CUSTOM_IDS_KEY = 'custom_site_ids';
+
+  let activeTab = sessionStorage.getItem(UI_TAB_KEY) || 'calendar';
+  if (activeTab === 'worker') activeTab = 'calendar';
+  let statusFilter = 'all';
+  let searchQuery = '';
+  let selectedSiteId = null;
+  let ledgerYear = 'all';
+  let selectedWorker = sessionStorage.getItem(UI_WORKER_KEY) || '진영전기';
+  const NOW = new Date();
+  let calYear = NOW.getFullYear();
+  let calMonth = NOW.getMonth() + 1; // 1-12
+  let calSelectedDay = NOW.getDate();
+  let calViewMode = 'gantt'; // 'gantt' | 'month'
+  let editingRef = null;
+  let editingStatus = 'wait';
+
+  const appEl = document.getElementById('app');
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function fmtNumInput(v) {
+    const digits = String(v ?? '').replace(/[^\d]/g, '');
+    return digits ? Number(digits).toLocaleString('ko-KR') : '';
+  }
+
+  function parseNumInput(v) {
+    const digits = String(v ?? '').replace(/[^\d]/g, '');
+    return digits ? Number(digits) : 0;
+  }
+
+  function won(n) {
+    return Number(n || 0).toLocaleString('ko-KR') + '원';
+  }
+
+  function shortWon(n) {
+    const v = Number(n || 0);
+    if (v >= 100000000) return (v / 100000000).toFixed(1).replace(/\.0$/, '') + '억';
+    if (v >= 10000) return Math.round(v / 10000).toLocaleString('ko-KR') + '만';
+    return v.toLocaleString('ko-KR') + '원';
+  }
+
+  function getCustomSites() {
+    try {
+      const ids = JSON.parse(localStorage.getItem(CUSTOM_IDS_KEY) || '[]');
+      return ids.map(id => {
+        const raw = localStorage.getItem('site:' + id);
+        return raw ? JSON.parse(raw) : null;
+      }).filter(Boolean);
+    } catch { return []; }
+  }
+
+  function getAllSites() {
+    return [...getCustomSites(), ...BASE_SITES]
+      .filter(site => localStorage.getItem('canceled:' + site.id) !== '1')
+      .map(site => {
+      const savedMeta = localStorage.getItem('sitemeta:' + site.id);
+      const merged = savedMeta ? { ...site, ...JSON.parse(savedMeta) } : { ...site };
+      let deletedSet = new Set();
+      try {
+        const dRaw = localStorage.getItem('deletedsteps:' + site.id);
+        if (dRaw) deletedSet = new Set(JSON.parse(dRaw));
+      } catch {}
+      const baseSteps = [];
+      site.steps.forEach((st, idx) => {
+        if (deletedSet.has(idx)) return;
+        const raw = localStorage.getItem(`step:${site.id}:${idx}`);
+        const obj = raw ? { ...st, ...JSON.parse(raw) } : { ...st };
+        obj.origIdx = idx;
+        baseSteps.push(obj);
+      });
+      let customSteps = [];
+      try {
+        const cRaw = localStorage.getItem('customsteps:' + site.id);
+        if (cRaw) customSteps = JSON.parse(cRaw);
+      } catch {}
+      merged.steps = [...baseSteps, ...customSteps];
+      const savedNote = localStorage.getItem('note:' + site.id);
+      if (savedNote !== null) merged.note = savedNote;
+      return merged;
+    });
+  }
+
+  function getWorkers(sites) {
+    const set = new Set();
+    sites.forEach(s => s.steps.forEach(st => { if (st.worker) set.add(st.worker); }));
+    return [...set];
+  }
+
+  const DEFAULT_COORDS = {
+    'wooji-ilsan-2611': { address: '경기 고양시 일산동구 중앙로 지하 1180 (마두역)', lat: 37.652241, lng: 126.777611 },
+    'wooji-baekseok-2611': { address: '경기 고양시 일산동구 중앙로 지하 1042 (백석역)', lat: 37.642962, lng: 126.788132 },
+    'wooji-jeongbal-2611': { address: '경기 고양시 일산동구 중앙로 지하 1270 (정발산역)', lat: 37.659481, lng: 126.773406 },
+    'wooji-tanhyeon-2611': { address: '경기 고양시 일산서구 경의로 856 (탄현역)', lat: 37.693989, lng: 126.761078 },
+    'wooji-paju-2611': { address: '경기 파주시 운정역길 368 (운정역)', lat: 37.725602, lng: 126.767163 },
+    'c-1798005469335': { address: '충남 천안시 (천안 CGV 일대)', lat: 36.813585, lng: 127.141690 }
+  };
+
+  function osmEmbedUrl(lat, lng) {
+    const dLon = 0.008, dLat = 0.005;
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${(lng - dLon).toFixed(6)},${(lat - dLat).toFixed(6)},${(lng + dLon).toFixed(6)},${(lat + dLat).toFixed(6)}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  }
+  let activeMapSiteId = sessionStorage.getItem('mm_map_site') || 'wooji-ilsan-2611';
+  let lastRenderedMapSrc = osmEmbedUrl(37.652241, 126.777611);
+
+  function getSiteGeo(site) {
+    const def = DEFAULT_COORDS[site.id] || null;
+    return {
+      address: site.address || (def ? def.address : ''),
+      lat: (typeof site.lat === 'number' && !isNaN(site.lat)) ? site.lat : (def ? def.lat : null),
+      lng: (typeof site.lng === 'number' && !isNaN(site.lng)) ? site.lng : (def ? def.lng : null)
+    };
+  }
+
+  function parsePeriodToDates(period, fallbackYear) {
+    const fy = Number(fallbackYear) || new Date().getFullYear();
+    const s = String(period || '').trim();
+    const m = s.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})\s*~\s*(?:(\d{4})[.\-/])?(\d{1,2})[.\-/](\d{1,2})/);
+    if (m) {
+      const y1 = m[1], m1 = String(m[2]).padStart(2, '0'), d1 = String(m[3]).padStart(2, '0');
+      const y2 = m[4] || y1, m2 = String(m[5]).padStart(2, '0'), d2 = String(m[6]).padStart(2, '0');
+      return { start: `${y1}-${m1}-${d1}`, end: `${y2}-${m2}-${d2}` };
+    }
+    const m2 = s.match(/(\d{1,2})[.\-/](\d{1,2})\s*~\s*(\d{1,2})[.\-/](\d{1,2})/);
+    if (m2) {
+      return {
+        start: `${fy}-${String(m2[1]).padStart(2, '0')}-${String(m2[2]).padStart(2, '0')}`,
+        end: `${fy}-${String(m2[3]).padStart(2, '0')}-${String(m2[4]).padStart(2, '0')}`
+      };
+    }
+    const single = s.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})/);
+    if (single) {
+      const d = `${single[1]}-${String(single[2]).padStart(2, '0')}-${String(single[3]).padStart(2, '0')}`;
+      return { start: d, end: d };
+    }
+    return { start: '', end: '' };
+  }
+
+  function formatPeriodFromDates(startIso, endIso) {
+    if (!startIso && !endIso) return '일정 미정';
+    const s = startIso || endIso;
+    const e = endIso || startIso;
+    const sd = new Date(s + 'T00:00:00');
+    const ed = new Date(e + 'T00:00:00');
+    if (isNaN(sd) || isNaN(ed)) return s === e ? s : `${s}~${e}`;
+    const p2 = n => String(n).padStart(2, '0');
+    const sStr = `${sd.getFullYear()}.${p2(sd.getMonth() + 1)}.${p2(sd.getDate())}`;
+    const eStr = sd.getFullYear() === ed.getFullYear()
+      ? `${p2(ed.getMonth() + 1)}.${p2(ed.getDate())}`
+      : `${ed.getFullYear()}.${p2(ed.getMonth() + 1)}.${p2(ed.getDate())}`;
+    const days = Math.max(1, Math.round((ed - sd) / 86400000) + 1);
+    return s === e ? `${sStr} (1일)` : `${sStr}~${eStr} (${days}일)`;
+  }
+
+  function updatePeriodPreview(startId, endId, previewId) {
+    const se = document.getElementById(startId);
+    const ee = document.getElementById(endId);
+    const pe = document.getElementById(previewId);
+    if (!pe) return;
+    pe.textContent = '표시 기간: ' + formatPeriodFromDates(se ? se.value : '', ee ? ee.value : '');
+  }
+
+  function getSiteStartKey(s) {
+    const first = s.steps && s.steps.length ? expandDates(s.steps[0].date, s.year)[0] : null;
+    if (first) return first;
+    const p = parsePeriodToDates(s.period, s.year);
+    return p.start || `${s.year || 9999}-12-31`;
+  }
+
+  function updateHero(sites) {
+    const mapSites = sites
+      .filter(s => s.status === 'active' || s.status === 'contracted' || s.status === 'pre' || s.status === 'plan')
+      .filter(s => !(s.steps && s.steps.length > 0 && s.steps.every(st => st.status === 'done')))
+      .sort((a, b) => getSiteStartKey(a).localeCompare(getSiteStartKey(b)));
+    const countEl = document.getElementById('mapSiteCount');
+    const chipsEl = document.getElementById('mapChips');
+    const frameEl = document.getElementById('siteMapFrame');
+    const addrEl = document.getElementById('mapAddrText');
+    const linkEl = document.getElementById('mapOpenLink');
+    const naviRow = document.getElementById('mapNaviRow');
+    const kakaoLink = document.getElementById('naviKakaoLink');
+    const naverLink = document.getElementById('naviNaverLink');
+    const tmapAppLink = document.getElementById('naviTmapAppLink');
+    const tmapBtn = document.getElementById('naviTmapCopyBtn');
+    const tmapInput = document.getElementById('naviTmapCopyInput');
+    const specWrap = document.getElementById('mapSpecialWrap');
+    const specInput = document.getElementById('mapSpecialInput');
+    const specSaveBtn = document.getElementById('mapSpecialSaveBtn');
+    if (!chipsEl || !frameEl) return;
+
+    const solidCount = mapSites.filter(s => s.status === 'active' || s.status === 'contracted').length;
+    const preCount = mapSites.length - solidCount;
+    countEl.textContent = preCount > 0 ? `확정 ${solidCount} · 계약 전 ${preCount}` : `확정 ${solidCount}곳`;
+    if (!mapSites.length) {
+      chipsEl.innerHTML = '';
+      addrEl.textContent = '진행 중·계약 완료·계약 전 현장이 없어요';
+      linkEl.style.display = 'none';
+      if (naviRow) naviRow.style.display = 'none';
+      if (specWrap) specWrap.style.display = 'none';
+      return;
+    }
+    if (specWrap) specWrap.style.display = 'flex';
+
+    let current = mapSites.find(s => s.id === activeMapSiteId) || mapSites[0];
+    activeMapSiteId = current.id;
+    sessionStorage.setItem('mm_map_site', activeMapSiteId);
+
+    chipsEl.innerHTML = '';
+    mapSites.forEach(s => {
+      const isPre = s.status === 'pre' || s.status === 'plan';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'map-chip ' + (isPre ? 'pre' : 'solid') + (s.id === activeMapSiteId ? ' active' : '');
+      b.textContent = s.name.replace('우지커피 ', '').replace('우지 ', '');
+      b.addEventListener('click', () => {
+        activeMapSiteId = s.id;
+        sessionStorage.setItem('mm_map_site', activeMapSiteId);
+        updateHero(getAllSites());
+      });
+      chipsEl.appendChild(b);
+    });
+
+    const geo = getSiteGeo(current);
+    const shortName = current.name.replace('우지커피 ', '').replace('우지 ', '');
+    if (geo.lat !== null && geo.lng !== null) {
+      const src = osmEmbedUrl(geo.lat, geo.lng);
+      if (src !== lastRenderedMapSrc) {
+        frameEl.src = src;
+        lastRenderedMapSrc = src;
+      }
+      const encName = encodeURIComponent(current.name);
+      const latS = geo.lat.toFixed(6);
+      const lngS = geo.lng.toFixed(6);
+      const appNameEnc = encodeURIComponent('https://jei840210-create.github.io/-millimeter-schedule/');
+      const kakaoAppUrl = `kakaomap://route?ep=${latS},${lngS}&by=car`;
+      const naverAppUrl = `nmap://navigation?dlat=${latS}&dlng=${lngS}&dname=${encName}&appname=${appNameEnc}`;
+      const tmapAppUrl = `tmap://route?goalname=${encName}&goalx=${lngS}&goaly=${latS}`;
+      const kakaoWebUrl = `https://map.kakao.com/link/to/${encName},${latS},${lngS}`;
+      addrEl.innerHTML = `<b>${esc(shortName)}</b> · ${esc(geo.address || '대략 위치 표시')}`;
+      linkEl.href = kakaoWebUrl;
+      linkEl.textContent = '웹 지도';
+      linkEl.style.display = '';
+      if (kakaoLink) { kakaoLink.href = kakaoAppUrl; kakaoLink.style.display = ''; }
+      if (naverLink) { naverLink.href = naverAppUrl; naverLink.style.display = ''; }
+      if (tmapAppLink) { tmapAppLink.href = tmapAppUrl; tmapAppLink.style.display = ''; }
+      if (naviRow) naviRow.style.display = 'none';
+    } else if (geo.address) {
+      const encAddr = encodeURIComponent(geo.address);
+      const appNameEnc = encodeURIComponent('https://jei840210-create.github.io/-millimeter-schedule/');
+      const kakaoAppUrl = `kakaomap://search?q=${encAddr}`;
+      const naverAppUrl = `nmap://search?query=${encAddr}&appname=${appNameEnc}`;
+      const kakaoWebUrl = `https://map.kakao.com/link/search/${encAddr}`;
+      addrEl.innerHTML = `<b>${esc(shortName)}</b> · ${esc(geo.address)}`;
+      linkEl.href = kakaoWebUrl;
+      linkEl.textContent = '웹 지도';
+      linkEl.style.display = '';
+      if (kakaoLink) { kakaoLink.href = kakaoAppUrl; kakaoLink.style.display = ''; }
+      if (naverLink) { naverLink.href = naverAppUrl; naverLink.style.display = ''; }
+      if (tmapAppLink) tmapAppLink.style.display = 'none';
+      if (naviRow) naviRow.style.display = 'none';
+    } else {
+      addrEl.innerHTML = `<b>${esc(shortName)}</b> · 주소가 아직 없어요 (현장 수정에서 입력)`;
+      linkEl.style.display = 'none';
+      if (naviRow) naviRow.style.display = 'none';
+    }
+
+    if (naviRow) {
+      addrEl.onclick = () => {
+        if (!geo.address && geo.lat === null) return;
+        const isOpen = naviRow.style.display !== 'none';
+        naviRow.style.display = isOpen ? 'none' : 'flex';
+        if (isOpen && tmapInput) tmapInput.style.display = 'none';
+      };
+      if (tmapBtn && tmapInput) {
+        tmapInput.value = geo.address || current.name;
+        tmapBtn.onclick = () => {
+          tmapInput.style.display = 'block';
+          tmapInput.focus();
+          tmapInput.select();
+          showToast('주소를 길게 눌러 복사한 뒤 티맵에 붙여 넣으세요.');
+        };
+      }
+    }
+
+    if (specInput && specSaveBtn) {
+      const savedSpec = localStorage.getItem('specialnote:' + current.id) || '';
+      if (specInput.dataset.siteId !== current.id) {
+        specInput.value = savedSpec;
+        specInput.dataset.siteId = current.id;
+      }
+      specSaveBtn.onclick = () => {
+        localStorage.setItem('specialnote:' + current.id, specInput.value.trim());
+        showToast(`${shortName} 특이사항을 저장했어요.`);
+      };
+      specInput.onblur = () => {
+        if (specInput.dataset.siteId === current.id) {
+          localStorage.setItem('specialnote:' + current.id, specInput.value.trim());
+        }
+      };
+    }
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderSitesList(sites) {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = sites.filter(s => {
+      if (statusFilter !== 'all') {
+        if (statusFilter === 'pre') {
+          if (s.status !== 'pre' && s.status !== 'plan') return false;
+        } else if (s.status !== statusFilter) {
+          return false;
+        }
+      }
+      if (!q) return true;
+      const hay = [
+        s.name, s.brand, s.year, s.manager, s.note,
+        ...s.steps.map(st => st.trade + ' ' + st.worker)
+      ].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-width:0;';
+
+    // Search + Filter pills
+    const ctrl = document.createElement('div');
+    ctrl.className = 'controls';
+    ctrl.innerHTML = `
+      <div class="search-wrap">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-search"></use></svg>
+        <input class="search-input" id="searchBox" type="search" value="${esc(searchQuery)}" placeholder="공사명, 연도(2025), 업체, 작업자 검색">
+      </div>
+      <div class="chips" role="tablist" aria-label="현장 상태">
+        <button class="chip ${statusFilter==='all'?'active':''}" data-f="all" type="button">전체 ${sites.length}</button>
+        <button class="chip ${statusFilter==='pre'?'active':''}" data-f="pre" type="button">계약 전 ${sites.filter(s=>s.status==='pre'||s.status==='plan').length}</button>
+        <button class="chip ${statusFilter==='contracted'?'active':''}" data-f="contracted" type="button">계약 완료 ${sites.filter(s=>s.status==='contracted').length}</button>
+        <button class="chip ${statusFilter==='active'?'active':''}" data-f="active" type="button">진행 중 ${sites.filter(s=>s.status==='active').length}</button>
+        <button class="chip ${statusFilter==='past'?'active':''}" data-f="past" type="button">완료 ${sites.filter(s=>s.status==='past').length}</button>
+      </div>
+    `;
+    wrap.appendChild(ctrl);
+
+    const grid = document.createElement('div');
+    grid.className = 'site-grid';
+
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div class="card empty">검색 조건에 맞는 현장이 없어요.</div>';
+    } else {
+      filtered.forEach(s => {
+        const doneCount = s.steps.filter(st => st.status === 'done').length;
+        const pct = s.steps.length ? doneCount / s.steps.length : 0;
+        const waitCount = s.steps.filter(st => st.status === 'wait').length;
+        const btn = document.createElement('button');
+        btn.className = 'site-item tap';
+        btn.type = 'button';
+        btn.innerHTML = `
+          <div class="site-head">
+            <div>
+              <p class="site-name">${esc(s.name)}</p>
+              <p class="site-sub">${s.year}년 · ${esc(s.brand)} · ${esc(s.manager)}</p>
+            </div>
+            <span class="badge ${s.status}">${SITE_STATUS_LABEL[s.status]}</span>
+          </div>
+          <div class="progress-row">
+            <div class="track"><div class="bar" style="transform:scaleX(${pct})"></div></div>
+            <span style="font-size:13px;font-weight:700;white-space:nowrap;">${doneCount}/${s.steps.length}</span>
+          </div>
+          <div class="site-meta">
+            <span>${esc(s.period)}</span>
+            <span>${waitCount > 0 ? `확인 대기 ${waitCount}건` : esc(s.paidStage)}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          selectedSiteId = s.id;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        grid.appendChild(btn);
+      });
+    }
+    wrap.appendChild(grid);
+    appEl.appendChild(wrap);
+
+    const sb = document.getElementById('searchBox');
+    sb.addEventListener('input', e => {
+      searchQuery = e.target.value;
+      const pos = e.target.selectionStart;
+      render();
+      const next = document.getElementById('searchBox');
+      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    });
+    ctrl.querySelectorAll('.chip').forEach(ch => {
+      ch.addEventListener('click', () => {
+        statusFilter = ch.dataset.f;
+        render();
+      });
+    });
+  }
+
+  function renderSiteDetail(sites) {
+    const site = sites.find(s => s.id === selectedSiteId);
+    if (!site) { selectedSiteId = null; return renderSitesList(sites); }
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-width:0;';
+
+    const back = document.createElement('button');
+    back.className = 'back-btn tap';
+    back.type = 'button';
+    back.innerHTML = `<svg class="glyph" aria-hidden="true"><use href="#glyph-arrow-left"></use></svg>전체 현장`;
+    back.addEventListener('click', () => { selectedSiteId = null; inlineEditSiteId = null; render(); });
+    wrap.appendChild(back);
+
+    const wageSum = site.steps.reduce((a, st) => a + (Number(st.days)||0)*(Number(st.rate)||0), 0);
+
+    const geoInfo = getSiteGeo(site);
+    const infoCard = document.createElement('div');
+    infoCard.className = 'card';
+    infoCard.innerHTML = `
+      <div class="site-head">
+        <div>
+          <h2 class="card-title" style="font-size:20px;">${esc(site.name)}</h2>
+          <p class="site-sub">${site.year}년 · ${esc(site.brand)} · ${esc(site.manager)} · ${esc(site.period)}</p>
+          ${geoInfo.address ? `<p class="site-sub" style="margin-top:4px;">주소: ${esc(geoInfo.address)}</p>` : ''}
+        </div>
+        <span class="badge ${site.status}">${SITE_STATUS_LABEL[site.status]}</span>
+      </div>
+      <div class="money-grid">
+        <div class="stat-tile"><div class="k">계약 총액</div><div class="v">${shortWon(site.totalAmount)}</div></div>
+        <div class="stat-tile"><div class="k">계약금</div><div class="v">${shortWon(site.deposit)}</div></div>
+        <div class="stat-tile"><div class="k">중도금</div><div class="v">${shortWon(site.midPay)}</div></div>
+        <div class="stat-tile"><div class="k">잔금</div><div class="v">${shortWon(site.balance)}</div></div>
+      </div>
+      <div class="btn-row two">
+        <button class="btn ${site.status==='pre'||site.status==='plan'?'active-state':''}" data-ss="pre" type="button">계약 전</button>
+        <button class="btn ${site.status==='contracted'?'active-state':''}" data-ss="contracted" type="button">계약 완료</button>
+        <button class="btn ${site.status==='active'?'active-state':''}" data-ss="active" type="button">진행 중</button>
+        <button class="btn ${site.status==='past'?'active-state':''}" data-ss="past" type="button">완료</button>
+      </div>
+      <button class="btn" id="openEditSiteBtn" type="button" style="width:100%;">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-pencil"></use></svg>${inlineEditSiteId === site.id ? '수정 창 닫기' : '현장 정보 수정'}
+      </button>
+      ${(site.status === 'pre' || site.status === 'plan') ? `
+        <button class="btn" id="cancelPreSiteBtn" type="button" style="width:100%;color:#B91C1C;border:1px solid #FCA5A5;background:#FEF2F2;">공사 취소</button>
+        <div id="cancelConfirmBox" style="display:none;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:#FEF2F2;border:1px solid #FCA5A5;">
+          <div style="font-size:13px;font-weight:700;color:#991B1B;">계약 전 공사를 취소할까요?</div>
+          <div style="font-size:12px;color:#7F1D1D;">취소하면 공정표·지도·전체 현장·매출 목록에서 빠집니다.</div>
+          <div class="btn-row two">
+            <button class="btn" id="cancelKeepBtn" type="button">그대로 두기</button>
+            <button class="btn" id="cancelConfirmBtn" type="button" style="background:#DC2626;color:#FFFFFF;">취소 확정</button>
+          </div>
+        </div>
+      ` : ''}
+      <div id="inlineEditWrap" style="display:${inlineEditSiteId === site.id ? 'flex' : 'none'};flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid rgb(127 127 127 / .14);"></div>
+    `;
+    wrap.appendChild(infoCard);
+
+    const cancelPreBtn = infoCard.querySelector('#cancelPreSiteBtn');
+    const cancelBox = infoCard.querySelector('#cancelConfirmBox');
+    if (cancelPreBtn && cancelBox) {
+      cancelPreBtn.addEventListener('click', () => {
+        cancelBox.style.display = cancelBox.style.display === 'none' ? 'flex' : 'none';
+      });
+      infoCard.querySelector('#cancelKeepBtn').addEventListener('click', () => {
+        cancelBox.style.display = 'none';
+      });
+      infoCard.querySelector('#cancelConfirmBtn').addEventListener('click', () => {
+        localStorage.setItem('canceled:' + site.id, '1');
+        const nm = site.name;
+        selectedSiteId = null;
+        inlineEditSiteId = null;
+        showToast(`'${nm}' 공사를 취소했어요.`);
+        render();
+      });
+    }
+
+    infoCard.querySelector('#openEditSiteBtn').addEventListener('click', () => {
+      inlineEditSiteId = (inlineEditSiteId === site.id) ? null : site.id;
+      render();
+    });
+
+    if (inlineEditSiteId === site.id) {
+      const ie = infoCard.querySelector('#inlineEditWrap');
+      const parsedDates = parsePeriodToDates(site.period, site.year);
+      ie.innerHTML = `
+        <div class="field"><label for="ieName">현장명</label><input class="input-field" id="ieName" type="text" value="${esc(site.name || '')}"></div>
+        <div class="field-2">
+          <div class="field"><label for="ieBrand">업체·브랜드</label><input class="input-field" id="ieBrand" type="text" value="${esc(site.brand || '')}"></div>
+          <div class="field"><label for="ieYear">연도</label><input class="input-field" id="ieYear" type="number" min="2020" max="2035" value="${esc(site.year || 2026)}"></div>
+        </div>
+        <div class="field"><label for="ieManager">담당자</label><input class="input-field" id="ieManager" type="text" value="${esc(site.manager || '')}"></div>
+        <div class="field-2">
+          <div class="field"><label for="ieStart">시작일</label><input class="input-field" id="ieStart" type="date" value="${esc(parsedDates.start)}"></div>
+          <div class="field"><label for="ieEnd">종료일</label><input class="input-field" id="ieEnd" type="date" value="${esc(parsedDates.end)}"></div>
+        </div>
+        <p class="note-box" id="iePeriodPreview" style="margin-top:-4px;">표시 기간: ${esc(formatPeriodFromDates(parsedDates.start, parsedDates.end))}</p>
+        <div class="field"><label for="ieAddress">현장 주소 (지도 표시용)</label><input class="input-field" id="ieAddress" type="text" value="${esc(geoInfo.address || '')}" placeholder="예: 경기 고양시 일산동구 마두동"></div>
+        <div class="field-2">
+          <div class="field"><label for="ieTotal">계약 총액 (원)</label><input class="input-field" id="ieTotal" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.totalAmount || 0))}"></div>
+          <div class="field"><label for="ieDeposit">계약금 (원)</label><input class="input-field" id="ieDeposit" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.deposit || 0))}"></div>
+        </div>
+        <div class="field-2">
+          <div class="field"><label for="ieMidPay">중도금 (원)</label><input class="input-field" id="ieMidPay" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.midPay || 0))}"></div>
+          <div class="field"><label for="ieBalance">잔금 (원)</label><input class="input-field" id="ieBalance" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.balance || 0))}"></div>
+        </div>
+        <div class="field"><label for="iePaidStage">수금 상태</label><input class="input-field" id="iePaidStage" type="text" value="${esc(site.paidStage || '')}"></div>
+        <div class="field"><label for="ieNote">메모</label><textarea class="input-field" id="ieNote" rows="2">${esc(site.note || '')}</textarea></div>
+        <div class="btn-row two">
+          <button class="btn" id="ieCancelBtn" type="button">취소</button>
+          <button class="btn primary" id="ieSaveBtn" type="button">완료</button>
+        </div>
+      `;
+      ['ieStart', 'ieEnd'].forEach(id => {
+        ie.querySelector('#' + id).addEventListener('change', () => updatePeriodPreview('ieStart', 'ieEnd', 'iePeriodPreview'));
+      });
+      ['ieTotal', 'ieDeposit', 'ieMidPay', 'ieBalance'].forEach(id => {
+        const el = ie.querySelector('#' + id);
+        el.addEventListener('input', () => {
+          const formatted = fmtNumInput(el.value);
+          if (el.value !== formatted) el.value = formatted;
+        });
+      });
+      ie.querySelector('#ieCancelBtn').addEventListener('click', () => {
+        inlineEditSiteId = null;
+        render();
+      });
+      ie.querySelector('#ieSaveBtn').addEventListener('click', () => {
+        const name = ie.querySelector('#ieName').value.trim();
+        if (!name) { showToast('현장명을 입력해 주세요.'); return; }
+        const oldStart = parsePeriodToDates(site.period, site.year).start;
+        const newStart = ie.querySelector('#ieStart').value;
+        const newEnd = ie.querySelector('#ieEnd').value;
+        const prevRaw = localStorage.getItem('sitemeta:' + site.id);
+        const prevMeta = prevRaw ? JSON.parse(prevRaw) : {};
+        const nextYear = newStart ? Number(newStart.slice(0, 4)) : (Number(ie.querySelector('#ieYear').value) || 2026);
+        const patch = {
+          ...prevMeta,
+          name,
+          brand: ie.querySelector('#ieBrand').value.trim() || '기타',
+          year: nextYear,
+          manager: ie.querySelector('#ieManager').value.trim() || '정인용 실장',
+          period: formatPeriodFromDates(newStart, newEnd),
+          address: ie.querySelector('#ieAddress').value.trim(),
+          totalAmount: parseNumInput(ie.querySelector('#ieTotal').value),
+          deposit: parseNumInput(ie.querySelector('#ieDeposit').value),
+          midPay: parseNumInput(ie.querySelector('#ieMidPay').value),
+          balance: parseNumInput(ie.querySelector('#ieBalance').value),
+          paidStage: ie.querySelector('#iePaidStage').value.trim() || '확인 중'
+        };
+        const note = ie.querySelector('#ieNote').value.trim();
+        localStorage.setItem('sitemeta:' + site.id, JSON.stringify(patch));
+        localStorage.setItem('note:' + site.id, note);
+
+        let shifted = false;
+        if (oldStart && newStart && oldStart !== newStart) {
+          const oldD = new Date(oldStart + 'T00:00:00');
+          const newD = new Date(newStart + 'T00:00:00');
+          const deltaDays = Math.round((newD - oldD) / 86400000);
+          if (!isNaN(deltaDays) && deltaDays !== 0) {
+            const shiftStr = (str, baseYear) => {
+              const ds = expandDates(str, baseYear);
+              if (!ds || !ds.length) return str;
+              const sd = new Date(ds[0] + 'T00:00:00');
+              const ed = new Date(ds[ds.length - 1] + 'T00:00:00');
+              sd.setDate(sd.getDate() + deltaDays);
+              ed.setDate(ed.getDate() + deltaDays);
+              const fmt = d => `${d.getMonth() + 1}/${d.getDate()}`;
+              return ds.length === 1 ? fmt(sd) : `${fmt(sd)}~${fmt(ed)}`;
+            };
+            site.steps.forEach(st => {
+              if (!st.cid && st.origIdx !== undefined && st.date && st.date !== '미정') {
+                const k = `step:${site.id}:${st.origIdx}`;
+                let cur = {};
+                try { const r = localStorage.getItem(k); if (r) cur = JSON.parse(r); } catch {}
+                const nextDate = shiftStr(st.date, site.year);
+                localStorage.setItem(k, JSON.stringify({ ...cur, date: nextDate }));
+              }
+            });
+            try {
+              const cRaw = localStorage.getItem('customsteps:' + site.id);
+              if (cRaw) {
+                const list = JSON.parse(cRaw);
+                const updated = list.map(cs => ({
+                  ...cs,
+                  date: (cs.date && cs.date !== '미정') ? shiftStr(cs.date, site.year) : cs.date
+                }));
+                localStorage.setItem('customsteps:' + site.id, JSON.stringify(updated));
+              }
+            } catch {}
+            shifted = true;
+          }
+        }
+        inlineEditSiteId = null;
+        showToast(shifted ? `'${name}' 정보와 공정표 날짜를 함께 옮겼어요.` : `'${name}' 현장 정보를 저장했어요.`);
+        render();
+      });
+    }
+
+    infoCard.querySelectorAll('[data-ss]').forEach(b => {
+      b.addEventListener('click', () => {
+        const nextSt = b.dataset.ss;
+        const prevRaw = localStorage.getItem('sitemeta:' + site.id);
+        const prevMeta = prevRaw ? JSON.parse(prevRaw) : {};
+        localStorage.setItem('sitemeta:' + site.id, JSON.stringify({ ...prevMeta, status: nextSt }));
+        showToast(`현장 상태를 '${SITE_STATUS_LABEL[nextSt]}'으로 바꿨어요.`);
+        render();
+      });
+    });
+
+    const stepCard = document.createElement('div');
+    stepCard.className = 'card';
+    stepCard.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h2 class="card-title" style="margin:0;">공정 순서표 <span style="font-size:13px;font-weight:600;color:var(--quiet);">일당 합계 ${won(wageSum)}</span></h2>
+        <button class="btn primary" id="openAddStepBtn" type="button" style="flex:0 0 auto;min-height:36px;padding:0 12px;font-size:13px;">+ 공정 추가</button>
+      </div>
+      <p class="note-box">공정을 눌러 상태를 바꾸거나 날짜·일당·카톡 안내 문구를 확인하세요.</p>
+      <div class="step-list" id="stepList"></div>
+    `;
+    wrap.appendChild(stepCard);
+    stepCard.querySelector('#openAddStepBtn').addEventListener('click', () => openAddStepSheet(site));
+
+    const listEl = stepCard.querySelector('#stepList');
+    site.steps.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'step-row tap';
+      btn.type = 'button';
+      const amt = (Number(st.days)||0) * (Number(st.rate)||0);
+      btn.innerHTML = `
+        <div class="step-left">
+          <span class="step-num">${idx+1}</span>
+          <div class="step-main">
+            <p class="step-trade">${esc(st.trade)}</p>
+            <p class="step-sub">${esc(st.worker)} · ${esc(st.date)}</p>
+          </div>
+        </div>
+        <div class="step-right">
+          <span class="badge ${st.status}">${STATUS_LABEL[st.status]}</span>
+          <span class="step-wage">${st.days}일 · ${shortWon(amt)}</span>
+        </div>
+      `;
+      btn.addEventListener('click', () => openStepSheet(site, idx));
+      listEl.appendChild(btn);
+    });
+
+    const noteCard = document.createElement('div');
+    noteCard.className = 'card';
+    noteCard.innerHTML = `
+      <h2 class="card-title">전달사항 · 하자보수 메모</h2>
+      <textarea class="textarea-field" id="siteNote" placeholder="현장 주의사항이나 하자보수 이력을 남겨 두세요">${esc(site.note || '')}</textarea>
+      <button class="btn primary" id="saveNoteBtn" type="button">메모 저장</button>
+    `;
+    wrap.appendChild(noteCard);
+
+    noteCard.querySelector('#saveNoteBtn').addEventListener('click', () => {
+      localStorage.setItem('note:' + site.id, noteCard.querySelector('#siteNote').value);
+      showToast('현장 메모를 저장했어요.');
+    });
+
+    appEl.appendChild(wrap);
+  }
+
+  function renderWorkerView(sites) {
+    const workers = getWorkers(sites);
+    if (!workers.includes(selectedWorker) && workers.length) selectedWorker = workers[0];
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-width:0;';
+
+    const jobs = [];
+    sites.forEach(s => {
+      s.steps.forEach((st, idx) => {
+        if (st.worker === selectedWorker) {
+          jobs.push({ site: s, step: st, idx });
+        }
+      });
+    });
+
+    const currentJobs = jobs.filter(j => j.site.status !== 'past');
+    const pastJobs = jobs.filter(j => j.site.status === 'past');
+    const totalEarned = jobs.reduce((a, j) => a + (Number(j.step.days)||0)*(Number(j.step.rate)||0), 0);
+    const doneEarned = jobs.filter(j => j.step.status === 'done').reduce((a, j) => a + (Number(j.step.days)||0)*(Number(j.step.rate)||0), 0);
+
+    const topCard = document.createElement('div');
+    topCard.className = 'card';
+    topCard.innerHTML = `
+      <h2 class="card-title">작업자 화면 미리보기</h2>
+      <p class="note-box">실제 배포할 때는 앱 설치 없이 카톡·문자 링크로 열어서, 자기 일정만 보고 [확인] · [준비 완료]를 누르게 합니다.</p>
+      <div class="field">
+        <label for="workerPick">작업자 선택</label>
+        <div class="select-wrap">
+          <select class="select-field" id="workerPick">
+            ${workers.map(w => `<option value="${esc(w)}" ${w===selectedWorker?'selected':''}>${esc(w)}</option>`).join('')}
+          </select>
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
+        </div>
+      </div>
+      <div class="money-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+        <div class="stat-tile"><div class="k">예정·진행 포함 총액</div><div class="v">${won(totalEarned)}</div></div>
+        <div class="stat-tile"><div class="k">작업 완료 확정액</div><div class="v">${won(doneEarned)}</div></div>
+      </div>
+    `;
+    wrap.appendChild(topCard);
+
+    topCard.querySelector('#workerPick').addEventListener('change', e => {
+      selectedWorker = e.target.value;
+      sessionStorage.setItem(UI_WORKER_KEY, selectedWorker);
+      render();
+    });
+
+    const curCard = document.createElement('div');
+    curCard.className = 'card';
+    curCard.innerHTML = `<h2 class="card-title">진행·예정 일정 <span style="font-size:13px;color:var(--quiet);font-weight:600;">${currentJobs.length}건</span></h2>`;
+    if (currentJobs.length === 0) {
+      curCard.innerHTML += '<p class="note-box">배정된 새 일정이 없어요.</p>';
+    } else {
+      currentJobs.forEach(j => {
+        const amt = (Number(j.step.days)||0)*(Number(j.step.rate)||0);
+        const box = document.createElement('div');
+        box.className = 'worker-job';
+        box.innerHTML = `
+          <div class="site-head">
+            <div>
+              <p class="site-name" style="font-size:16px;">${esc(j.site.name)} · ${esc(j.step.trade)}</p>
+              <p class="site-sub">${esc(j.step.date)} · ${j.step.days}일 · ${won(amt)}</p>
+            </div>
+            <span class="badge ${j.step.status}">${STATUS_LABEL[j.step.status]}</span>
+          </div>
+          ${j.step.memo ? `<p class="note-box">${esc(j.step.memo)}</p>` : ''}
+          <div class="btn-row">
+            <button class="btn ${j.step.status==='confirm'?'active-state':''}" data-act="confirm" type="button">확인</button>
+            <button class="btn ${j.step.status==='ready'?'active-state':''}" data-act="ready" type="button">준비 완료</button>
+            <button class="btn ${j.step.status==='done'?'active-state':''}" data-act="done" type="button">작업 완료</button>
+          </div>
+        `;
+        box.querySelectorAll('[data-act]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const next = btn.dataset.act;
+            const prevRaw = localStorage.getItem(`step:${j.site.id}:${j.idx}`);
+            const prev = prevRaw ? JSON.parse(prevRaw) : {};
+            localStorage.setItem(`step:${j.site.id}:${j.idx}`, JSON.stringify({ ...prev, status: next }));
+            showToast(`${j.site.name} ${j.step.trade} → '${STATUS_LABEL[next]}' 반영됐어요.`);
+            render();
+          });
+        });
+        curCard.appendChild(box);
+      });
+    }
+    wrap.appendChild(curCard);
+
+    const pastCard = document.createElement('div');
+    pastCard.className = 'card';
+    pastCard.innerHTML = `<h2 class="card-title">이전 작업·일당 내역 <span style="font-size:13px;color:var(--quiet);font-weight:600;">${pastJobs.length}건</span></h2>`;
+    if (pastJobs.length === 0) {
+      pastCard.innerHTML += '<p class="note-box">이전 작업 기록이 없어요.</p>';
+    } else {
+      pastJobs.forEach(j => {
+        const amt = (Number(j.step.days)||0)*(Number(j.step.rate)||0);
+        const line = document.createElement('div');
+        line.className = 'row-line';
+        line.innerHTML = `
+          <div>
+            <div class="name">${esc(j.site.name)} (${esc(j.step.trade)})</div>
+            <div class="sub">${j.site.year}년 · ${esc(j.step.date)} · ${j.step.days}일</div>
+          </div>
+          <div class="amt">${won(amt)}</div>
+        `;
+        pastCard.appendChild(line);
+      });
+    }
+    wrap.appendChild(pastCard);
+    appEl.appendChild(wrap);
+  }
+
+  function getSiteStartYear(site) {
+    const p = String(site.period || '');
+    const m = p.match(/(20\d{2})/);
+    if (m) return Number(m[1]);
+    return Number(site.year) || 2026;
+  }
+
+  function renderLedger(sites) {
+    const withYear = sites.map(s => ({ site: s, sy: getSiteStartYear(s) }));
+    const _lNow = new Date();
+    const _lCurY = _lNow.getFullYear();
+    const _lSet = new Set(withYear.map(x => String(x.sy)));
+    _lSet.add(String(_lCurY));
+    if (_lNow.getMonth() === 11) _lSet.add(String(_lCurY + 1));
+    const yearSet = [..._lSet].sort((a,b) => b.localeCompare(a));
+    const years = ['all', ...yearSet];
+    const filtered = ledgerYear === 'all'
+      ? withYear
+      : withYear.filter(x => String(x.sy) === ledgerYear);
+
+    const sumContract = filtered.reduce((a, x) => a + (Number(x.site.totalAmount) || 0), 0);
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-width:0;';
+
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    chips.innerHTML = years.map(y => `
+      <button class="chip ${ledgerYear===y?'active':''}" data-y="${y}" type="button">${y==='all'?'전체 연도':y+'년'}</button>
+    `).join('');
+    wrap.appendChild(chips);
+    chips.querySelectorAll('.chip').forEach(ch => {
+      ch.addEventListener('click', () => { ledgerYear = ch.dataset.y; render(); });
+    });
+
+    const sumCard = document.createElement('div');
+    sumCard.className = 'card';
+    sumCard.innerHTML = `
+      <h2 class="card-title">${ledgerYear==='all'?'전체 연도 매출 요약':ledgerYear+'년 매출 요약'}</h2>
+      <div class="money-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+        <div class="stat-tile"><div class="k">매출 합계 (부가세 포함)</div><div class="v">${won(sumContract)}</div></div>
+        <div class="stat-tile"><div class="k">공사 건수</div><div class="v">${filtered.length}건</div></div>
+      </div>
+      <p class="note-box">공사 시작일 기준으로 해당 연도 매출에 잡힙니다.</p>
+    `;
+    wrap.appendChild(sumCard);
+
+    if (ledgerYear === 'all') {
+      const yrCard = document.createElement('div');
+      yrCard.className = 'card';
+      yrCard.innerHTML = '<h2 class="card-title">연도별 매출 합계</h2>';
+      yearSet.forEach(y => {
+        const items = withYear.filter(x => String(x.sy) === y);
+        const ySum = items.reduce((a, x) => a + (Number(x.site.totalAmount) || 0), 0);
+        const row = document.createElement('div');
+        row.className = 'row-line';
+        row.style.cursor = 'pointer';
+        row.innerHTML = `
+          <div>
+            <div class="name">${y}년</div>
+            <div class="sub">${items.length}건</div>
+          </div>
+          <div class="amt">${won(ySum)}</div>
+        `;
+        row.addEventListener('click', () => { ledgerYear = y; render(); });
+        yrCard.appendChild(row);
+      });
+      wrap.appendChild(yrCard);
+    }
+
+    const siteCard = document.createElement('div');
+    siteCard.className = 'card';
+    siteCard.innerHTML = `<h2 class="card-title">${ledgerYear==='all'?'전체 현장별 매출':ledgerYear+'년 현장별 매출'}</h2>`;
+    filtered.slice().sort((a, b) => getSiteStartKey(a.site).localeCompare(getSiteStartKey(b.site))).forEach(({ site: s, sy }) => {
+      const row = document.createElement('div');
+      row.className = 'row-line';
+      row.style.cursor = 'pointer';
+      row.innerHTML = `
+        <div>
+          <div class="name">${esc(s.name)}</div>
+          <div class="sub">${sy}년 · ${esc(s.period || '일정 미정')} · ${esc(s.paidStage || '확인 중')}</div>
+        </div>
+        <div class="amt">${won(s.totalAmount)}</div>
+      `;
+      row.addEventListener('click', () => { activeTab = 'sites'; selectedSiteId = s.id; render(); });
+      siteCard.appendChild(row);
+    });
+    wrap.appendChild(siteCard);
+
+    appEl.appendChild(wrap);
+  }
+
+  // Parse "12/26", "12/28~12/29", "12/30~01/02", "01/04" into list of YYYY-MM-DD strings
+  function expandDates(dateStr, baseYear) {
+    if (!dateStr || dateStr === '미정') return [];
+    const s = String(dateStr).trim();
+    const parts = s.split('~').map(x => x.trim());
+    const parseMD = (token, fallbackMonth) => {
+      if (/^\d{1,2}\/\d{1,2}$/.test(token)) {
+        const [m, d] = token.split('/').map(Number);
+        return { m, d };
+      }
+      if (/^\d{1,2}$/.test(token) && fallbackMonth) {
+        return { m: fallbackMonth, d: Number(token) };
+      }
+      return null;
+    };
+    const start = parseMD(parts[0], null);
+    if (!start) return [];
+    const end = parts[1] ? parseMD(parts[1], start.m) : start;
+    if (!end) return [];
+    const y1 = Number(baseYear) || 2026;
+    const d1 = new Date(y1, start.m - 1, start.d);
+    let y2 = y1;
+    if (end.m < start.m) y2 = y1 + 1;
+    const d2 = new Date(y2, end.m - 1, end.d);
+    const out = [];
+    const cur = new Date(d1);
+    let guard = 0;
+    while (cur <= d2 && guard < 45) {
+      const yy = cur.getFullYear();
+      const mm = String(cur.getMonth() + 1).padStart(2, '0');
+      const dd = String(cur.getDate()).padStart(2, '0');
+      out.push(`${yy}-${mm}-${dd}`);
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+    return out;
+  }
+
+  let ganttYear = new Date().getFullYear();
+  let mmGanttFirstOpen = true;
+  let pendingGanttScroll = null;
+
+  function expandStepDatesForSite(site, dateStr) {
+    const baseYear = Number(site && site.year) || 2026;
+    const raw = expandDates(dateStr, baseYear);
+    if (!raw.length) return raw;
+    const p = String((site && site.period) || '');
+    const mCross = p.match(/(\d{4})\.(\d{1,2})\.\d{1,2}\s*~\s*(\d{4})\.(\d{1,2})\.\d{1,2}/);
+    if (mCross && Number(mCross[3]) > Number(mCross[1])) {
+      const startMonth = Number(mCross[2]);
+      const stepMonth = Number(raw[0].slice(5, 7));
+      if (stepMonth < startMonth) {
+        return expandDates(dateStr, Number(mCross[3]));
+      }
+    }
+    return raw;
+  }
+
+  function renderGantt(sites) {
+    const _nowY = new Date();
+    const _curYear = _nowY.getFullYear();
+    const yearSet = new Set([_curYear]);
+    if (_nowY.getMonth() === 11) yearSet.add(_curYear + 1);
+    sites.forEach(s => {
+      if (s.year) yearSet.add(Number(s.year));
+      const p = String(s.period || '');
+      const mCross = p.match(/(\d{4})\.\d{1,2}\.\d{1,2}\s*~\s*(\d{4})\.\d{1,2}\.\d{1,2}/);
+      if (mCross) yearSet.add(Number(mCross[2]));
+    });
+    const availYears = [...yearSet].sort((a, b) => b - a);
+    if (!yearSet.has(ganttYear)) ganttYear = _curYear;
+
+    const listSites = sites.filter(s => {
+      if (!s.steps.some(st => st.date && st.date !== '미정')) return false;
+      if (Number(s.year) === ganttYear) return true;
+      const p = String(s.period || '');
+      const mCross = p.match(/(\d{4})\.\d{1,2}\.\d{1,2}\s*~\s*(\d{4})\.\d{1,2}\.\d{1,2}/);
+      if (mCross && Number(mCross[1]) <= ganttYear && ganttYear <= Number(mCross[2])) return true;
+      return false;
+    });
+
+    // Full 12-month timeline for the selected year (Jan 1 ~ Dec 31)
+    const startDate = new Date(ganttYear, 0, 1);
+    const endDate = new Date(ganttYear, 11, 31);
+    const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
+    const cellW = 34;
+    const dows = ['일','월','화','수','목','금','토'];
+    const days = [];
+    const monthStartIdx = {};
+    for (let i = 0; i < totalDays; i++) {
+      const d = new Date(startDate);
+      d.setDate(d.getDate() + i);
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      if (day === 1) monthStartIdx[m] = i;
+      const key = `${d.getFullYear()}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      days.push({ d, key, dow: d.getDay(), m, day });
+    }
+    const dayIndex = {};
+    days.forEach((x, i) => { dayIndex[x.key] = i; });
+
+    const monthGroups = [];
+    days.forEach(x => {
+      const label = `${x.d.getFullYear()}년 ${x.m}월`;
+      if (!monthGroups.length || monthGroups[monthGroups.length - 1].label !== label) {
+        monthGroups.push({ label, short: `${x.m}월`, count: 1 });
+      } else {
+        monthGroups[monthGroups.length - 1].count++;
+      }
+    });
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.padding = '16px 10px';
+    card.innerHTML = `
+      <div class="cal-head" style="padding:0 6px">
+        <h2>현장별 공정표</h2>
+        <span id="ganttVisibleCount" style="font-size:12px;color:var(--quiet);font-weight:600;">좌우로 밀어 보기</span>
+      </div>
+      <div class="chips" id="ganttYearChips" style="padding:0 6px 2px;" aria-label="공정표 연도 선택">
+        ${availYears.map(y => `<button class="chip ${y===ganttYear?'active':''}" data-gy="${y}" type="button">${y}년</button>`).join('')}
+      </div>
+      <div class="chips" id="ganttMonthChips" style="padding:0 6px 2px;" aria-label="월 바로 이동">
+        ${Array.from({length: 12}, (_, i) => i + 1).map(m => `<button class="chip" data-gm="${m}" type="button" style="padding:5px 9px;font-size:11px;">${m}월</button>`).join('')}
+      </div>
+      <div class="gantt-shell">
+        <div class="gantt-left">
+          <div class="gantt-left-head">현장</div>
+          <div id="ganttLeftRows"></div>
+        </div>
+        <div class="gantt-scroll">
+          <div class="gantt-inner" style="width:${totalDays * cellW}px">
+            <div class="gantt-months">
+              ${monthGroups.map(g => `<div class="gantt-month-span" style="flex:0 0 ${g.count * cellW}px;width:${g.count * cellW}px"><span class="gantt-month-label">${g.count >= 4 ? g.label : g.short}</span></div>`).join('')}
+            </div>
+            <div class="gantt-dates">
+              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => `<div class="gantt-day ${(x.dow===0||x.dow===6)?'wknd':''} ${x.key===_tk?'is-today':''}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`).join(''); })()}
+            </div>
+            <div id="ganttTracks"></div>
+          </div>
+        </div>
+      </div>
+      <div class="cal-legend" aria-label="색상 안내">
+        <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:2px dashed #2563EB;"></span>계약 전(테두리)</span>
+        <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
+        <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
+        ${[...DEFAULT_TRADES, ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
+      </div>
+      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 공사가 걸려 있는 점포만</b> 왼쪽에 나타납니다. <b>계약 전</b> 현장은 점선 테두리로 보이고 <b>계약 완료</b> 시 색이 채워져요.</p>
+    `;
+
+    const scrollEl = card.querySelector('.gantt-scroll');
+    const leftRows = card.querySelector('#ganttLeftRows');
+    const tracks = card.querySelector('#ganttTracks');
+    const visCountEl = card.querySelector('#ganttVisibleCount');
+    const rowItems = [];
+    const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
+
+    // Always-visible top rows directly under dates: 비고 + 정인용·김기열·정세미·박상협
+    const ganttMemos = getGanttMemos();
+    const pinnedRows = [
+      { key: '정인용', sub: '하루 일정', defColor: '#2563EB' },
+      { key: '김기열', sub: '하루 일정', defColor: '#D97706' },
+      { key: '정세미', sub: '하루 일정', defColor: '#7C3AED' },
+      { key: '박상협', sub: '하루 일정', defColor: '#0891B2' },
+      { key: '비고', sub: '할 일·메모', defColor: '#0F766E' }
+    ];
+    pinnedRows.forEach((pr, pIdx) => {
+      const isLastPinned = pIdx === pinnedRows.length - 1;
+      const bBottom = isLastPinned ? '1.5px solid rgb(127 127 127 / .28)' : '1px solid rgb(127 127 127 / .12)';
+      const rowH = '40px';
+      const isStaff = pr.key !== '비고';
+      const prof = isStaff ? getStaffProfile(pr.key, pr.defColor) : null;
+      const displayName = (prof && prof.name) ? prof.name : pr.key;
+      const displaySub = (prof && prof.role) ? prof.role : pr.sub;
+      const displayColor = (prof && prof.color) ? prof.color : pr.defColor;
+      const lr = document.createElement('div');
+      lr.className = 'gantt-left-row';
+      lr.style.cssText = `height:${rowH};border-bottom:${bBottom};background:var(--fill);`;
+      const main = document.createElement('div');
+      main.className = 'gantt-left-main';
+      main.style.cursor = 'pointer';
+      main.title = isStaff ? `${displayName} 정보 보기·수정` : '비고 · 할 일 추가';
+      main.innerHTML = `<span class="gn" style="color:var(--text);">${escHtml(displayName)}</span><span class="gp">${escHtml(displaySub)}</span>`;
+      main.addEventListener('click', () => {
+        if (isStaff) openStaffSheet(pr.key, pr.defColor);
+        else openMemoSheet(null, pr.key);
+      });
+      lr.appendChild(main);
+      leftRows.appendChild(lr);
+
+      const tr = document.createElement('div');
+      tr.className = 'gantt-track';
+      tr.style.cssText = `height:${rowH};border-bottom:${bBottom};background-image:${gridBg};background-size:${cellW}px 100%;background-repeat:repeat-x;cursor:pointer;`;
+      tr.title = `${displayName} 빈 날짜 칸을 눌러 일정 추가`;
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('.gantt-seg')) return;
+        const rect = tr.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const dayIdx = Math.max(0, Math.min(totalDays - 1, Math.floor(x / cellW)));
+        const clickedDate = days[dayIdx] ? days[dayIdx].key : null;
+        openMemoSheet(null, pr.key, clickedDate);
+      });
+      ganttMemos.forEach(mm => {
+        const mmOwner = mm.owner || '비고';
+        if (mmOwner !== pr.key) return;
+        const sIso = mm.start || '';
+        const eIso = mm.end || sIso;
+        const i0 = dayIndex[sIso];
+        const i1 = dayIndex[eIso];
+        if (i0 === undefined && i1 === undefined) return;
+        const sIdx = i0 !== undefined ? i0 : 0;
+        const eIdx = i1 !== undefined ? i1 : totalDays - 1;
+        if (eIdx < sIdx) return;
+        const barW = (eIdx - sIdx + 1) * cellW - 1;
+        const mseg = document.createElement('button');
+        mseg.className = 'gantt-seg';
+        mseg.type = 'button';
+        mseg.style.cssText = `top:5px;height:30px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
+        mseg.textContent = mm.title || displayName;
+        mseg.title = `${displayName} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
+        mseg.addEventListener('click', () => openMemoSheet(mm, pr.key));
+        tr.appendChild(mseg);
+      });
+      tracks.appendChild(tr);
+    });
+
+    card.querySelectorAll('[data-gy]').forEach(b => {
+      b.addEventListener('click', () => {
+        ganttYear = Number(b.dataset.gy);
+        sessionStorage.setItem('mm_gantt_year', String(ganttYear));
+        pendingGanttScroll = null;
+        render();
+      });
+    });
+
+    card.querySelectorAll('[data-gm]').forEach(b => {
+      b.addEventListener('click', () => {
+        const m = Number(b.dataset.gm);
+        const idx = monthStartIdx[m] || 0;
+        scrollEl.scrollLeft = Math.max(0, idx * cellW - 8);
+        sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(scrollEl.scrollLeft));
+        updateVisibleRows();
+      });
+    });
+
+    listSites.forEach(s => {
+      const shortName = s.name.replace('우지커피 ', '').replace('우지 ', '');
+      const lr = document.createElement('div');
+      lr.className = 'gantt-left-row';
+      const firstD = expandDates(s.steps[0]?.date, s.year);
+      const lastD = expandDates(s.steps[s.steps.length - 1]?.date, s.year);
+      const spanTxt = (firstD.length && lastD.length)
+        ? `${Number(firstD[0].slice(5,7))}/${Number(firstD[0].slice(8,10))}~${Number(lastD[lastD.length-1].slice(8,10))}`
+        : s.year + '년';
+      const isPre = s.status === 'pre' || s.status === 'plan';
+      const mainBtn = document.createElement('button');
+      mainBtn.className = 'gantt-left-main tap';
+      mainBtn.type = 'button';
+      mainBtn.innerHTML = `<span class="gn">${esc(shortName)}</span><span class="gp">${isPre ? '계약 전' : esc(spanTxt)}</span>`;
+      mainBtn.addEventListener('click', () => { activeTab = 'sites'; selectedSiteId = s.id; render(); });
+      lr.appendChild(mainBtn);
+      leftRows.appendChild(lr);
+
+      const tr = document.createElement('div');
+      tr.className = 'gantt-track';
+      tr.style.backgroundImage = gridBg;
+      tr.style.backgroundSize = `${cellW}px 100%`;
+      tr.style.backgroundRepeat = 'repeat-x';
+      tr.style.cursor = 'pointer';
+      tr.title = `${s.name} 빈 날짜 칸을 눌러 공정 추가`;
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('.gantt-seg')) return;
+        const rect = tr.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const dayIdx = Math.max(0, Math.min(totalDays - 1, Math.floor(x / cellW)));
+        const dObj = days[dayIdx];
+        openAddStepSheet(s, dObj ? dObj.key : null);
+      });
+
+      const placed = [];
+      let minIdx = 99999, maxIdx = -1;
+      s.steps.forEach((st, idx) => {
+        const list = expandStepDatesForSite(s, st.date);
+        if (!list.length) return;
+        const r0 = dayIndex[list[0]];
+        const r1 = dayIndex[list[list.length - 1]];
+        if (r0 === undefined && r1 === undefined) return;
+        const i0 = r0 !== undefined ? r0 : 0;
+        const i1 = r1 !== undefined ? r1 : totalDays - 1;
+        if (i0 > i1) return;
+        if (i0 < minIdx) minIdx = i0;
+        if (i1 > maxIdx) maxIdx = i1;
+        placed.push({ st, idx, i0, i1, ovLeft: 0, ovRight: 0 });
+      });
+      placed.sort((a, b) => a.i0 - b.i0 || a.i1 - b.i1);
+      for (let k = 0; k < placed.length - 1; k++) {
+        const a = placed[k];
+        const b = placed[k + 1];
+        if (b.i0 <= a.i1) {
+          const ovDays = Math.min(a.i1, b.i1) - b.i0 + 1;
+          const ovPx = ovDays * cellW;
+          a.ovRight = Math.max(a.ovRight, ovPx);
+          b.ovLeft = Math.max(b.ovLeft, ovPx);
+        }
+      }
+      placed.forEach(({ st, idx, i0, i1, ovLeft, ovRight }) => {
+        const seg = document.createElement('button');
+        const isPreSite = s.status === 'pre' || s.status === 'plan';
+        const stCls = isPreSite ? 'status-pre' : (st.status === 'ready' ? 'status-ready' : (st.status === 'done' ? 'status-done' : ''));
+        const segColor = st.color || TRADE_COLOR[st.trade] || '#64748B';
+        const barW = (i1 - i0 + 1) * cellW - 1;
+        seg.className = `gantt-seg ${stCls}`;
+        seg.type = 'button';
+        seg.style.left = (i0 * cellW + 0.5) + 'px';
+        seg.style.width = barW + 'px';
+        if (ovLeft > 0 || ovRight > 0) {
+          const pTopRight = ovRight > 0 ? '100%' : '100%';
+          const pBotRight = ovRight > 0 ? `calc(100% - ${ovRight}px)` : '100%';
+          const pTopLeft = ovLeft > 0 ? `${ovLeft}px` : '0%';
+          const pBotLeft = '0%';
+          seg.style.clipPath = `polygon(${pTopLeft} 0%, ${pTopRight} 0%, ${pBotRight} 100%, ${pBotLeft} 100%)`;
+          if (ovLeft > 0) {
+            seg.style.borderTopLeftRadius = '0';
+            seg.style.borderBottomLeftRadius = '0';
+            seg.style.paddingLeft = `${Math.round(ovLeft * 0.52) + 4}px`;
+          }
+          if (ovRight > 0) {
+            seg.style.borderTopRightRadius = '0';
+            seg.style.borderBottomRightRadius = '0';
+            seg.style.paddingRight = `${Math.round(ovRight * 0.52) + 4}px`;
+          }
+          seg.style.zIndex = ovLeft > 0 ? '3' : '2';
+        }
+        seg.style.setProperty('--seg-color', segColor);
+        seg.style.background = isPreSite ? 'transparent' : segColor;
+        const shortTrade = st.trade === '전기조명' ? '조명' : st.trade;
+        const padL = ovLeft > 0 ? Math.round(ovLeft * 0.52) + 4 : 3;
+        const padR = ovRight > 0 ? Math.round(ovRight * 0.52) + 4 : 3;
+        const availW = Math.max(12, barW - padL - padR);
+        let textW = 0;
+        for (const ch of shortTrade) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
+        seg.textContent = shortTrade;
+        const oneLineSize = availW / Math.max(textW, 1);
+        if (oneLineSize >= 12) {
+          seg.style.fontSize = '12px';
+        } else if (oneLineSize >= 8.5) {
+          seg.style.fontSize = `${Math.floor(oneLineSize * 10) / 10}px`;
+          seg.style.letterSpacing = '-0.04em';
+        } else if (shortTrade.length >= 3) {
+          const twoLineSize = Math.max(7.5, Math.min(10.5, Math.floor((availW / Math.ceil(textW / 2)) * 10) / 10));
+          seg.style.fontSize = `${twoLineSize}px`;
+          seg.style.letterSpacing = '-0.04em';
+          seg.style.whiteSpace = 'normal';
+          seg.style.lineHeight = '1.08';
+          seg.style.textAlign = 'center';
+          seg.style.wordBreak = 'break-all';
+        } else {
+          seg.style.fontSize = `${Math.max(7, Math.floor(oneLineSize * 10) / 10)}px`;
+          seg.style.letterSpacing = '-0.06em';
+        }
+        seg.title = `${s.name} (${isPreSite ? '계약 전' : SITE_STATUS_LABEL[s.status]}) · ${st.trade} (${st.date}) · ${STATUS_LABEL[st.status]}`;
+        seg.addEventListener('click', () => openStepSheet(s, idx));
+        tr.appendChild(seg);
+      });
+
+      if (minIdx <= maxIdx) {
+        tracks.appendChild(tr);
+        rowItems.push({ minIdx, maxIdx, leftEl: lr, trackEl: tr });
+      } else {
+        lr.remove();
+      }
+    });
+
+    const emptyRow = document.createElement('div');
+    emptyRow.style.cssText = 'display:none;padding:18px 12px;font-size:13px;color:var(--quiet);';
+    emptyRow.textContent = '이 기간에는 잡힌 공사가 없어요. 위쪽 월 버튼으로 이동해 보세요.';
+    tracks.appendChild(emptyRow);
+
+    function updateVisibleRows() {
+      const vw = scrollEl.clientWidth || 300;
+      const sl = scrollEl.scrollLeft;
+      const visStart = Math.floor(sl / cellW);
+      const visEnd = Math.ceil((sl + vw) / cellW);
+      let shown = 0;
+      rowItems.forEach(item => {
+        const ok = item.maxIdx >= visStart && item.minIdx <= visEnd;
+        item.leftEl.style.display = ok ? 'flex' : 'none';
+        item.trackEl.style.display = ok ? 'flex' : 'none';
+        if (ok) shown++;
+      });
+      emptyRow.style.display = shown === 0 ? 'block' : 'none';
+      if (visCountEl) visCountEl.textContent = shown ? `현재 ${shown}곳` : '일정 없음';
+    }
+
+    let rafId = null;
+    scrollEl.addEventListener('scroll', () => {
+      sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(scrollEl.scrollLeft));
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateVisibleRows();
+      });
+    }, { passive: true });
+
+    // Mouse wheel horizontal scroll + click-and-drag pan for desktop
+    scrollEl.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        scrollEl.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+    let dragDown = false, dragMoved = false, dragStartX = 0, dragStartLeft = 0;
+    scrollEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      dragDown = true;
+      dragMoved = false;
+      dragStartX = e.clientX;
+      dragStartLeft = scrollEl.scrollLeft;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragDown) return;
+      const dx = e.clientX - dragStartX;
+      if (!dragMoved && Math.abs(dx) > 5) {
+        dragMoved = true;
+        scrollEl.classList.add('is-dragging');
+      }
+      if (dragMoved) {
+        scrollEl.scrollLeft = dragStartLeft - dx;
+      }
+    });
+    const endMouseDrag = () => {
+      if (!dragDown) return;
+      dragDown = false;
+      scrollEl.classList.remove('is-dragging');
+    };
+    window.addEventListener('mouseup', endMouseDrag);
+    scrollEl.addEventListener('click', (e) => {
+      if (dragMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        dragMoved = false;
+      }
+    }, true);
+
+    let initScroll = null;
+    if (pendingGanttScroll !== null) {
+      initScroll = pendingGanttScroll;
+      pendingGanttScroll = null;
+      mmGanttFirstOpen = false;
+    } else if (mmGanttFirstOpen) {
+      const appWrapEl = document.getElementById('appMainWrap');
+      const isVisible = !appWrapEl || appWrapEl.style.display !== 'none';
+      if (isVisible) mmGanttFirstOpen = false;
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+      const todayIdx = dayIndex[todayKey];
+      const latestMin = rowItems.length ? Math.min(...rowItems.map(r => r.minIdx)) : 0;
+      const targetIdx = todayIdx !== undefined ? Math.max(0, todayIdx - 1) : (ganttYear === now.getFullYear() ? (monthStartIdx[now.getMonth()+1] ?? latestMin) : latestMin);
+      initScroll = Math.max(0, targetIdx * cellW - 8);
+      sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(initScroll));
+    } else {
+      const saved = sessionStorage.getItem('mm_gantt_scroll_' + ganttYear);
+      if (saved !== null) {
+        initScroll = Number(saved);
+      } else if (rowItems.length) {
+        const latestMin = Math.min(...rowItems.map(r => r.minIdx));
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        const todayIdx = dayIndex[todayKey];
+        const targetIdx = todayIdx !== undefined ? Math.max(0, todayIdx - 1) : (ganttYear === now.getFullYear() ? (monthStartIdx[now.getMonth()+1] ?? latestMin) : latestMin);
+        initScroll = Math.max(0, targetIdx * cellW - 8);
+      } else {
+        initScroll = 0;
+      }
+    }
+
+    wrap_gantt_init(card, scrollEl, initScroll, updateVisibleRows);
+    return card;
+  }
+
+  function wrap_gantt_init(card, scrollEl, initScroll, updateVisibleRows) {
+    const target = initScroll || 0;
+    requestAnimationFrame(() => {
+      scrollEl.scrollLeft = target;
+      updateVisibleRows();
+    });
+    setTimeout(() => {
+      if (Math.abs((scrollEl.scrollLeft || 0) - target) > 4) {
+        scrollEl.scrollLeft = target;
+        updateVisibleRows();
+      }
+    }, 90);
+  }
+
+  function renderCalendar(sites) {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-width:0;';
+    wrap.appendChild(renderGantt(sites));
+    appEl.appendChild(wrap);
+    return;
+
+    const dayMap = {};
+    sites.forEach(s => {
+      s.steps.forEach((st, idx) => {
+        const dates = expandDates(st.date, s.year);
+        dates.forEach(key => {
+          if (!dayMap[key]) dayMap[key] = [];
+          dayMap[key].push({ site: s, step: st, idx });
+        });
+      });
+    });
+
+    const first = new Date(calYear, calMonth - 1, 1);
+    const startDow = first.getDay();
+    const lastDay = new Date(calYear, calMonth, 0).getDate();
+
+    const calCard = document.createElement('div');
+    calCard.className = 'card';
+    const dows = ['일','월','화','수','목','금','토'];
+    let cellsHtml = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+    for (let i = 0; i < startDow; i++) cellsHtml += `<div class="cal-cell blank"></div>`;
+    for (let d = 1; d <= lastDay; d++) {
+      const key = `${calYear}-${String(calMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const items = dayMap[key] || [];
+      const now = new Date();
+      const isToday = (calYear === now.getFullYear() && calMonth === now.getMonth() + 1 && d === now.getDate());
+      const isSel = (d === calSelectedDay);
+      const dots = items.slice(0, 4).map(it => {
+        const cls = it.step.status === 'ready' ? 'status-ready' : (it.step.status === 'done' ? 'status-done' : '');
+        const col = TRADE_COLOR[it.step.trade] || '#64748B';
+        return `<span class="cal-dot ${cls}" style="--dot-color:${col}"></span>`;
+      }).join('');
+      const extra = items.length > 4 ? `<span class="cal-count">+${items.length - 4}</span>` : '';
+      cellsHtml += `
+        <button class="cal-cell tap ${isToday?'today':''} ${isSel?'selected':''}" data-day="${d}" type="button">
+          <span>${d}</span>
+          ${items.length ? `<span class="cal-dots">${dots}${extra}</span>` : ''}
+        </button>
+      `;
+    }
+
+    calCard.innerHTML = `
+      <div class="cal-head">
+        <h2>${calYear}년 ${calMonth}월</h2>
+        <div class="cal-nav">
+          <button id="prevMonth" type="button" aria-label="이전 달">
+            <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+          </button>
+          <button id="nextMonth" type="button" aria-label="다음 달">
+            <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div class="cal-grid">${cellsHtml}</div>
+      <div class="cal-legend" aria-label="점 색상 안내">
+        <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
+        <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
+        ${[...DEFAULT_TRADES, ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
+      </div>
+      <p class="note-box">날짜를 누르면 그날 들어가는 현장과 공정·작업자가 아래에 바로 뜹니다. 11월 15일~20일은 일산·탄현·파주 세 현장이 모두 겹쳐 보여요.</p>
+    `;
+    wrap.appendChild(calCard);
+
+    calCard.querySelector('#prevMonth').addEventListener('click', () => {
+      calMonth--;
+      if (calMonth < 1) { calMonth = 12; calYear--; }
+      calSelectedDay = 1;
+      render();
+    });
+    calCard.querySelector('#nextMonth').addEventListener('click', () => {
+      calMonth++;
+      if (calMonth > 12) { calMonth = 1; calYear++; }
+      calSelectedDay = 1;
+      render();
+    });
+    calCard.querySelectorAll('[data-day]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        calSelectedDay = Number(btn.dataset.day);
+        render();
+      });
+    });
+
+    const selKey = `${calYear}-${String(calMonth).padStart(2,'0')}-${String(calSelectedDay).padStart(2,'0')}`;
+    const dayItems = dayMap[selKey] || [];
+    const dayCard = document.createElement('div');
+    dayCard.className = 'card';
+    dayCard.innerHTML = `<h2 class="card-title">${calMonth}월 ${calSelectedDay}일 일정 <span style="font-size:13px;font-weight:600;color:var(--quiet);">${dayItems.length}건</span></h2>`;
+
+    if (dayItems.length === 0) {
+      dayCard.innerHTML += '<p class="note-box">이 날 잡힌 공정이 없어요. 다른 날짜를 눌러 확인해 보세요.</p>';
+    } else {
+      const list = document.createElement('div');
+      list.className = 'step-list';
+      dayItems.forEach(({ site, step, idx }) => {
+        const amt = (Number(step.days)||0) * (Number(step.rate)||0);
+        const btn = document.createElement('button');
+        btn.className = 'step-row tap';
+        btn.type = 'button';
+        btn.innerHTML = `
+          <div class="step-left">
+            <div class="step-main">
+              <p class="step-trade">${esc(site.name)} · ${esc(step.trade)}</p>
+              <p class="step-sub">${esc(step.worker)} · ${esc(step.date)}</p>
+            </div>
+          </div>
+          <div class="step-right">
+            <span class="badge ${step.status}">${STATUS_LABEL[step.status]}</span>
+            <span class="step-wage">${shortWon(amt)}</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => openStepSheet(site, idx));
+        list.appendChild(btn);
+      });
+      dayCard.appendChild(list);
+    }
+    wrap.appendChild(dayCard);
+    appEl.appendChild(wrap);
+  }
+
+  function render() {
+    const prevScroll = appEl.querySelector('.gantt-scroll')?.scrollLeft || 0;
+    const sites = getAllSites();
+    updateHero(sites);
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
+    appEl.innerHTML = '';
+    if (activeTab === 'calendar') {
+      renderCalendar(sites);
+    } else if (activeTab === 'sites') {
+      if (selectedSiteId) renderSiteDetail(sites);
+      else renderSitesList(sites);
+    } else {
+      renderLedger(sites);
+    }
+    const nextScroll = appEl.querySelector('.gantt-scroll');
+    if (nextScroll && prevScroll > 0) nextScroll.scrollLeft = prevScroll;
+  }
+
+  // Step sheet
+  const stepSheet = document.getElementById('stepSheet');
+  const CUSTOM_COLOR_PALETTE = [
+    '#8B5E3C','#2563EB','#D97706','#475569','#0891B2',
+    '#7C3AED','#0284C7','#059669','#DB2777','#DC2626','#65A30D','#64748B'
+  ];
+  let editingStepColor = '#2563EB';
+
+  function renderAddStepPickers(selectedTrade) {
+    const chipsEl = document.getElementById('stTradeChips');
+    chipsEl.innerHTML = '';
+    const extraCustom = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
+    const seen = new Set();
+    const list = [];
+    [...DEFAULT_TRADES, ...PICKER_EXTRA_TRADES].forEach(t => {
+      if (!seen.has(t)) { seen.add(t); list.push({ name: t, color: TRADE_COLOR[t] || '#64748B' }); }
+    });
+    extraCustom.forEach(item => {
+      if (item && item.name && !seen.has(item.name)) {
+        seen.add(item.name);
+        list.push({ name: item.name, color: item.color || '#64748B' });
+        if (!TRADE_COLOR[item.name]) TRADE_COLOR[item.name] = item.color || '#64748B';
+      }
+    });
+    list.forEach(({ name: t, color }) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'trade-pick-btn' + (selectedTrade === t ? ' active' : '');
+      b.style.setProperty('--pick-color', color || TRADE_COLOR[t] || '#64748B');
+      b.textContent = t;
+      b.addEventListener('click', () => {
+        document.getElementById('stTradeInput').value = t;
+        editingStepColor = color || TRADE_COLOR[t] || '#64748B';
+        renderAddStepPickers(t);
+      });
+      chipsEl.appendChild(b);
+    });
+    const colorEl = document.getElementById('stColorRow');
+    colorEl.innerHTML = '';
+    CUSTOM_COLOR_PALETTE.forEach(c => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'color-dot-btn' + (editingStepColor.toLowerCase() === c.toLowerCase() ? ' active' : '');
+      dot.style.background = c;
+      dot.setAttribute('aria-label', `색상 ${c}`);
+      dot.addEventListener('click', () => {
+        editingStepColor = c;
+        renderAddStepPickers(document.getElementById('stTradeInput').value.trim());
+      });
+      colorEl.appendChild(dot);
+    });
+  }
+
+  document.getElementById('stTradeInput').addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    if (TRADE_COLOR[val]) editingStepColor = TRADE_COLOR[val];
+    renderAddStepPickers(val);
+  });
+
+  function openAddStepSheet(site, presetDateIso) {
+    let presetDateStr = '';
+    let presetYear = site.year;
+    if (presetDateIso && /^\d{4}-\d{2}-\d{2}$/.test(presetDateIso)) {
+      const [yy, mm, dd] = presetDateIso.split('-').map(Number);
+      presetDateStr = `${mm}/${dd}`;
+      presetYear = yy;
+    }
+    editingRef = { site, idx: -1, mode: 'add', stepObj: null };
+    editingStatus = 'wait';
+    editingStepColor = TRADE_COLOR['목공'] || '#D97706';
+    document.getElementById('stepSheetTitle').textContent = `${site.name} · 공정 추가`;
+    document.getElementById('stepAddMeta').style.display = 'flex';
+    document.getElementById('stTradeInput').value = '';
+    renderAddStepPickers('');
+    document.getElementById('stWorker').value = '';
+    document.getElementById('stDate').value = presetDateStr;
+    document.getElementById('stDays').value = 1;
+    document.getElementById('stRate').value = fmtNumInput(300000);
+    document.getElementById('stMemo').value = '';
+    document.getElementById('copyWorkerMsg').style.display = 'none';
+    document.getElementById('deleteStepBtn').style.display = 'none';
+    document.getElementById('deleteStepConfirm').style.display = 'none';
+    stepSheet.querySelectorAll('[data-st]').forEach(b => {
+      b.classList.toggle('active-state', b.dataset.st === editingStatus);
+    });
+    document.getElementById('copyPreviewBox').style.display = 'none';
+    initDragCalForStep(presetDateStr, presetYear);
+    stepSheet.classList.add('open');
+  }
+
+  function openStepSheet(site, idx) {
+    const st = site.steps[idx];
+    editingRef = { site, idx, mode: 'edit', stepObj: st };
+    editingStatus = st.status;
+    document.getElementById('stepSheetTitle').textContent = `${site.name} · ${st.trade}`;
+    document.getElementById('stepAddMeta').style.display = 'none';
+    document.getElementById('stWorker').value = st.worker || '';
+    document.getElementById('stDate').value = st.date || '';
+    document.getElementById('stDays').value = st.days ?? 1;
+    document.getElementById('stRate').value = fmtNumInput(st.rate ?? 0);
+    document.getElementById('stMemo').value = st.memo || '';
+    document.getElementById('copyWorkerMsg').style.display = '';
+    document.getElementById('deleteStepBtn').style.display = '';
+    document.getElementById('deleteStepConfirm').style.display = 'none';
+    stepSheet.querySelectorAll('[data-st]').forEach(b => {
+      b.classList.toggle('active-state', b.dataset.st === editingStatus);
+    });
+    document.getElementById('copyPreviewBox').style.display = 'none';
+    initDragCalForStep(st.date, site.year);
+    stepSheet.classList.add('open');
+  }
+
+  let dcYear = 2026;
+  let dcMonth = 11;
+  let dcStartKey = null;
+  let dcEndKey = null;
+  let dcDragging = false;
+
+  function dcFormatKey(y, m, d) {
+    return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  }
+  function dcParseKey(k) {
+    const [y, m, d] = k.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function dcApplyRangeToInputs() {
+    if (!dcStartKey) return;
+    const a = dcStartKey <= (dcEndKey || dcStartKey) ? dcStartKey : dcEndKey;
+    const b = dcStartKey <= (dcEndKey || dcStartKey) ? (dcEndKey || dcStartKey) : dcStartKey;
+    const da = dcParseKey(a);
+    const db = dcParseKey(b);
+    const days = Math.round((db - da) / 86400000) + 1;
+    const fmtMD = (dt) => `${dt.getMonth() + 1}/${dt.getDate()}`;
+    const txt = days === 1 ? fmtMD(da) : `${fmtMD(da)}~${fmtMD(db)}`;
+    document.getElementById('stDate').value = txt;
+    document.getElementById('stDays').value = String(days);
+    document.getElementById('dcHint').textContent = days === 1
+      ? `선택됨: ${fmtMD(da)} (1일)`
+      : `선택됨: ${fmtMD(da)} ~ ${fmtMD(db)} (${days}일)`;
+  }
+  function renderDragCal() {
+    document.getElementById('dcTitle').textContent = `${dcYear}년 ${dcMonth}월`;
+    const grid = document.getElementById('dcGrid');
+    const dows = ['일','월','화','수','목','금','토'];
+    const firstDow = new Date(dcYear, dcMonth - 1, 1).getDay();
+    const daysInMonth = new Date(dcYear, dcMonth, 0).getDate();
+    const lo = (dcStartKey && dcEndKey) ? (dcStartKey <= dcEndKey ? dcStartKey : dcEndKey) : dcStartKey;
+    const hi = (dcStartKey && dcEndKey) ? (dcStartKey <= dcEndKey ? dcEndKey : dcStartKey) : dcStartKey;
+
+    let html = dows.map((d, i) => `<div class="drag-cal-dow ${(i===0||i===6)?'wknd':''}">${d}</div>`).join('');
+    for (let i = 0; i < firstDow; i++) html += '<div class="drag-cal-day empty"></div>';
+    for (let d = 1; d <= daysInMonth; d++) {
+      const k = dcFormatKey(dcYear, dcMonth, d);
+      const dow = (firstDow + d - 1) % 7;
+      const cls = ['drag-cal-day'];
+      if (dow === 0 || dow === 6) cls.push('wknd');
+      if (lo && hi && k >= lo && k <= hi) cls.push(k === lo || k === hi ? 'edge' : 'in-range');
+      html += `<div class="${cls.join(' ')}" data-dk="${k}">${d}</div>`;
+    }
+    grid.innerHTML = html;
+  }
+  function initDragCalForStep(dateStr, baseYear) {
+    const expanded = expandDates(dateStr, baseYear);
+    if (expanded.length) {
+      dcStartKey = expanded[0];
+      dcEndKey = expanded[expanded.length - 1];
+      dcYear = Number(dcStartKey.slice(0, 4));
+      dcMonth = Number(dcStartKey.slice(5, 7));
+      const days = expanded.length;
+      const da = dcParseKey(dcStartKey);
+      const db = dcParseKey(dcEndKey);
+      const fmtMD = (dt) => `${dt.getMonth() + 1}/${dt.getDate()}`;
+      document.getElementById('dcHint').textContent = days === 1
+        ? `선택됨: ${fmtMD(da)} (1일)`
+        : `선택됨: ${fmtMD(da)} ~ ${fmtMD(db)} (${days}일)`;
+    } else {
+      dcStartKey = null;
+      dcEndKey = null;
+      dcYear = Number(baseYear) || 2026;
+      dcMonth = 11;
+      document.getElementById('dcHint').textContent = '하루는 톡 누르고, 2~3일 이상은 손가락으로 쭉 드래그하세요.';
+    }
+    renderDragCal();
+  }
+  const dcGridEl = document.getElementById('dcGrid');
+  document.getElementById('dcPrev').addEventListener('click', () => {
+    dcMonth--; if (dcMonth < 1) { dcMonth = 12; dcYear--; }
+    renderDragCal();
+  });
+  document.getElementById('dcNext').addEventListener('click', () => {
+    dcMonth++; if (dcMonth > 12) { dcMonth = 1; dcYear++; }
+    renderDragCal();
+  });
+  dcGridEl.addEventListener('pointerdown', (e) => {
+    const cell = e.target.closest('[data-dk]');
+    if (!cell) return;
+    e.preventDefault();
+    dcDragging = true;
+    dcStartKey = cell.dataset.dk;
+    dcEndKey = cell.dataset.dk;
+    try { dcGridEl.setPointerCapture(e.pointerId); } catch {}
+    renderDragCal();
+    dcApplyRangeToInputs();
+  });
+  dcGridEl.addEventListener('pointermove', (e) => {
+    if (!dcDragging) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = el && el.closest ? el.closest('[data-dk]') : null;
+    if (!cell || cell.dataset.dk === dcEndKey) return;
+    dcEndKey = cell.dataset.dk;
+    renderDragCal();
+    dcApplyRangeToInputs();
+  });
+  const endDragCal = () => {
+    if (!dcDragging) return;
+    dcDragging = false;
+    dcApplyRangeToInputs();
+  };
+  dcGridEl.addEventListener('pointerup', endDragCal);
+  dcGridEl.addEventListener('pointercancel', endDragCal);
+  document.getElementById('closeStepSheet').addEventListener('click', () => stepSheet.classList.remove('open'));
+  stepSheet.addEventListener('click', e => { if (e.target === stepSheet) stepSheet.classList.remove('open'); });
+  stepSheet.querySelectorAll('[data-st]').forEach(b => {
+    b.addEventListener('click', () => {
+      editingStatus = b.dataset.st;
+      stepSheet.querySelectorAll('[data-st]').forEach(x => x.classList.toggle('active-state', x.dataset.st === editingStatus));
+    });
+  });
+  document.getElementById('saveStepBtn').addEventListener('click', () => {
+    if (!editingRef) return;
+    const { site, idx, mode, stepObj } = editingRef;
+    if (mode === 'add') {
+      const trade = document.getElementById('stTradeInput').value.trim();
+      if (!trade) { showToast('공정을 선택하거나 이름을 입력해 주세요.'); return; }
+      const newStep = {
+        cid: 'cs-' + Date.now(),
+        trade,
+        color: editingStepColor || TRADE_COLOR[trade] || '#64748B',
+        status: editingStatus,
+        worker: document.getElementById('stWorker').value.trim() || (trade + '팀'),
+        date: document.getElementById('stDate').value.trim() || '미정',
+        days: Number(document.getElementById('stDays').value) || 0,
+        rate: parseNumInput(document.getElementById('stRate').value),
+        memo: document.getElementById('stMemo').value.trim()
+      };
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('customsteps:' + site.id) || '[]'); } catch {}
+      list.push(newStep);
+      localStorage.setItem('customsteps:' + site.id, JSON.stringify(list));
+      stepSheet.classList.remove('open');
+      showToast(`'${trade}' 공정을 추가했어요.`);
+      render();
+      return;
+    }
+    const payload = {
+      status: editingStatus,
+      worker: document.getElementById('stWorker').value.trim() || stepObj.worker,
+      date: document.getElementById('stDate').value.trim() || '미정',
+      days: Number(document.getElementById('stDays').value) || 0,
+      rate: parseNumInput(document.getElementById('stRate').value),
+      memo: document.getElementById('stMemo').value.trim()
+    };
+    if (stepObj && stepObj.cid) {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('customsteps:' + site.id) || '[]'); } catch {}
+      const ci = list.findIndex(x => x.cid === stepObj.cid);
+      if (ci >= 0) {
+        list[ci] = { ...list[ci], ...payload };
+        localStorage.setItem('customsteps:' + site.id, JSON.stringify(list));
+      }
+    } else {
+      const saveIdx = (stepObj && stepObj.origIdx !== undefined) ? stepObj.origIdx : idx;
+      localStorage.setItem(`step:${site.id}:${saveIdx}`, JSON.stringify(payload));
+    }
+    stepSheet.classList.remove('open');
+    showToast(`${stepObj.trade} 공정을 저장했어요.`);
+    render();
+  });
+  document.getElementById('deleteStepBtn').addEventListener('click', () => {
+    document.getElementById('deleteStepConfirm').style.display = 'flex';
+  });
+  document.getElementById('deleteStepCancelBtn').addEventListener('click', () => {
+    document.getElementById('deleteStepConfirm').style.display = 'none';
+  });
+  document.getElementById('deleteStepConfirmBtn').addEventListener('click', () => {
+    if (!editingRef || editingRef.mode !== 'edit') return;
+    const { site, idx, stepObj } = editingRef;
+    if (stepObj && stepObj.cid) {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('customsteps:' + site.id) || '[]'); } catch {}
+      list = list.filter(x => x.cid !== stepObj.cid);
+      localStorage.setItem('customsteps:' + site.id, JSON.stringify(list));
+    } else {
+      const delIdx = (stepObj && stepObj.origIdx !== undefined) ? stepObj.origIdx : idx;
+      let dels = [];
+      try { dels = JSON.parse(localStorage.getItem('deletedsteps:' + site.id) || '[]'); } catch {}
+      if (!dels.includes(delIdx)) dels.push(delIdx);
+      localStorage.setItem('deletedsteps:' + site.id, JSON.stringify(dels));
+    }
+    stepSheet.classList.remove('open');
+    showToast(`'${stepObj.trade}' 공정을 삭제했어요.`);
+    render();
+  });
+  document.getElementById('copyWorkerMsg').addEventListener('click', () => {
+    if (!editingRef) return;
+    const { site, idx } = editingRef;
+    const trade = site.steps[idx].trade;
+    const worker = document.getElementById('stWorker').value.trim() || site.steps[idx].worker;
+    const date = document.getElementById('stDate').value.trim() || '미정';
+    const memo = document.getElementById('stMemo').value.trim();
+    const text = `[밀리미터제이케이] ${worker}님 안녕하세요.\n현장: ${site.name}\n공정: ${trade}\n예정일: ${date}${memo ? `\n전달사항: ${memo}` : ''}\n일정 괜찮으시면 확인/준비 부탁드립니다!`;
+    const box = document.getElementById('copyPreviewBox');
+    const ta = document.getElementById('copyPreviewText');
+    ta.value = text;
+    box.style.display = 'flex';
+    ta.focus();
+    ta.select();
+    showToast('문구를 길게 눌러 복사해 주세요.');
+  });
+
+  // Add site sheet
+  const addSheet = document.getElementById('addSheet');
+  document.getElementById('openAddBtn').addEventListener('click', () => addSheet.classList.add('open'));
+  document.getElementById('closeAddSheet').addEventListener('click', () => addSheet.classList.remove('open'));
+  addSheet.addEventListener('click', e => { if (e.target === addSheet) addSheet.classList.remove('open'); });
+  document.getElementById('createSiteBtn').addEventListener('click', () => {
+    const name = document.getElementById('newName').value.trim();
+    if (!name) { showToast('공사명을 입력해 주세요.'); return; }
+    const id = 'c-' + Date.now();
+    const brand = document.getElementById('newBrand').value.trim() || '기타';
+    const manager = document.getElementById('newManager').value.trim() || '정인용 실장';
+    const status = document.getElementById('newStatus').value;
+    const newS = document.getElementById('newStartDate').value;
+    const newE = document.getElementById('newEndDate').value;
+    const yearMatch = (newS || newE || '').match(/20\d{2}/);
+    const year = yearMatch ? Number(yearMatch[0]) : 2026;
+    let builtSteps;
+    let period;
+    if (newS) {
+      const sDate = new Date(newS + 'T00:00:00');
+      const eDate = newE ? new Date(newE + 'T00:00:00') : new Date(sDate.getTime() + 19 * 86400000);
+      const eIso = `${eDate.getFullYear()}-${String(eDate.getMonth()+1).padStart(2,'0')}-${String(eDate.getDate()).padStart(2,'0')}`;
+      period = formatPeriodFromDates(newS, eIso);
+      builtSteps = make20DaySteps(sDate.getMonth() + 1, sDate.getDate(), DEFAULT_TRADES.map(() => 'wait'));
+    } else {
+      period = formatPeriodFromDates(newS, newE);
+      builtSteps = DEFAULT_TRADES.map(t => ({
+        trade: t, worker: t + '팀', date: '미정', days: 1, rate: 300000, status: 'wait', memo: ''
+      }));
+    }
+    const address = document.getElementById('newAddress').value.trim();
+    const totalAmount = parseNumInput(document.getElementById('newAmount').value);
+    const newSite = {
+      id, name, brand, year, status, manager, period,
+      totalAmount,
+      deposit: Math.round(totalAmount * 0.6),
+      midPay: Math.round(totalAmount * 0.3),
+      balance: Math.round(totalAmount * 0.1),
+      address,
+      paidStage: status === 'pre' ? '계약 전' : '등록 완료',
+      note: '',
+      steps: builtSteps
+    };
+    const ids = JSON.parse(localStorage.getItem(CUSTOM_IDS_KEY) || '[]');
+    ids.unshift(id);
+    localStorage.setItem(CUSTOM_IDS_KEY, JSON.stringify(ids));
+    localStorage.setItem('site:' + id, JSON.stringify(newSite));
+    document.getElementById('newName').value = '';
+    document.getElementById('newBrand').value = '';
+    document.getElementById('newStartDate').value = '';
+    document.getElementById('newEndDate').value = '';
+    updatePeriodPreview('newStartDate', 'newEndDate', 'newPeriodPreview');
+    document.getElementById('newAddress').value = '';
+    document.getElementById('newAmount').value = '';
+    addSheet.classList.remove('open');
+    if (status === 'pre' && newS) {
+      ganttYear = year;
+      sessionStorage.setItem('mm_gantt_year', String(ganttYear));
+      const sd = new Date(newS + 'T00:00:00');
+      const doy = Math.round((sd - new Date(year, 0, 1)) / 86400000);
+      pendingGanttScroll = Math.max(0, (doy - 1) * 34);
+      activeTab = 'calendar';
+      selectedSiteId = null;
+      showToast(`'${name}' 계약 전 테두리 일정으로 ${year}년 공정표에 올렸어요.`);
+    } else {
+      activeTab = 'sites';
+      selectedSiteId = id;
+      showToast(`'${name}' 현장을 등록했어요.`);
+    }
+    render();
+  });
+
+  let inlineEditSiteId = null;
+
+  const BASE_CLAIMS = [
+    {
+      id: 'clm-baekseok-elec',
+      worker: '진영전기',
+      site: '우지커피 백석점',
+      trade: '전기',
+      workDate: '11/6~11/7 (2일)',
+      requestedAt: '2026.11.08',
+      amount: 600000,
+      memo: '배관·배선 작업 완료분 청구드립니다.'
+    },
+    {
+      id: 'clm-jeongbal-wood',
+      worker: '목공 김팀장',
+      site: '우지커피 정발점',
+      trade: '목공',
+      workDate: '11/11~11/14 (4일)',
+      requestedAt: '2026.11.15',
+      amount: 1280000,
+      memo: '카운터·벽체 목공 완료 청구'
+    }
+  ];
+
+  function isClaimPaid(id) {
+    return localStorage.getItem('bill_claim_paid:' + id) === '1';
+  }
+
+  function updateClaimBadge() {
+    const pending = BASE_CLAIMS.filter(c => !isClaimPaid(c.id)).length;
+    const badge = document.getElementById('claimBadge');
+    if (!badge) return;
+    badge.textContent = String(pending);
+    badge.classList.toggle('zero', pending === 0);
+  }
+
+  function renderClaimsSheet() {
+    const listEl = document.getElementById('claimsList');
+    const sumEl = document.getElementById('claimsSummary');
+    if (!listEl || !sumEl) return;
+    const pending = BASE_CLAIMS.filter(c => !isClaimPaid(c.id));
+    const pendingSum = pending.reduce((a, c) => a + c.amount, 0);
+    sumEl.innerHTML = pending.length
+      ? `<b>청구 대기 ${pending.length}건</b> · 합계 <b>${won(pendingSum)}</b>`
+      : '모든 비용 청구가 지급 완료되었습니다.';
+
+    listEl.innerHTML = '';
+    BASE_CLAIMS.forEach(c => {
+      const paid = isClaimPaid(c.id);
+      const item = document.createElement('div');
+      item.className = 'claim-item' + (paid ? ' paid' : '');
+      item.innerHTML = `
+        <div class="claim-top">
+          <span class="claim-who">${esc(c.worker)} · ${esc(c.trade)}</span>
+          <span class="claim-amt">${won(c.amount)}</span>
+        </div>
+        <div class="claim-meta">${esc(c.site)} · 작업일 ${esc(c.workDate)} · 요청일 ${esc(c.requestedAt)}</div>
+        ${c.memo ? `<div class="claim-meta">${esc(c.memo)}</div>` : ''}
+        <div class="btn-row two" style="margin-top:4px;">
+          <span class="badge ${paid ? 'done' : 'plan'}" style="display:inline-flex;align-items:center;justify-content:center;">${paid ? '지급 완료' : '청구 대기'}</span>
+          <button class="btn ${paid ? '' : 'primary'}" type="button">${paid ? '대기로 되돌리기' : '지급 완료'}</button>
+        </div>
+      `;
+      item.querySelector('button').addEventListener('click', () => {
+        if (paid) {
+          localStorage.removeItem('bill_claim_paid:' + c.id);
+          showToast(`${c.worker} 청구를 '대기'로 되돌렸어요.`);
+        } else {
+          localStorage.setItem('bill_claim_paid:' + c.id, '1');
+          showToast(`${c.worker} ${won(c.amount)} 지급 완료 처리했어요.`);
+        }
+        updateClaimBadge();
+        renderClaimsSheet();
+      });
+      listEl.appendChild(item);
+    });
+  }
+
+  const claimsSheet = document.getElementById('claimsSheet');
+  document.getElementById('openClaimsBtn').addEventListener('click', () => {
+    renderClaimsSheet();
+    claimsSheet.classList.add('open');
+  });
+  document.getElementById('closeClaimsSheet').addEventListener('click', () => claimsSheet.classList.remove('open'));
+  claimsSheet.addEventListener('click', e => { if (e.target === claimsSheet) claimsSheet.classList.remove('open'); });
+  // Gantt "비고" memo sheet
+  const GANTT_MEMOS_KEY = 'gantt_memos';
+  const MEMO_DEFAULT_COLORS = { '비고': '#059669', '정인용': '#2563EB', '김기열': '#D97706', '정세미': '#7C3AED', '박상협': '#0891B2' };
+  const MEMO_COLORS = CUSTOM_COLOR_PALETTE;
+  let editingMemoId = null;
+  let editingMemoColor = '#0F766E';
+  function getGanttMemos() {
+    try {
+      const raw = localStorage.getItem(GANTT_MEMOS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  }
+  function saveGanttMemos(list) {
+    localStorage.setItem(GANTT_MEMOS_KEY, JSON.stringify(list));
+  }
+  const memoSheet = document.getElementById('memoSheet');
+  function renderMemoColors() {
+    const row = document.getElementById('memoColorRow');
+    if (!row) return;
+    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot-btn ${c.toLowerCase()===String(editingMemoColor).toLowerCase()?'active':''}" type="button" data-mc="${c}" style="background:${c};" aria-label="색상 ${c}"></button>`).join('');
+    row.querySelectorAll('[data-mc]').forEach(b => {
+      b.addEventListener('click', () => {
+        editingMemoColor = b.dataset.mc;
+        renderMemoColors();
+      });
+    });
+  }
+  function openMemoSheet(mm, presetOwner, presetDate) {
+    const n = new Date();
+    const p2 = x => String(x).padStart(2, '0');
+    const todayIso = presetDate || `${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`;
+    const owner = (mm && mm.owner) ? mm.owner : (presetOwner || '비고');
+    editingMemoId = mm ? mm.id : null;
+    editingMemoColor = (mm && mm.color) ? mm.color : (MEMO_DEFAULT_COLORS[owner] || '#0F766E');
+    document.getElementById('memoSheetTitle').textContent = mm ? `${owner} 일정 수정` : `${owner} 일정 추가`;
+    document.getElementById('memoOwner').value = owner;
+    document.getElementById('memoTitle').value = mm ? (mm.title || '') : '';
+    document.getElementById('memoStart').value = mm ? (mm.start || todayIso) : todayIso;
+    document.getElementById('memoEnd').value = mm ? (mm.end || mm.start || todayIso) : todayIso;
+    document.getElementById('memoDetail').value = mm ? (mm.memo || '') : '';
+    document.getElementById('memoDeleteBtn').style.display = mm ? 'inline-flex' : 'none';
+    document.getElementById('memoDeleteConfirm').style.display = 'none';
+    renderMemoColors();
+    memoSheet.classList.add('open');
+  }
+  document.getElementById('closeMemoSheet').addEventListener('click', () => memoSheet.classList.remove('open'));
+  memoSheet.addEventListener('click', e => { if (e.target === memoSheet) memoSheet.classList.remove('open'); });
+  document.getElementById('memoSaveBtn').addEventListener('click', () => {
+    const owner = document.getElementById('memoOwner').value || '비고';
+    const title = document.getElementById('memoTitle').value.trim();
+    const start = document.getElementById('memoStart').value;
+    const end = document.getElementById('memoEnd').value || start;
+    const memo = document.getElementById('memoDetail').value.trim();
+    if (!title) { showToast('일정 내용을 입력해 주세요.'); return; }
+    if (!start) { showToast('시작일을 골라 주세요.'); return; }
+    const list = getGanttMemos();
+    if (editingMemoId) {
+      const idx = list.findIndex(x => x.id === editingMemoId);
+      if (idx >= 0) list[idx] = { ...list[idx], owner, title, start, end: end < start ? start : end, color: editingMemoColor, memo };
+    } else {
+      list.push({ id: 'gm-' + Date.now(), owner, title, start, end: end < start ? start : end, color: editingMemoColor, memo });
+    }
+    saveGanttMemos(list);
+    memoSheet.classList.remove('open');
+    showToast(editingMemoId ? `'${owner} · ${title}' 일정을 수정했어요.` : `'${owner} · ${title}' 일정을 추가했어요.`);
+    render();
+  });
+  document.getElementById('memoDeleteBtn').addEventListener('click', () => {
+    document.getElementById('memoDeleteConfirm').style.display = 'flex';
+  });
+  document.getElementById('memoDelCancelBtn').addEventListener('click', () => {
+    document.getElementById('memoDeleteConfirm').style.display = 'none';
+  });
+  document.getElementById('memoDelConfirmBtn').addEventListener('click', () => {
+    if (!editingMemoId) return;
+    const list = getGanttMemos().filter(x => x.id !== editingMemoId);
+    saveGanttMemos(list);
+    memoSheet.classList.remove('open');
+    showToast('비고 일정을 삭제했어요.');
+    render();
+  });
+
+  // Staff profile sheet (정인용, 김기열, 정세미, 박상협)
+  function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+  function getStaffProfile(key, defColor) {
+    try {
+      const raw = localStorage.getItem('staff_profile:' + key);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        name: parsed.name || key,
+        role: parsed.role || '',
+        phone: parsed.phone || '',
+        email: parsed.email || '',
+        memo: parsed.memo || '',
+        color: parsed.color || defColor || MEMO_DEFAULT_COLORS[key] || '#2563EB'
+      };
+    } catch {
+      return { name: key, role: '', phone: '', email: '', memo: '', color: defColor || MEMO_DEFAULT_COLORS[key] || '#2563EB' };
+    }
+  }
+  function saveStaffProfile(key, data) {
+    localStorage.setItem('staff_profile:' + key, JSON.stringify(data));
+  }
+  const staffSheet = document.getElementById('staffSheet');
+  let editingStaffKey = null;
+  let editingStaffColor = '#2563EB';
+  function renderStaffColors() {
+    const row = document.getElementById('staffColorRow');
+    if (!row) return;
+    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot-btn ${c.toLowerCase()===String(editingStaffColor).toLowerCase()?'active':''}" type="button" data-sc="${c}" style="background:${c};" aria-label="색상 ${c}"></button>`).join('');
+    row.querySelectorAll('[data-sc]').forEach(b => {
+      b.addEventListener('click', () => { editingStaffColor = b.dataset.sc; renderStaffColors(); });
+    });
+  }
+  function openStaffSheet(key, defColor) {
+    const prof = getStaffProfile(key, defColor);
+    editingStaffKey = key;
+    editingStaffColor = prof.color;
+    document.getElementById('staffSheetTitle').textContent = `${prof.name} 세부 정보`;
+    document.getElementById('staffName').value = prof.name;
+    document.getElementById('staffRole').value = prof.role;
+    document.getElementById('staffPhone').value = prof.phone;
+    document.getElementById('staffEmail').value = prof.email;
+    document.getElementById('staffMemo').value = prof.memo;
+    renderStaffColors();
+    staffSheet.classList.add('open');
+  }
+  document.getElementById('closeStaffSheet').addEventListener('click', () => staffSheet.classList.remove('open'));
+  staffSheet.addEventListener('click', e => { if (e.target === staffSheet) staffSheet.classList.remove('open'); });
+  document.getElementById('staffSaveBtn').addEventListener('click', () => {
+    if (!editingStaffKey) return;
+    const name = document.getElementById('staffName').value.trim() || editingStaffKey;
+    const role = document.getElementById('staffRole').value.trim();
+    const phone = document.getElementById('staffPhone').value.trim();
+    const email = document.getElementById('staffEmail').value.trim();
+    const memo = document.getElementById('staffMemo').value.trim();
+    saveStaffProfile(editingStaffKey, { name, role, phone, email, memo, color: editingStaffColor });
+    staffSheet.classList.remove('open');
+    showToast(`'${name}' 정보를 저장했어요.`);
+    render();
+  });
+
+  updateClaimBadge();
+
+  // Tab switcher
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      activeTab = t.dataset.tab;
+      sessionStorage.setItem(UI_TAB_KEY, activeTab);
+      if (activeTab !== 'sites') selectedSiteId = null;
+      render();
+    });
+  });
+
+  render();
+})();
