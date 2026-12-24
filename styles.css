@@ -211,8 +211,10 @@
   .drag-cal-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
+    grid-auto-rows: 36px;
+    align-items: stretch;
     gap: 3px;
-    touch-action: none;
+    touch-action: pan-y;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -221,7 +223,10 @@
     font-size: 11px;
     font-weight: 700;
     color: var(--quiet);
-    padding: 3px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
   }
   .drag-cal-dow.wknd { color: var(--bad); }
   .drag-cal-day {
@@ -347,11 +352,11 @@
   .map-chip.pre {
     background: transparent;
     color: var(--key);
-    border: 1.5px dashed var(--key);
+    border: 1px dashed var(--key);
   }
   .map-chip.pre.active {
     background: rgb(37 99 235 / .10);
-    border-width: 2px;
+    border: 1px dashed var(--key);
     color: var(--key);
   }
   .map-frame-wrap {
@@ -1334,9 +1339,13 @@
     background: var(--key);
     color: var(--on-key);
   }
+  .btn[data-ss] {
+    border: 1px solid #6B7280;
+  }
   .btn.active-state {
     background: var(--key);
     color: var(--on-key);
+    border-color: var(--key);
   }
   .note-box {
     font-size: 13px;
@@ -1645,20 +1654,20 @@
   .brand-plus-badge {
     display: none;
     position: absolute;
-    left: 50%;
-    bottom: -5px;
-    transform: translateX(-50%);
-    width: 16px;
-    height: 16px;
+    left: -6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 17px;
+    height: 17px;
     border-radius: 999px;
-    background: #2563EB;
-    color: #fff;
-    border: 2px solid var(--bg);
+    background: transparent;
+    color: #FFFFFF;
+    border: 1.5px solid #FFFFFF;
     font-size: 12px;
-    font-weight: 800;
-    line-height: 12px;
+    font-weight: 700;
+    line-height: 14px;
     text-align: center;
-    box-shadow: 0 1px 4px rgb(0 0 0 / .18);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .28);
   }
   .brand.is-owner .brand-plus-badge {
     display: flex;

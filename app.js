@@ -715,8 +715,12 @@
       render();
     });
 
-    if (inlineEditSiteId === site.id) {
-      const ie = infoCard.querySelector('#inlineEditWrap');
+    const siteEditModalEl = document.getElementById('siteEditModal');
+    const siteEditModalBody = document.getElementById('siteEditModalBody');
+    const closeSiteEditModalBtn = document.getElementById('closeSiteEditModalBtn');
+    if (inlineEditSiteId === site.id && siteEditModalEl && siteEditModalBody) {
+      const ie = siteEditModalBody;
+      siteEditModalEl.classList.add('open');
       const parsedDates = parsePeriodToDates(site.period, site.year);
       ie.innerHTML = `
         <div class="field-2">
@@ -831,10 +835,32 @@
         ie.querySelector('#ieMidPayLabel'),
         ie.querySelector('#ieBalanceLabel')
       );
-      ie.querySelector('#ieCancelBtn').addEventListener('click', () => {
+      const getIeSnap = () => Array.from(ie.querySelectorAll('input, textarea, select')).map(el => el.value).join('\u0001');
+      const ieInitialSnap = getIeSnap();
+      const closeSiteModalSafe = () => {
+        if (getIeSnap() !== ieInitialSnap) {
+          const dm = document.getElementById('discardConfirmModal');
+          if (dm) {
+            dm.classList.add('open');
+            const keepBtn = document.getElementById('discardKeepEditingBtn');
+            const dropBtn = document.getElementById('discardCloseBtn');
+            if (keepBtn) keepBtn.onclick = () => dm.classList.remove('open');
+            if (dropBtn) dropBtn.onclick = () => {
+              dm.classList.remove('open');
+              siteEditModalEl.classList.remove('open');
+              inlineEditSiteId = null;
+              render();
+            };
+            return;
+          }
+        }
+        siteEditModalEl.classList.remove('open');
         inlineEditSiteId = null;
         render();
-      });
+      };
+      if (closeSiteEditModalBtn) closeSiteEditModalBtn.onclick = closeSiteModalSafe;
+      siteEditModalEl.onclick = e => { if (e.target === siteEditModalEl) closeSiteModalSafe(); };
+      ie.querySelector('#ieCancelBtn').addEventListener('click', closeSiteModalSafe);
       ie.querySelector('#ieSaveBtn').addEventListener('click', () => {
         const name = ie.querySelector('#ieName').value.trim();
         if (!name) { showToast('현장명을 입력해 주세요.'); return; }
@@ -967,6 +993,7 @@
             shifted = true;
           }
         }
+        if (siteEditModalEl) siteEditModalEl.classList.remove('open');
         inlineEditSiteId = null;
         showToast(shifted ? `'${name}' 정보와 공정표 날짜를 함께 옮겼어요.` : `'${name}' 현장 정보를 저장했어요.`);
         render();
@@ -1400,11 +1427,11 @@
     // Always-visible top rows directly under dates: 비고 + 정인용·김기열·정세미·박상협
     const ganttMemos = getGanttMemos();
     const pinnedRows = [
-      { key: '정인용', sub: '하루 일정', defColor: '#2563EB' },
-      { key: '김기열', sub: '하루 일정', defColor: '#D97706' },
-      { key: '정세미', sub: '하루 일정', defColor: '#7C3AED' },
-      { key: '박상협', sub: '하루 일정', defColor: '#0891B2' },
-      { key: '비고', sub: '할 일·메모', defColor: '#0F766E' }
+      { key: '정인용', sub: '', defColor: '#2563EB' },
+      { key: '김기열', sub: '', defColor: '#D97706' },
+      { key: '정세미', sub: '', defColor: '#7C3AED' },
+      { key: '박상협', sub: '', defColor: '#0891B2' },
+      { key: '비고', sub: '', defColor: '#0F766E' }
     ];
     pinnedRows.forEach((pr, pIdx) => {
       const isLastPinned = pIdx === pinnedRows.length - 1;
@@ -1964,6 +1991,15 @@
     });
     document.getElementById('copyPreviewBox').style.display = 'none';
     initDragCalForStep(presetDateStr, presetYear);
+    window.__stepInitialSnap = JSON.stringify({
+      t: document.getElementById('stTradeInput').value,
+      w: document.getElementById('stWorker').value,
+      d: document.getElementById('stDate').value,
+      dy: document.getElementById('stDays').value,
+      r: document.getElementById('stRate').value,
+      m: document.getElementById('stMemo').value,
+      s: editingStatus
+    });
     stepSheet.classList.add('open');
   }
 
@@ -1986,6 +2022,15 @@
     });
     document.getElementById('copyPreviewBox').style.display = 'none';
     initDragCalForStep(st.date, site.year);
+    window.__stepInitialSnap = JSON.stringify({
+      t: '',
+      w: document.getElementById('stWorker').value,
+      d: document.getElementById('stDate').value,
+      dy: document.getElementById('stDays').value,
+      r: document.getElementById('stRate').value,
+      m: document.getElementById('stMemo').value,
+      s: editingStatus
+    });
     stepSheet.classList.add('open');
   }
 
@@ -2097,8 +2142,31 @@
   };
   dcGridEl.addEventListener('pointerup', endDragCal);
   dcGridEl.addEventListener('pointercancel', endDragCal);
-  document.getElementById('closeStepSheet').addEventListener('click', () => stepSheet.classList.remove('open'));
-  stepSheet.addEventListener('click', e => { if (e.target === stepSheet) stepSheet.classList.remove('open'); });
+  const closeStepSheetSafe = () => {
+    const curSnap = JSON.stringify({
+      t: (editingRef && editingRef.mode === 'add') ? (document.getElementById('stTradeInput')?.value || '') : '',
+      w: document.getElementById('stWorker')?.value || '',
+      d: document.getElementById('stDate')?.value || '',
+      dy: document.getElementById('stDays')?.value || '',
+      r: document.getElementById('stRate')?.value || '',
+      m: document.getElementById('stMemo')?.value || '',
+      s: editingStatus
+    });
+    if (window.__stepInitialSnap && curSnap !== window.__stepInitialSnap) {
+      const dm = document.getElementById('discardConfirmModal');
+      if (dm) {
+        dm.classList.add('open');
+        const keepBtn = document.getElementById('discardKeepEditingBtn');
+        const dropBtn = document.getElementById('discardCloseBtn');
+        if (keepBtn) keepBtn.onclick = () => dm.classList.remove('open');
+        if (dropBtn) dropBtn.onclick = () => { dm.classList.remove('open'); stepSheet.classList.remove('open'); };
+        return;
+      }
+    }
+    stepSheet.classList.remove('open');
+  };
+  document.getElementById('closeStepSheet').addEventListener('click', closeStepSheetSafe);
+  stepSheet.addEventListener('click', e => { if (e.target === stepSheet) closeStepSheetSafe(); });
   stepSheet.querySelectorAll('[data-st]').forEach(b => {
     b.addEventListener('click', () => {
       editingStatus = b.dataset.st;
@@ -2192,9 +2260,16 @@
     const ta = document.getElementById('copyPreviewText');
     ta.value = text;
     box.style.display = 'flex';
-    ta.focus();
-    ta.select();
-    showToast('문구를 길게 눌러 복사해 주세요.');
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      navigator.share({ title: `${site.name} · ${trade} 안내`, text }).catch(() => {
+        ta.focus();
+        ta.select();
+      });
+    } else {
+      ta.focus();
+      ta.select();
+      showToast('문구를 길게 눌러 복사해 카톡·문자에 붙여 넣어 주세요.');
+    }
   });
 
   // Add site sheet
