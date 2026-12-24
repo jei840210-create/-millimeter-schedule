@@ -3965,8 +3965,8 @@
   claimsSheet.addEventListener('click', e => { if (e.target === claimsSheet) claimsSheet.classList.remove('open'); });
   // Gantt "비고" memo sheet
   const GANTT_MEMOS_KEY = 'gantt_memos';
-  const MEMO_DEFAULT_COLORS = { '비고': '#0F766E', '정인용': '#2563EB', '김기열': '#D97706', '정세미': '#7C3AED', '박상협': '#0891B2' };
-  const MEMO_COLORS = ['#0F766E','#2563EB','#D97706','#DC2626','#7C3AED','#0891B2','#475569'];
+  const MEMO_DEFAULT_COLORS = { '비고': '#059669', '정인용': '#2563EB', '김기열': '#D97706', '정세미': '#7C3AED', '박상협': '#0891B2' };
+  const MEMO_COLORS = CUSTOM_COLOR_PALETTE;
   let editingMemoId = null;
   let editingMemoColor = '#0F766E';
   function getGanttMemos() {
@@ -3982,7 +3982,7 @@
   function renderMemoColors() {
     const row = document.getElementById('memoColorRow');
     if (!row) return;
-    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot ${c===editingMemoColor?'active':''}" type="button" data-mc="${c}" style="background:${c};" aria-label="${c}"></button>`).join('');
+    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot-btn ${c.toLowerCase()===String(editingMemoColor).toLowerCase()?'active':''}" type="button" data-mc="${c}" style="background:${c};" aria-label="색상 ${c}"></button>`).join('');
     row.querySelectorAll('[data-mc]').forEach(b => {
       b.addEventListener('click', () => {
         editingMemoColor = b.dataset.mc;
@@ -4074,7 +4074,7 @@
   function renderStaffColors() {
     const row = document.getElementById('staffColorRow');
     if (!row) return;
-    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot ${c===editingStaffColor?'active':''}" type="button" data-sc="${c}" style="background:${c};" aria-label="${c}"></button>`).join('');
+    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot-btn ${c.toLowerCase()===String(editingStaffColor).toLowerCase()?'active':''}" type="button" data-sc="${c}" style="background:${c};" aria-label="색상 ${c}"></button>`).join('');
     row.querySelectorAll('[data-sc]').forEach(b => {
       b.addEventListener('click', () => { editingStaffColor = b.dataset.sc; renderStaffColors(); });
     });
