@@ -1485,12 +1485,13 @@
       <button class="map-addr-btn" id="mapAddrText" type="button">현장을 선택해 주세요</button>
       <a id="mapOpenLink" href="https://map.kakao.com/link/to/%EC%9D%BC%EC%82%B0%EC%A0%90,37.652241,126.777611" target="_blank" rel="noopener">길찾기</a>
     </div>
-    <div class="map-navi-row" id="mapNaviRow" style="display:none;">
-      <a class="map-navi-btn kakao" id="naviKakaoLink" href="https://map.kakao.com/" target="_blank" rel="noopener">카카오맵·내비</a>
-      <a class="map-navi-btn naver" id="naviNaverLink" href="https://map.naver.com/" target="_blank" rel="noopener">네이버 지도</a>
-      <button class="map-navi-btn tmap-copy" id="naviTmapCopyBtn" type="button">티맵 주소 복사</button>
+    <div class="map-navi-row" id="mapNaviRow" style="display:flex;">
+      <a class="map-navi-btn kakao" id="naviKakaoLink" href="kakaomap://route?ep=37.652241,126.777611&by=car">카카오맵 앱</a>
+      <a class="map-navi-btn naver" id="naviNaverLink" href="nmap://navigation?dlat=37.652241&dlng=126.777611&dname=%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90&appname=https%3A%2F%2Fjei840210-create.github.io%2F-millimeter-schedule%2F">네이버 지도 앱</a>
+      <a class="map-navi-btn tmap-copy" id="naviTmapAppLink" href="tmap://route?goalname=%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90&goalx=126.777611&goaly=37.652241">티맵 앱</a>
+      <button class="map-navi-btn tmap-copy" id="naviTmapCopyBtn" type="button">주소 복사</button>
       <input class="map-navi-copybox" id="naviTmapCopyInput" type="text" readonly style="display:none;">
-      <p class="map-navi-note">카카오맵·네이버 지도는 바로 열리고, 티맵은 보안상 자동 실행이 막혀 있어 주소 복사로 열어 주세요.</p>
+      <p class="map-navi-note">휴대폰에 깔린 카카오맵·네이버 지도·티맵 앱이 바로 열려요. 안 열리면 주소 복사를 눌러 붙여 넣어 주세요.</p>
     </div>
     <div class="map-special-wrap" id="mapSpecialWrap">
       <div class="map-special-head">
@@ -2183,6 +2184,7 @@
     const naviRow = document.getElementById('mapNaviRow');
     const kakaoLink = document.getElementById('naviKakaoLink');
     const naverLink = document.getElementById('naviNaverLink');
+    const tmapAppLink = document.getElementById('naviTmapAppLink');
     const tmapBtn = document.getElementById('naviTmapCopyBtn');
     const tmapInput = document.getElementById('naviTmapCopyInput');
     const specWrap = document.getElementById('mapSpecialWrap');
@@ -2231,24 +2233,35 @@
         lastRenderedMapSrc = src;
       }
       const encName = encodeURIComponent(current.name);
-      const kakaoUrl = `https://map.kakao.com/link/to/${encName},${geo.lat.toFixed(6)},${geo.lng.toFixed(6)}`;
-      const naverUrl = `https://map.naver.com/p/directions/-/${geo.lng.toFixed(6)},${geo.lat.toFixed(6)},${encName},,/-/car`;
+      const latS = geo.lat.toFixed(6);
+      const lngS = geo.lng.toFixed(6);
+      const appNameEnc = encodeURIComponent('https://jei840210-create.github.io/-millimeter-schedule/');
+      const kakaoAppUrl = `kakaomap://route?ep=${latS},${lngS}&by=car`;
+      const naverAppUrl = `nmap://navigation?dlat=${latS}&dlng=${lngS}&dname=${encName}&appname=${appNameEnc}`;
+      const tmapAppUrl = `tmap://route?goalname=${encName}&goalx=${lngS}&goaly=${latS}`;
+      const kakaoWebUrl = `https://map.kakao.com/link/to/${encName},${latS},${lngS}`;
       addrEl.innerHTML = `<b>${esc(shortName)}</b> · ${esc(geo.address || '대략 위치 표시')}`;
-      linkEl.href = kakaoUrl;
-      linkEl.textContent = '카카오맵';
+      linkEl.href = kakaoWebUrl;
+      linkEl.textContent = '웹 지도';
       linkEl.style.display = '';
-      if (kakaoLink) kakaoLink.href = kakaoUrl;
-      if (naverLink) naverLink.href = naverUrl;
+      if (kakaoLink) { kakaoLink.href = kakaoAppUrl; kakaoLink.style.display = ''; }
+      if (naverLink) { naverLink.href = naverAppUrl; naverLink.style.display = ''; }
+      if (tmapAppLink) { tmapAppLink.href = tmapAppUrl; tmapAppLink.style.display = ''; }
+      if (naviRow) naviRow.style.display = 'flex';
     } else if (geo.address) {
       const encAddr = encodeURIComponent(geo.address);
-      const kakaoUrl = `https://map.kakao.com/link/search/${encAddr}`;
-      const naverUrl = `https://map.naver.com/p/search/${encAddr}`;
+      const appNameEnc = encodeURIComponent('https://jei840210-create.github.io/-millimeter-schedule/');
+      const kakaoAppUrl = `kakaomap://search?q=${encAddr}`;
+      const naverAppUrl = `nmap://search?query=${encAddr}&appname=${appNameEnc}`;
+      const kakaoWebUrl = `https://map.kakao.com/link/search/${encAddr}`;
       addrEl.innerHTML = `<b>${esc(shortName)}</b> · ${esc(geo.address)}`;
-      linkEl.href = kakaoUrl;
-      linkEl.textContent = '카카오맵';
+      linkEl.href = kakaoWebUrl;
+      linkEl.textContent = '웹 지도';
       linkEl.style.display = '';
-      if (kakaoLink) kakaoLink.href = kakaoUrl;
-      if (naverLink) naverLink.href = naverUrl;
+      if (kakaoLink) { kakaoLink.href = kakaoAppUrl; kakaoLink.style.display = ''; }
+      if (naverLink) { naverLink.href = naverAppUrl; naverLink.style.display = ''; }
+      if (tmapAppLink) tmapAppLink.style.display = 'none';
+      if (naviRow) naviRow.style.display = 'flex';
     } else {
       addrEl.innerHTML = `<b>${esc(shortName)}</b> · 주소가 아직 없어요 (현장 수정에서 입력)`;
       linkEl.style.display = 'none';
@@ -2258,9 +2271,10 @@
     if (naviRow) {
       addrEl.onclick = () => {
         if (!geo.address && geo.lat === null) return;
-        const open = naviRow.style.display !== 'none';
-        naviRow.style.display = open ? 'none' : 'flex';
-        if (tmapInput) tmapInput.style.display = 'none';
+        if (tmapInput) {
+          tmapInput.value = geo.address || current.name;
+          tmapInput.style.display = tmapInput.style.display === 'block' ? 'none' : 'block';
+        }
       };
       if (tmapBtn && tmapInput) {
         tmapInput.value = geo.address || current.name;
