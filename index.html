@@ -11,7 +11,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224f">
+<link rel="stylesheet" href="styles.css?v=20261224g">
+<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -111,7 +112,11 @@
       </div>
       <div class="auth-field">
         <label for="signupAddress">주소</label>
-        <input id="signupAddress" type="text" placeholder="시/구/동 또는 상세 주소 입력" autocomplete="street-address" required>
+        <div class="addr-search-row">
+          <input id="signupAddress" type="text" placeholder="눌러서 주소 검색" readonly required style="cursor:pointer;">
+          <button type="button" class="brand-mini-btn addr-search-btn" id="signupAddressBtn">주소 찾기</button>
+        </div>
+        <input id="signupAddressDetail" type="text" placeholder="상세 주소 입력 (동·호수 등, 선택)" style="margin-top:6px;">
       </div>
       <div class="auth-field">
         <label for="signupEmail">이메일</label>
@@ -234,11 +239,25 @@
       </div>
       <div class="auth-field">
         <label for="spAddress">주소</label>
-        <input id="spAddress" type="text" placeholder="시/구/동 또는 상세 주소 입력" required>
+        <div class="addr-search-row">
+          <input id="spAddress" type="text" placeholder="눌러서 주소 검색" readonly required style="cursor:pointer;">
+          <button type="button" class="brand-mini-btn addr-search-btn" id="spAddressBtn">주소 찾기</button>
+        </div>
+        <input id="spAddressDetail" type="text" placeholder="상세 주소 입력 (동·호수 등, 선택)" style="margin-top:6px;">
       </div>
       <button type="submit" class="auth-submit" id="spSaveBtn">저장하고 시작하기</button>
       <div id="spMsg" class="auth-msg" role="alert"></div>
     </form>
+  </div>
+</div>
+
+<div id="postcodeOverlay" role="dialog" aria-modal="true" aria-label="주소 검색">
+  <div class="postcode-modal">
+    <div class="postcode-head">
+      <strong>주소 검색</strong>
+      <button type="button" class="brand-mini-btn" id="postcodeCloseBtn">닫기</button>
+    </div>
+    <div id="postcodeEmbed" style="width:100%;height:420px;"></div>
   </div>
 </div>
 
@@ -588,8 +607,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261224f"></script>
-<script src="backup.js?v=20261224f"></script>
-<script type="module" src="auth.js?v=20261224f"></script>
+<script src="app.js?v=20261224g"></script>
+<script src="backup.js?v=20261224g"></script>
+<script type="module" src="auth.js?v=20261224g"></script>
 </body>
 </html>

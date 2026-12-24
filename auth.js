@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261224f";
+import { initAdmin } from "./admin.js?v=20261224g";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -222,7 +222,9 @@ signupForm.addEventListener('submit', async (e) => {
   const name = document.getElementById('signupName').value.trim();
   const role = document.getElementById('signupRole').value;
   const phone = document.getElementById('signupPhone').value.trim();
-  const address = document.getElementById('signupAddress').value.trim();
+  const baseAddr = document.getElementById('signupAddress').value.trim();
+  const detailAddr = (document.getElementById('signupAddressDetail')?.value || '').trim();
+  const address = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
   const email = document.getElementById('signupEmail').value.trim();
   const pw = document.getElementById('signupPassword').value;
   const pw2 = document.getElementById('signupPasswordConfirm').value;
@@ -282,6 +284,52 @@ forgotBtn.addEventListener('click', async () => {
 logoutBtn.addEventListener('click', async () => {
   try { await signOut(auth); } catch (_) {}
 });
+
+// 카카오(다음) 주소 검색 팝업 연결 (이메일 회원가입 + 구글 추가정보 공용)
+const postcodeOverlay = document.getElementById('postcodeOverlay');
+const postcodeEmbed = document.getElementById('postcodeEmbed');
+const postcodeCloseBtn = document.getElementById('postcodeCloseBtn');
+
+function openAddressSearch(targetInput, detailInput) {
+  if (!window.daum || !window.daum.Postcode || !postcodeOverlay || !postcodeEmbed) {
+    showAuthMsg('주소 검색 창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'err');
+    return;
+  }
+  postcodeEmbed.innerHTML = '';
+  postcodeOverlay.classList.add('open');
+  new window.daum.Postcode({
+    oncomplete(data) {
+      const road = data.roadAddress || data.jibunAddress || '';
+      const extra = data.buildingName ? ` (${data.buildingName})` : '';
+      targetInput.value = road + extra;
+      postcodeOverlay.classList.remove('open');
+      if (detailInput) detailInput.focus();
+    },
+    width: '100%',
+    height: '420px'
+  }).embed(postcodeEmbed);
+}
+
+if (postcodeCloseBtn && postcodeOverlay) {
+  postcodeCloseBtn.addEventListener('click', () => postcodeOverlay.classList.remove('open'));
+}
+if (postcodeOverlay) {
+  postcodeOverlay.addEventListener('click', (e) => {
+    if (e.target === postcodeOverlay) postcodeOverlay.classList.remove('open');
+  });
+}
+
+const signupAddrInput = document.getElementById('signupAddress');
+const signupAddrBtn = document.getElementById('signupAddressBtn');
+const signupAddrDetail = document.getElementById('signupAddressDetail');
+if (signupAddrInput) signupAddrInput.addEventListener('click', () => openAddressSearch(signupAddrInput, signupAddrDetail));
+if (signupAddrBtn) signupAddrBtn.addEventListener('click', () => openAddressSearch(signupAddrInput, signupAddrDetail));
+
+const spAddrInput = document.getElementById('spAddress');
+const spAddrBtn = document.getElementById('spAddressBtn');
+const spAddrDetail = document.getElementById('spAddressDetail');
+if (spAddrInput) spAddrInput.addEventListener('click', () => openAddressSearch(spAddrInput, spAddrDetail));
+if (spAddrBtn) spAddrBtn.addEventListener('click', () => openAddressSearch(spAddrInput, spAddrDetail));
 
 // 간편 로그인 (구글 실제 작동 / 카카오·네이버 연동 준비 안내)
 const googleLoginBtn = document.getElementById('googleLoginBtn');
@@ -355,7 +403,9 @@ if (socialProfileForm) {
     const name = spName.value.trim();
     const role = pendingInvite ? (pendingInvite.team === 'worker' ? 'worker' : 'staff') : spRole.value;
     const phone = spPhone.value.trim();
-    const address = spAddress.value.trim();
+    const baseAddr = spAddress.value.trim();
+    const detailAddr = (document.getElementById('spAddressDetail')?.value || '').trim();
+    const address = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
     const ownerId = pendingInvite ? pendingInvite.ownerId : (role === 'owner' ? u.uid : null);
     try {
       await setDoc(doc(db, 'users', u.uid), {
