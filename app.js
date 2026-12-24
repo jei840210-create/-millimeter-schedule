@@ -1427,10 +1427,10 @@
     // Always-visible top rows directly under dates: 비고 + 정인용·김기열·정세미·박상협
     const ganttMemos = getGanttMemos();
     const pinnedRows = [
-      { key: '정인용', sub: '', defColor: '#2563EB' },
-      { key: '김기열', sub: '', defColor: '#D97706' },
-      { key: '정세미', sub: '', defColor: '#7C3AED' },
-      { key: '박상협', sub: '', defColor: '#0891B2' },
+      { key: '정인용', sub: '대표', defColor: '#2563EB' },
+      { key: '김기열', sub: '대표', defColor: '#D97706' },
+      { key: '정세미', sub: '대리', defColor: '#7C3AED' },
+      { key: '박상협', sub: '대리', defColor: '#0891B2' },
       { key: '비고', sub: '', defColor: '#0F766E' }
     ];
     pinnedRows.forEach((pr, pIdx) => {
@@ -1449,7 +1449,7 @@
       main.className = 'gantt-left-main';
       main.style.cursor = 'pointer';
       main.title = isStaff ? `${displayName} 정보 보기·수정` : '비고 · 할 일 추가';
-      main.innerHTML = `<span class="gn" style="color:var(--text);">${escHtml(displayName)}</span><span class="gp">${escHtml(displaySub)}</span>`;
+      main.innerHTML = `<span class="gn" style="color:var(--text);white-space:nowrap;">${escHtml(displayName)}${displaySub ? ` <span style="font-size:9px;font-weight:500;color:var(--quiet);opacity:.78;">${escHtml(displaySub)}</span>` : ''}</span>`;
       main.addEventListener('click', () => {
         if (isStaff) openStaffSheet(pr.key, pr.defColor);
         else openMemoSheet(null, pr.key);
@@ -1603,12 +1603,13 @@
         seg.style.setProperty('--seg-color', segColor);
         seg.style.background = isPreSite ? 'transparent' : segColor;
         const shortTrade = st.trade === '전기조명' ? '조명' : st.trade;
+        const barLabel = (barW < 52 && shortTrade.length > 2) ? shortTrade.slice(0, 2) : shortTrade;
         const padL = 3;
         const padR = 3;
         const availW = Math.max(12, barW - padL - padR);
         let textW = 0;
-        for (const ch of shortTrade) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
-        seg.textContent = shortTrade;
+        for (const ch of barLabel) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
+        seg.textContent = barLabel;
         const oneLineSize = availW / Math.max(textW, 1);
         if (oneLineSize >= 12) {
           seg.style.fontSize = '12px';
@@ -2255,7 +2256,8 @@
     const worker = document.getElementById('stWorker').value.trim() || site.steps[idx].worker;
     const date = document.getElementById('stDate').value.trim() || '미정';
     const memo = document.getElementById('stMemo').value.trim();
-    const text = `[밀리미터제이케이] ${worker}님 안녕하세요.\n현장: ${site.name}\n공정: ${trade}\n예정일: ${date}${memo ? `\n전달사항: ${memo}` : ''}\n일정 괜찮으시면 확인/준비 부탁드립니다!`;
+    const addr = (typeof getSiteGeo === 'function' ? (getSiteGeo(site)?.address || '') : '') || site.address || '';
+    const text = `[밀리미터제이케이] ${worker}님 안녕하세요.\n현장: ${site.name}${addr ? `\n주소: ${addr}` : ''}\n공정: ${trade}\n예정일: ${date}${memo ? `\n전달사항: ${memo}` : ''}\n일정 괜찮으시면 확인/준비 부탁드립니다!`;
     const box = document.getElementById('copyPreviewBox');
     const ta = document.getElementById('copyPreviewText');
     ta.value = text;

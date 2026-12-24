@@ -1339,13 +1339,19 @@
     background: var(--key);
     color: var(--on-key);
   }
-  .btn[data-ss] {
+  .btn[data-ss],
+  .btn[data-st] {
     border: 1px solid #6B7280;
   }
   .btn.active-state {
     background: var(--key);
     color: var(--on-key);
     border-color: var(--key);
+  }
+  #openEditSiteBtn {
+    color: #DC2626;
+    border: 1px solid #DC2626;
+    background: transparent;
   }
   .note-box {
     font-size: 13px;
@@ -1654,20 +1660,25 @@
   .brand-plus-badge {
     display: none;
     position: absolute;
-    left: -6px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 17px;
-    height: 17px;
+    left: -5px;
+    top: -5px;
+    width: 14px;
+    height: 14px;
     border-radius: 999px;
     background: transparent;
     color: #FFFFFF;
-    border: 1.5px solid #FFFFFF;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 14px;
+    border: 1px solid #FFFFFF;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 12px;
     text-align: center;
-    box-shadow: 0 1px 4px rgb(0 0 0 / .28);
+    box-shadow: 0 1px 3px rgb(0 0 0 / .24);
+  }
+  .auth-account-btns button {
+    border-radius: 999px !important;
+    border: 1px solid rgb(127 127 127 / .34) !important;
+    padding: 6px 11px !important;
+    background: transparent;
   }
   .brand.is-owner .brand-plus-badge {
     display: flex;

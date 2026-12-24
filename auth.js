@@ -123,6 +123,7 @@ const loginForm = document.getElementById('authLoginForm');
 const signupForm = document.getElementById('authSignupForm');
 const signupRoleSel = document.getElementById('signupRole');
 const signupTradesWrap = document.getElementById('signupTradesWrap');
+const signupPositionWrap = document.getElementById('signupPositionWrap');
 const msgEl = document.getElementById('authMsg');
 const accountBar = document.getElementById('authAccountBar');
 const accountText = document.getElementById('authAccountText');
@@ -174,9 +175,11 @@ function krError(err) {
 
 if (signupRoleSel && signupTradesWrap) {
   signupRoleSel.addEventListener('change', () => {
-    const show = signupRoleSel.value === 'worker';
-    signupTradesWrap.style.display = show ? '' : 'none';
-    if (show) admin.renderSignupTradeChips();
+    const isWorker = signupRoleSel.value === 'worker';
+    const isStaff = signupRoleSel.value === 'staff';
+    signupTradesWrap.style.display = isWorker ? '' : 'none';
+    if (signupPositionWrap) signupPositionWrap.style.display = isStaff ? '' : 'none';
+    if (isWorker) admin.renderSignupTradeChips();
   });
 }
 
@@ -221,6 +224,7 @@ signupForm.addEventListener('submit', async (e) => {
   clearAuthMsg();
   const name = document.getElementById('signupName').value.trim();
   const role = document.getElementById('signupRole').value;
+  const position = role === 'staff' ? (document.getElementById('signupPosition')?.value || '').trim() : '';
   const phone = document.getElementById('signupPhone').value.trim();
   const baseAddr = document.getElementById('signupAddress').value.trim();
   const detailAddr = (document.getElementById('signupAddressDetail')?.value || '').trim();
@@ -248,6 +252,7 @@ signupForm.addEventListener('submit', async (e) => {
       await setDoc(doc(db, 'users', cred.user.uid), {
         name,
         role: effectiveRole,
+        position,
         ownerId,
         inviteCode: pendingInvite ? pendingInvite.code : null,
         phone,

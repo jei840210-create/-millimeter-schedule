@@ -485,7 +485,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
         top.className = 'member-card-top';
         const nameEl = document.createElement('span');
         nameEl.className = 'member-card-name';
-        nameEl.textContent = (m.name || '이름 없음') + (isMe ? ' (나)' : '');
+        nameEl.textContent = (m.name || '이름 없음') + (m.position ? ` · ${m.position}` : '') + (isMe ? ' (나)' : '');
         const badge = document.createElement('span');
         badge.style.cssText = 'font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgb(127 127 127 / .12);color:var(--quiet);';
         badge.textContent = roleTxt;

@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224t">
+<link rel="stylesheet" href="styles.css?v=20261224u">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -101,6 +101,10 @@
           <option value="staff">직원</option>
           <option value="worker">시공팀</option>
         </select>
+      </div>
+      <div class="auth-field" id="signupPositionWrap" style="display:none;">
+        <label for="signupPosition">직책 (예: 대표, 실장, 대리)</label>
+        <input id="signupPosition" type="text" placeholder="예: 대리">
       </div>
       <div class="auth-field" id="signupTradesWrap" style="display:none;">
         <label>담당 공정 선택 (여러 개 가능)</label>
@@ -671,8 +675,8 @@
   </div>
 </div>
 
-<script src="app.js?v=20261224t"></script>
-<script src="backup.js?v=20261224t"></script>
-<script type="module" src="auth.js?v=20261224t"></script>
+<script src="app.js?v=20261224u"></script>
+<script src="backup.js?v=20261224u"></script>
+<script type="module" src="auth.js?v=20261224u"></script>
 </body>
 </html>
