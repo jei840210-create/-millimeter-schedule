@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224l">
+<link rel="stylesheet" href="styles.css?v=20261224m">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -255,7 +255,7 @@
   <div class="postcode-modal">
     <div class="postcode-head">
       <strong>주소 검색</strong>
-      <button type="button" class="brand-mini-btn" id="postcodeCloseBtn">닫기</button>
+      <button type="button" class="postcode-close-btn" id="postcodeCloseBtn" aria-label="주소 검색 닫기">✕ 닫기</button>
     </div>
     <div id="postcodeEmbed" style="width:100%;height:420px;"></div>
   </div>
@@ -448,9 +448,15 @@
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
       </button>
     </div>
-    <div class="field">
-      <label for="newName">공사명</label>
-      <input class="input-field" id="newName" type="text" placeholder="예: 우지커피 OO점">
+    <div class="field-2">
+      <div class="field">
+        <label for="newName">공사명</label>
+        <input class="input-field" id="newName" type="text" placeholder="예: 우지커피 OO점">
+      </div>
+      <div class="field">
+        <label for="newShortName">막대 표시명 (약칭)</label>
+        <input class="input-field" id="newShortName" type="text" placeholder="예: OO점">
+      </div>
     </div>
     <div class="field-2">
       <div class="field">
@@ -458,14 +464,14 @@
         <input class="input-field" id="newCompany" type="text" placeholder="예: 주식회사 OO">
       </div>
       <div class="field">
-        <label for="newBrand">브랜드</label>
-        <input class="input-field" id="newBrand" type="text" placeholder="예: 우지커피">
+        <label for="newCustomer">고객명</label>
+        <input class="input-field" id="newCustomer" type="text" placeholder="예: 홍길동">
       </div>
     </div>
     <div class="field-2">
       <div class="field">
-        <label for="newCustomer">고객명</label>
-        <input class="input-field" id="newCustomer" type="text" placeholder="예: 홍길동">
+        <label for="newCustomerPhone">고객번호</label>
+        <input class="input-field" id="newCustomerPhone" type="tel" placeholder="010-1234-5678">
       </div>
       <div class="field">
         <label for="newManager">담당자</label>
@@ -503,6 +509,20 @@
     <div class="field">
       <label for="newAmount">총 계약금액 (부가세 포함, 원)</label>
       <input class="input-field" id="newAmount" type="text" inputmode="numeric" placeholder="예: 45,000,000">
+    </div>
+    <div class="field-2">
+      <div class="field">
+        <label for="newDeposit">계약금 (50%, 원)</label>
+        <input class="input-field" id="newDeposit" type="text" inputmode="numeric" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="newMidPay">중도금 (40%, 원)</label>
+        <input class="input-field" id="newMidPay" type="text" inputmode="numeric" placeholder="0">
+      </div>
+    </div>
+    <div class="field">
+      <label for="newBalance">잔금 (10%, 원)</label>
+      <input class="input-field" id="newBalance" type="text" inputmode="numeric" placeholder="0">
     </div>
     <p class="note-box">새 현장을 추가하면 기본 9단계 공정(철거→전기→목공→금속→타일→도장→전기조명→가구→마감)이 자동으로 생성됩니다.</p>
     <button class="btn primary" id="createSiteBtn" type="button" style="width:100%">현장 등록하기</button>
@@ -618,8 +638,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261224l"></script>
-<script src="backup.js?v=20261224l"></script>
-<script type="module" src="auth.js?v=20261224l"></script>
+<script src="app.js?v=20261224m"></script>
+<script src="backup.js?v=20261224m"></script>
+<script type="module" src="auth.js?v=20261224m"></script>
 </body>
 </html>

@@ -451,7 +451,7 @@
     });
 
     const geo = getSiteGeo(current);
-    const shortName = current.name.replace('우지커피 ', '').replace('우지 ', '');
+    const shortName = current.shortName || current.name.replace('우지커피 ', '').replace('우지 ', '');
     if (geo.lat !== null && geo.lng !== null) {
       const src = osmEmbedUrl(geo.lat, geo.lng);
       if (src !== lastRenderedMapSrc) {
@@ -610,7 +610,6 @@
         btn.addEventListener('click', () => {
           selectedSiteId = s.id;
           render();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
         grid.appendChild(btn);
       });
@@ -720,12 +719,19 @@
       const ie = infoCard.querySelector('#inlineEditWrap');
       const parsedDates = parsePeriodToDates(site.period, site.year);
       ie.innerHTML = `
-        <div class="field"><label for="ieName">현장명</label><input class="input-field" id="ieName" type="text" value="${esc(site.name || '')}"></div>
         <div class="field-2">
-          <div class="field"><label for="ieBrand">업체·브랜드</label><input class="input-field" id="ieBrand" type="text" value="${esc(site.brand || '')}"></div>
-          <div class="field"><label for="ieYear">연도</label><input class="input-field" id="ieYear" type="number" min="2020" max="2035" value="${esc(site.year || 2026)}"></div>
+          <div class="field"><label for="ieName">현장명</label><input class="input-field" id="ieName" type="text" value="${esc(site.name || '')}"></div>
+          <div class="field"><label for="ieShortName">막대 표시명 (약칭)</label><input class="input-field" id="ieShortName" type="text" value="${esc(site.shortName || '')}" placeholder="예: OO점"></div>
         </div>
-        <div class="field"><label for="ieManager">담당자</label><input class="input-field" id="ieManager" type="text" value="${esc(site.manager || '')}"></div>
+        <div class="field-2">
+          <div class="field"><label for="ieCompany">업체</label><input class="input-field" id="ieCompany" type="text" value="${esc(site.company || site.brand || '')}"></div>
+          <div class="field"><label for="ieCustomer">고객명</label><input class="input-field" id="ieCustomer" type="text" value="${esc(site.customerName || '')}"></div>
+        </div>
+        <div class="field-2">
+          <div class="field"><label for="ieCustomerPhone">고객번호</label><input class="input-field" id="ieCustomerPhone" type="tel" value="${esc(site.customerPhone || '')}" placeholder="010-1234-5678"></div>
+          <div class="field"><label for="ieManager">담당자</label><input class="input-field" id="ieManager" type="text" value="${esc(site.manager || '')}"></div>
+        </div>
+        <div class="field"><label for="ieYear">연도</label><input class="input-field" id="ieYear" type="number" min="2020" max="2035" value="${esc(site.year || 2026)}"></div>
         <div class="field-2">
           <div class="field"><label for="ieStart">시작일</label><input class="input-field" id="ieStart" type="date" value="${esc(parsedDates.start)}"></div>
           <div class="field"><label for="ieEnd">종료일</label><input class="input-field" id="ieEnd" type="date" value="${esc(parsedDates.end)}"></div>
@@ -733,12 +739,12 @@
         <p class="note-box" id="iePeriodPreview" style="margin-top:-4px;">표시 기간: ${esc(formatPeriodFromDates(parsedDates.start, parsedDates.end))}</p>
         <div class="field"><label for="ieAddress">현장 주소 (지도 표시용)</label><input class="input-field" id="ieAddress" type="text" value="${esc(geoInfo.address || '')}" placeholder="예: 경기 고양시 일산동구 마두동"></div>
         <div class="field-2">
-          <div class="field"><label for="ieTotal">계약 총액 (원)</label><input class="input-field" id="ieTotal" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.totalAmount || 0))}"></div>
-          <div class="field"><label for="ieDeposit">계약금 (원)</label><input class="input-field" id="ieDeposit" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.deposit || 0))}"></div>
+          <div class="field"><label for="ieTotal">총 계약금액 (원)</label><input class="input-field" id="ieTotal" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.totalAmount || 0))}"></div>
+          <div class="field"><label for="ieDeposit">계약금 (50%, 원)</label><input class="input-field" id="ieDeposit" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.deposit || 0))}"></div>
         </div>
         <div class="field-2">
-          <div class="field"><label for="ieMidPay">중도금 (원)</label><input class="input-field" id="ieMidPay" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.midPay || 0))}"></div>
-          <div class="field"><label for="ieBalance">잔금 (원)</label><input class="input-field" id="ieBalance" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.balance || 0))}"></div>
+          <div class="field"><label for="ieMidPay">중도금 (40%, 원)</label><input class="input-field" id="ieMidPay" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.midPay || 0))}"></div>
+          <div class="field"><label for="ieBalance">잔금 (10%, 원)</label><input class="input-field" id="ieBalance" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.balance || 0))}"></div>
         </div>
         <div class="field"><label for="iePaidStage">수금 상태</label><input class="input-field" id="iePaidStage" type="text" value="${esc(site.paidStage || '')}"></div>
         <div class="field"><label for="ieNote">메모</label><textarea class="input-field" id="ieNote" rows="2">${esc(site.note || '')}</textarea></div>
@@ -750,13 +756,45 @@
       ['ieStart', 'ieEnd'].forEach(id => {
         ie.querySelector('#' + id).addEventListener('change', () => updatePeriodPreview('ieStart', 'ieEnd', 'iePeriodPreview'));
       });
-      ['ieTotal', 'ieDeposit', 'ieMidPay', 'ieBalance'].forEach(id => {
-        const el = ie.querySelector('#' + id);
-        el.addEventListener('input', () => {
-          const formatted = fmtNumInput(el.value);
-          if (el.value !== formatted) el.value = formatted;
+      function bindPaymentSplit(totalEl, depEl, midEl, balEl) {
+        if (!totalEl || !depEl || !midEl || !balEl) return;
+        const setFmt = (el, n) => { el.value = n > 0 ? fmtNumInput(String(Math.round(n))) : (n === 0 ? '0' : ''); };
+        totalEl.addEventListener('input', () => {
+          const total = parseNumInput(totalEl.value);
+          totalEl.value = total > 0 ? fmtNumInput(String(total)) : '';
+          const dep = Math.round(total * 0.5);
+          const mid = Math.round(total * 0.4);
+          const bal = Math.max(0, total - dep - mid);
+          setFmt(depEl, dep);
+          setFmt(midEl, mid);
+          setFmt(balEl, bal);
         });
-      });
+        [depEl, midEl].forEach(el => {
+          el.addEventListener('input', () => {
+            const val = parseNumInput(el.value);
+            el.value = fmtNumInput(el.value);
+            const total = parseNumInput(totalEl.value);
+            const dep = parseNumInput(depEl.value);
+            const mid = parseNumInput(midEl.value);
+            const bal = Math.max(0, total - dep - mid);
+            setFmt(balEl, bal);
+          });
+        });
+        balEl.addEventListener('input', () => {
+          const bal = parseNumInput(balEl.value);
+          balEl.value = fmtNumInput(balEl.value);
+          const total = parseNumInput(totalEl.value);
+          const dep = parseNumInput(depEl.value);
+          const mid = Math.max(0, total - dep - bal);
+          setFmt(midEl, mid);
+        });
+      }
+      bindPaymentSplit(
+        ie.querySelector('#ieTotal'),
+        ie.querySelector('#ieDeposit'),
+        ie.querySelector('#ieMidPay'),
+        ie.querySelector('#ieBalance')
+      );
       ie.querySelector('#ieCancelBtn').addEventListener('click', () => {
         inlineEditSiteId = null;
         render();
@@ -770,10 +808,15 @@
         const prevRaw = localStorage.getItem('sitemeta:' + site.id);
         const prevMeta = prevRaw ? JSON.parse(prevRaw) : {};
         const nextYear = newStart ? Number(newStart.slice(0, 4)) : (Number(ie.querySelector('#ieYear').value) || 2026);
+        const ieCompanyVal = ie.querySelector('#ieCompany').value.trim();
         const patch = {
           ...prevMeta,
           name,
-          brand: ie.querySelector('#ieBrand').value.trim() || '기타',
+          shortName: ie.querySelector('#ieShortName').value.trim(),
+          company: ieCompanyVal,
+          brand: ieCompanyVal || site.brand || '기타',
+          customerName: ie.querySelector('#ieCustomer').value.trim(),
+          customerPhone: ie.querySelector('#ieCustomerPhone').value.trim(),
           year: nextYear,
           manager: ie.querySelector('#ieManager').value.trim() || '정인용 실장',
           period: formatPeriodFromDates(newStart, newEnd),
@@ -1348,7 +1391,7 @@
     });
 
     listSites.forEach(s => {
-      const shortName = s.name.replace('우지커피 ', '').replace('우지 ', '');
+      const shortName = s.shortName || s.name.replace('우지커피 ', '').replace('우지 ', '');
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
       const firstD = expandDates(s.steps[0]?.date, s.year);
@@ -2061,6 +2104,40 @@
 
   // Add site sheet
   const addSheet = document.getElementById('addSheet');
+  (function bindNewSitePayments() {
+    const totalEl = document.getElementById('newAmount');
+    const depEl = document.getElementById('newDeposit');
+    const midEl = document.getElementById('newMidPay');
+    const balEl = document.getElementById('newBalance');
+    if (!totalEl || !depEl || !midEl || !balEl) return;
+    const setFmt = (el, n) => { el.value = n > 0 ? fmtNumInput(String(Math.round(n))) : (n === 0 ? '0' : ''); };
+    totalEl.addEventListener('input', () => {
+      const total = parseNumInput(totalEl.value);
+      totalEl.value = total > 0 ? fmtNumInput(String(total)) : '';
+      const dep = Math.round(total * 0.5);
+      const mid = Math.round(total * 0.4);
+      const bal = Math.max(0, total - dep - mid);
+      setFmt(depEl, dep);
+      setFmt(midEl, mid);
+      setFmt(balEl, bal);
+    });
+    [depEl, midEl].forEach(el => {
+      el.addEventListener('input', () => {
+        el.value = fmtNumInput(el.value);
+        const total = parseNumInput(totalEl.value);
+        const dep = parseNumInput(depEl.value);
+        const mid = parseNumInput(midEl.value);
+        setFmt(balEl, Math.max(0, total - dep - mid));
+      });
+    });
+    balEl.addEventListener('input', () => {
+      balEl.value = fmtNumInput(balEl.value);
+      const total = parseNumInput(totalEl.value);
+      const dep = parseNumInput(depEl.value);
+      const bal = parseNumInput(balEl.value);
+      setFmt(midEl, Math.max(0, total - dep - bal));
+    });
+  })();
   document.getElementById('openAddBtn').addEventListener('click', () => addSheet.classList.add('open'));
   document.getElementById('closeAddSheet').addEventListener('click', () => addSheet.classList.remove('open'));
   addSheet.addEventListener('click', e => { if (e.target === addSheet) addSheet.classList.remove('open'); });
@@ -2068,9 +2145,11 @@
     const name = document.getElementById('newName').value.trim();
     if (!name) { showToast('공사명을 입력해 주세요.'); return; }
     const id = 'c-' + Date.now();
+    const shortName = (document.getElementById('newShortName')?.value || '').trim();
     const company = (document.getElementById('newCompany')?.value || '').trim();
-    const brand = document.getElementById('newBrand').value.trim() || company || '기타';
+    const brand = company || '기타';
     const customerName = (document.getElementById('newCustomer')?.value || '').trim();
+    const customerPhone = (document.getElementById('newCustomerPhone')?.value || '').trim();
     const manager = document.getElementById('newManager').value.trim() || '정인용 실장';
     const status = document.getElementById('newStatus').value;
     const newS = document.getElementById('newStartDate').value;
@@ -2095,12 +2174,18 @@
     const detailAddr = (document.getElementById('newAddressDetail')?.value || '').trim();
     const address = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
     const totalAmount = parseNumInput(document.getElementById('newAmount').value);
+    const depInput = document.getElementById('newDeposit');
+    const midInput = document.getElementById('newMidPay');
+    const balInput = document.getElementById('newBalance');
+    const deposit = depInput && depInput.value !== '' ? parseNumInput(depInput.value) : Math.round(totalAmount * 0.5);
+    const midPay = midInput && midInput.value !== '' ? parseNumInput(midInput.value) : Math.round(totalAmount * 0.4);
+    const balance = balInput && balInput.value !== '' ? parseNumInput(balInput.value) : Math.max(0, totalAmount - deposit - midPay);
     const newSite = {
-      id, name, company, brand, customerName, year, status, manager, period,
+      id, name, shortName, company, brand, customerName, customerPhone, year, status, manager, period,
       totalAmount,
-      deposit: Math.round(totalAmount * 0.6),
-      midPay: Math.round(totalAmount * 0.3),
-      balance: Math.round(totalAmount * 0.1),
+      deposit,
+      midPay,
+      balance,
       address,
       paidStage: status === 'pre' ? '계약 전' : '등록 완료',
       note: '',
@@ -2111,11 +2196,20 @@
     localStorage.setItem(CUSTOM_IDS_KEY, JSON.stringify(ids));
     localStorage.setItem('site:' + id, JSON.stringify(newSite));
     document.getElementById('newName').value = '';
+    const newShortEl = document.getElementById('newShortName');
+    if (newShortEl) newShortEl.value = '';
     const newCompanyEl = document.getElementById('newCompany');
     if (newCompanyEl) newCompanyEl.value = '';
-    document.getElementById('newBrand').value = '';
     const newCustomerEl = document.getElementById('newCustomer');
     if (newCustomerEl) newCustomerEl.value = '';
+    const newCustomerPhoneEl = document.getElementById('newCustomerPhone');
+    if (newCustomerPhoneEl) newCustomerPhoneEl.value = '';
+    const newDepEl = document.getElementById('newDeposit');
+    if (newDepEl) newDepEl.value = '';
+    const newMidEl = document.getElementById('newMidPay');
+    if (newMidEl) newMidEl.value = '';
+    const newBalEl = document.getElementById('newBalance');
+    if (newBalEl) newBalEl.value = '';
     document.getElementById('newStartDate').value = '';
     document.getElementById('newEndDate').value = '';
     updatePeriodPreview('newStartDate', 'newEndDate', 'newPeriodPreview');
