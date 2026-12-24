@@ -1728,6 +1728,49 @@
   </div>
 </div>
 
+<div class="sheet-backdrop" id="staffSheet" role="dialog" aria-modal="true" aria-labelledby="staffSheetTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="staffSheetTitle">담당자 정보</h2>
+      <button class="icon-btn" id="closeStaffSheet" type="button" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div class="field-2">
+      <div class="field">
+        <label for="staffName">이름</label>
+        <input class="input-field" id="staffName" type="text" placeholder="이름">
+      </div>
+      <div class="field">
+        <label for="staffRole">직책 · 역할</label>
+        <input class="input-field" id="staffRole" type="text" placeholder="예: 대표, 실장, 현장 담당">
+      </div>
+    </div>
+    <div class="field">
+      <label for="staffPhone">연락처</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input class="input-field" id="staffPhone" type="tel" placeholder="예: 010-1234-5678" style="flex:1;min-width:0;">
+        <a class="btn" id="staffCallBtn" href="tel:" style="display:none;white-space:nowrap;text-decoration:none;flex-shrink:0;">전화</a>
+      </div>
+    </div>
+    <div class="field">
+      <label for="staffEmail">이메일</label>
+      <input class="input-field" id="staffEmail" type="email" placeholder="예: name@example.com">
+    </div>
+    <div class="field">
+      <label>기본 일정 색상</label>
+      <div class="color-dot-row" id="staffColorRow"></div>
+    </div>
+    <div class="field">
+      <label for="staffMemo">메모 · 특이사항</label>
+      <textarea class="textarea-field" id="staffMemo" rows="3" placeholder="담당 업무, 참고 사항 등을 적어 두세요"></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="staffSaveBtn" type="button" style="width:100%;">저장</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -2993,17 +3036,28 @@
       const isLastPinned = pIdx === pinnedRows.length - 1;
       const bBottom = isLastPinned ? '1.5px solid rgb(127 127 127 / .28)' : '1px solid rgb(127 127 127 / .12)';
       const rowH = '40px';
+      const isStaff = pr.key !== '비고';
+      const prof = isStaff ? getStaffProfile(pr.key, pr.defColor) : null;
+      const displayName = (prof && prof.name) ? prof.name : pr.key;
+      const displaySub = (prof && prof.role) ? prof.role : pr.sub;
+      const displayColor = (prof && prof.color) ? prof.color : pr.defColor;
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
       lr.style.cssText = `height:${rowH};border-bottom:${bBottom};background:var(--fill);`;
       const main = document.createElement('div');
       main.className = 'gantt-left-main';
-      main.innerHTML = `<span class="gn" style="color:var(--text);">${pr.key}</span><span class="gp">${pr.sub}</span>`;
+      main.style.cursor = 'pointer';
+      main.title = isStaff ? `${displayName} 정보 보기·수정` : '비고 · 할 일 추가';
+      main.innerHTML = `<span class="gn" style="color:var(--text);">${escHtml(displayName)}</span><span class="gp">${escHtml(displaySub)}</span>`;
+      main.addEventListener('click', () => {
+        if (isStaff) openStaffSheet(pr.key, pr.defColor);
+        else openMemoSheet(null, pr.key);
+      });
       const addBtn = document.createElement('button');
       addBtn.className = 'gantt-add-mini';
       addBtn.type = 'button';
       addBtn.textContent = '+';
-      addBtn.title = `${pr.key} 일정 추가`;
+      addBtn.title = `${displayName} 일정 추가`;
       addBtn.addEventListener('click', (e) => { e.stopPropagation(); openMemoSheet(null, pr.key); });
       lr.appendChild(main);
       lr.appendChild(addBtn);
@@ -3027,9 +3081,9 @@
         const mseg = document.createElement('button');
         mseg.className = 'gantt-seg';
         mseg.type = 'button';
-        mseg.style.cssText = `top:5px;height:30px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || pr.defColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
-        mseg.textContent = mm.title || pr.key;
-        mseg.title = `${pr.key} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
+        mseg.style.cssText = `top:5px;height:30px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
+        mseg.textContent = mm.title || displayName;
+        mseg.title = `${displayName} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
         mseg.addEventListener('click', () => openMemoSheet(mm, pr.key));
         tr.appendChild(mseg);
       });
@@ -3983,6 +4037,76 @@
     render();
   });
 
+  // Staff profile sheet (정인용, 김기열, 정세미, 박상협)
+  function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
+  function getStaffProfile(key, defColor) {
+    try {
+      const raw = localStorage.getItem('staff_profile:' + key);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        name: parsed.name || key,
+        role: parsed.role || '',
+        phone: parsed.phone || '',
+        email: parsed.email || '',
+        memo: parsed.memo || '',
+        color: parsed.color || defColor || MEMO_DEFAULT_COLORS[key] || '#2563EB'
+      };
+    } catch {
+      return { name: key, role: '', phone: '', email: '', memo: '', color: defColor || MEMO_DEFAULT_COLORS[key] || '#2563EB' };
+    }
+  }
+  function saveStaffProfile(key, data) {
+    localStorage.setItem('staff_profile:' + key, JSON.stringify(data));
+  }
+  const staffSheet = document.getElementById('staffSheet');
+  let editingStaffKey = null;
+  let editingStaffColor = '#2563EB';
+  function renderStaffColors() {
+    const row = document.getElementById('staffColorRow');
+    if (!row) return;
+    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot ${c===editingStaffColor?'active':''}" type="button" data-sc="${c}" style="background:${c};" aria-label="${c}"></button>`).join('');
+    row.querySelectorAll('[data-sc]').forEach(b => {
+      b.addEventListener('click', () => { editingStaffColor = b.dataset.sc; renderStaffColors(); });
+    });
+  }
+  function syncStaffCallBtn() {
+    const tel = document.getElementById('staffPhone').value.replace(/[^\d+]/g, '');
+    const btn = document.getElementById('staffCallBtn');
+    if (tel) { btn.href = 'tel:' + tel; btn.style.display = 'inline-flex'; }
+    else { btn.style.display = 'none'; }
+  }
+  function openStaffSheet(key, defColor) {
+    const prof = getStaffProfile(key, defColor);
+    editingStaffKey = key;
+    editingStaffColor = prof.color;
+    document.getElementById('staffSheetTitle').textContent = `${prof.name} 세부 정보`;
+    document.getElementById('staffName').value = prof.name;
+    document.getElementById('staffRole').value = prof.role;
+    document.getElementById('staffPhone').value = prof.phone;
+    document.getElementById('staffEmail').value = prof.email;
+    document.getElementById('staffMemo').value = prof.memo;
+    syncStaffCallBtn();
+    renderStaffColors();
+    staffSheet.classList.add('open');
+  }
+  document.getElementById('staffPhone').addEventListener('input', syncStaffCallBtn);
+  document.getElementById('closeStaffSheet').addEventListener('click', () => staffSheet.classList.remove('open'));
+  staffSheet.addEventListener('click', e => { if (e.target === staffSheet) staffSheet.classList.remove('open'); });
+  document.getElementById('staffSaveBtn').addEventListener('click', () => {
+    if (!editingStaffKey) return;
+    const name = document.getElementById('staffName').value.trim() || editingStaffKey;
+    const role = document.getElementById('staffRole').value.trim();
+    const phone = document.getElementById('staffPhone').value.trim();
+    const email = document.getElementById('staffEmail').value.trim();
+    const memo = document.getElementById('staffMemo').value.trim();
+    saveStaffProfile(editingStaffKey, { name, role, phone, email, memo, color: editingStaffColor });
+    staffSheet.classList.remove('open');
+    showToast(`'${name}' 정보를 저장했어요.`);
+    render();
+  });
+
   updateClaimBadge();
 
   // Tab switcher
@@ -4001,7 +4125,7 @@
 <script>
 (() => {
   const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
-    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid):/.test(k);
+    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile):/.test(k);
   const snapshot = () => Object.fromEntries(
     Object.keys(localStorage).filter(isAppKey).map(k => [k, localStorage.getItem(k)]));
   const write = data => {
