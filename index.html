@@ -2866,15 +2866,27 @@
   }
 
   function renderGantt(sites) {
-    const yearSet = new Set([2026]);
-    sites.forEach(s => { if (s.year) yearSet.add(Number(s.year)); });
+    const _nowY = new Date();
+    const _curYear = _nowY.getFullYear();
+    const yearSet = new Set([_curYear]);
+    if (_nowY.getMonth() === 11) yearSet.add(_curYear + 1);
+    sites.forEach(s => {
+      if (s.year) yearSet.add(Number(s.year));
+      const p = String(s.period || '');
+      const mCross = p.match(/(\d{4})\.\d{1,2}\.\d{1,2}\s*~\s*(\d{4})\.\d{1,2}\.\d{1,2}/);
+      if (mCross) yearSet.add(Number(mCross[2]));
+    });
     const availYears = [...yearSet].sort((a, b) => b - a);
-    if (!yearSet.has(ganttYear)) ganttYear = 2026;
+    if (!yearSet.has(ganttYear)) ganttYear = _curYear;
 
-    const listSites = sites.filter(s =>
-      Number(s.year) === ganttYear &&
-      s.steps.some(st => st.date && st.date !== '미정')
-    );
+    const listSites = sites.filter(s => {
+      if (!s.steps.some(st => st.date && st.date !== '미정')) return false;
+      if (Number(s.year) === ganttYear) return true;
+      const p = String(s.period || '');
+      const mCross = p.match(/(\d{4})\.\d{1,2}\.\d{1,2}\s*~\s*(\d{4})\.\d{1,2}\.\d{1,2}/);
+      if (mCross && Number(mCross[1]) <= ganttYear && ganttYear <= Number(mCross[2])) return true;
+      return false;
+    });
 
     // Full 12-month timeline for the selected year (Jan 1 ~ Dec 31)
     const startDate = new Date(ganttYear, 0, 1);
