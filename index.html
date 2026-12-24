@@ -3529,7 +3529,7 @@
         <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:2px dashed #2563EB;"></span>계약 전(테두리)</span>
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
-        ${DEFAULT_TRADES.map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t]}"></span>${t}</span>`).join('')}
+        ${[...DEFAULT_TRADES, ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
       </div>
       <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 공사가 걸려 있는 점포만</b> 왼쪽에 나타납니다. <b>계약 전</b> 현장은 점선 테두리로 보이고 <b>계약 완료</b> 시 색이 채워져요.</p>
     `;
@@ -3941,7 +3941,7 @@
       <div class="cal-legend" aria-label="점 색상 안내">
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
-        ${DEFAULT_TRADES.map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t]}"></span>${t}</span>`).join('')}
+        ${[...DEFAULT_TRADES, ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
       </div>
       <p class="note-box">날짜를 누르면 그날 들어가는 현장과 공정·작업자가 아래에 바로 뜹니다. 11월 15일~20일은 일산·탄현·파주 세 현장이 모두 겹쳐 보여요.</p>
     `;
@@ -4699,21 +4699,37 @@
     location.reload();
   });
 
+  window.MM_REFRESH_TRADES = () => {
+    try {
+      const list = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
+      list.forEach(item => {
+        if (item && item.name) {
+          TRADE_COLOR[item.name] = item.color || '#64748B';
+        }
+      });
+      if (typeof renderAddStepPickers === 'function') {
+        const curVal = (document.getElementById('stTradeInput') || {}).value || '';
+        renderAddStepPickers(curVal.trim());
+      }
+      if (typeof render === 'function') render();
+    } catch (_) {}
+  };
+
   window.MM_SCROLL_GANTT_TODAY = () => {
     try {
       const now = new Date();
       ganttYear = now.getFullYear();
       mmGanttFirstOpen = true;
       pendingGanttScroll = null;
-      renderGantt();
+      if (typeof render === 'function') render();
       setTimeout(() => {
-        const sc = document.querySelector('#ganttWrap .gantt-scroll, .gantt-scroll');
+        const sc = document.querySelector('.gantt-scroll');
         const todayEl = document.querySelector('.gantt-day.is-today');
         if (sc && todayEl) {
           const left = Math.max(0, todayEl.offsetLeft - 68);
           sc.scrollLeft = left;
         }
-      }, 120);
+      }, 150);
     } catch (_) {}
   };
 })();
@@ -4811,6 +4827,9 @@
     window.MM_CUSTOM_TRADES = customTrades;
     renderSignupTradeChips();
     renderTradeMgrList();
+    if (typeof window.MM_REFRESH_TRADES === 'function') {
+      window.MM_REFRESH_TRADES();
+    }
   }
 
   function renderSignupTradeChips() {
