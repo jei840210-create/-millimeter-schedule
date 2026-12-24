@@ -1,0 +1,15 @@
+{
+  "name": "작업자 일정·청구",
+  "short_name": "작업자일정",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "ci-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
