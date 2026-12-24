@@ -1708,6 +1708,124 @@
     gap: 8px;
     margin-top: 12px;
   }
+
+  /* 회원가입 공정 선택 & 관리자 공정 관리 */
+  .trade-check-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .trade-chip-toggle {
+    border: 1.5px solid rgb(127 127 127 / .25);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .trade-chip-toggle .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--tc, #64748B);
+  }
+  .trade-chip-toggle.selected {
+    border-color: var(--tc, #2563EB);
+    background: color-mix(in srgb, var(--tc, #2563EB) 14%, transparent);
+    color: var(--text);
+  }
+  #tradeMgrSheet {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgb(0 0 0 / .45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  #tradeMgrSheet.open {
+    display: flex;
+  }
+  .trade-mgr-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 14px;
+  }
+  .trade-mgr-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid rgb(127 127 127 / .22);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .trade-mgr-item .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+  }
+  .trade-mgr-del {
+    border: 0;
+    background: transparent;
+    color: #DC2626;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 0 2px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .trade-mgr-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 12px;
+  }
+  .trade-mgr-color {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+  .trade-mgr-color.active {
+    border-color: var(--text);
+    transform: scale(1.12);
+  }
+  .auth-account-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .auth-owner-btn {
+    border: 1px solid rgb(37 99 235 / .4);
+    background: rgb(37 99 235 / .08);
+    color: #2563EB;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: none;
+  }
+  body.is-owner-mode .auth-owner-btn {
+    display: inline-block;
+  }
 </style>
 </head>
 <body>
@@ -1746,10 +1864,22 @@
       <div class="auth-field">
         <label for="signupRole">구분</label>
         <select id="signupRole">
-          <option value="owner">사장 / 관리자</option>
+          <option value="owner">관리자</option>
           <option value="staff">직원</option>
-          <option value="worker">작업자</option>
+          <option value="worker">시공팀</option>
         </select>
+      </div>
+      <div class="auth-field" id="signupTradesWrap" style="display:none;">
+        <label>담당 공정 선택 (여러 개 가능)</label>
+        <div class="trade-check-grid" id="signupTradesGrid"></div>
+      </div>
+      <div class="auth-field">
+        <label for="signupPhone">전화번호</label>
+        <input id="signupPhone" type="tel" placeholder="010-1234-5678" autocomplete="tel" required>
+      </div>
+      <div class="auth-field">
+        <label for="signupAddress">주소</label>
+        <input id="signupAddress" type="text" placeholder="시/구/동 또는 상세 주소 입력" autocomplete="street-address" required>
       </div>
       <div class="auth-field">
         <label for="signupEmail">이메일</label>
@@ -1799,7 +1929,27 @@
   </div>
 </div>
 
-<div class="wrap">
+<div id="tradeMgrSheet" role="dialog" aria-modal="true" aria-labelledby="tradeMgrTitle">
+  <div class="auth-card">
+    <h3 id="tradeMgrTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">공정 관리 (관리자 전용)</h3>
+    <p style="margin:0 0 10px;font-size:12px;color:var(--quiet);">여기서 추가한 공정은 회원가입(시공팀)과 공정 추가 창에 바로 반영됩니다.</p>
+    <div style="font-size:12px;font-weight:700;color:var(--quiet);">현재 공정 목록</div>
+    <div class="trade-mgr-list" id="tradeMgrList"></div>
+    <div class="auth-field">
+      <label for="tradeMgrNameInput">새 공정 이름 추가</label>
+      <input id="tradeMgrNameInput" type="text" maxlength="20" placeholder="예: 도배, 유리, 간판">
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--quiet);">막대 색상 선택</div>
+    <div class="trade-mgr-colors" id="tradeMgrColors"></div>
+    <div id="tradeMgrMsg" class="auth-msg" role="alert"></div>
+    <div class="brand-sheet-actions">
+      <button type="button" class="brand-mini-btn" id="tradeMgrCloseBtn" style="padding:12px;">닫기</button>
+      <button type="button" class="auth-submit" id="tradeMgrAddBtn" style="margin-top:0;">공정 추가</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="appMainWrap" style="display:none;">
   <header class="topbar">
     <div class="brand" id="topBrandArea">
       <div class="brand-logo-wrap">
@@ -1824,7 +1974,10 @@
 
   <div class="auth-account-bar" id="authAccountBar">
     <span id="authAccountText">로그인됨</span>
-    <button type="button" class="auth-logout-btn" id="authLogoutBtn">로그아웃</button>
+    <div class="auth-account-btns">
+      <button type="button" class="auth-owner-btn" id="openTradeMgrBtn">공정 관리</button>
+      <button type="button" class="auth-logout-btn" id="authLogoutBtn">로그아웃</button>
+    </div>
   </div>
 
   <section class="map-hero" aria-label="진행 중인 현장 지도">
@@ -3878,15 +4031,28 @@
   function renderAddStepPickers(selectedTrade) {
     const chipsEl = document.getElementById('stTradeChips');
     chipsEl.innerHTML = '';
+    const extraCustom = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
+    const seen = new Set();
+    const list = [];
     [...DEFAULT_TRADES, ...PICKER_EXTRA_TRADES].forEach(t => {
+      if (!seen.has(t)) { seen.add(t); list.push({ name: t, color: TRADE_COLOR[t] || '#64748B' }); }
+    });
+    extraCustom.forEach(item => {
+      if (item && item.name && !seen.has(item.name)) {
+        seen.add(item.name);
+        list.push({ name: item.name, color: item.color || '#64748B' });
+        if (!TRADE_COLOR[item.name]) TRADE_COLOR[item.name] = item.color || '#64748B';
+      }
+    });
+    list.forEach(({ name: t, color }) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'trade-pick-btn' + (selectedTrade === t ? ' active' : '');
-      b.style.setProperty('--pick-color', TRADE_COLOR[t] || '#64748B');
+      b.style.setProperty('--pick-color', color || TRADE_COLOR[t] || '#64748B');
       b.textContent = t;
       b.addEventListener('click', () => {
         document.getElementById('stTradeInput').value = t;
-        editingStepColor = TRADE_COLOR[t] || '#64748B';
+        editingStepColor = color || TRADE_COLOR[t] || '#64748B';
         renderAddStepPickers(t);
       });
       chipsEl.appendChild(b);
@@ -4564,21 +4730,205 @@
     appId: "1:726567738858:web:cc73703e5fa1f877eb6693"
   };
 
-  const ROLE_LABEL = { owner: '사장/관리자', staff: '직원', worker: '작업자' };
+  const ROLE_LABEL = { owner: '관리자', staff: '직원', worker: '시공팀' };
+  const BUILTIN_TRADES = [
+    { name: '철거', color: '#8B5E3C' },
+    { name: '전기', color: '#2563EB' },
+    { name: '목공', color: '#D97706' },
+    { name: '금속', color: '#475569' },
+    { name: '타일', color: '#0891B2' },
+    { name: '도장', color: '#7C3AED' },
+    { name: '전기조명', color: '#0284C7' },
+    { name: '가구', color: '#059669' },
+    { name: '마감', color: '#DB2777' },
+    { name: 'AS', color: '#DC2626' },
+    { name: '방수', color: '#0D9488' },
+    { name: '청소', color: '#65A30D' },
+    { name: '에어컨', color: '#4F46E5' }
+  ];
+  const TRADE_PALETTE = [
+    '#8B5E3C','#2563EB','#D97706','#475569','#0891B2',
+    '#7C3AED','#0284C7','#059669','#DB2777','#DC2626','#65A30D','#64748B'
+  ];
+  let customTrades = [];
+  let selectedSignupTrades = new Set();
+  let selectedNewTradeColor = '#2563EB';
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
 
+  const appMainWrap = document.getElementById('appMainWrap');
   const gate = document.getElementById('authGate');
   const tabLogin = document.getElementById('authTabLogin');
   const tabSignup = document.getElementById('authTabSignup');
   const loginForm = document.getElementById('authLoginForm');
   const signupForm = document.getElementById('authSignupForm');
+  const signupRoleSel = document.getElementById('signupRole');
+  const signupTradesWrap = document.getElementById('signupTradesWrap');
+  const signupTradesGrid = document.getElementById('signupTradesGrid');
   const msgEl = document.getElementById('authMsg');
   const accountBar = document.getElementById('authAccountBar');
   const accountText = document.getElementById('authAccountText');
   const logoutBtn = document.getElementById('authLogoutBtn');
   const forgotBtn = document.getElementById('forgotPwBtn');
+  const openTradeMgrBtn = document.getElementById('openTradeMgrBtn');
+  const tradeMgrSheet = document.getElementById('tradeMgrSheet');
+  const tradeMgrList = document.getElementById('tradeMgrList');
+  const tradeMgrColors = document.getElementById('tradeMgrColors');
+  const tradeMgrNameInput = document.getElementById('tradeMgrNameInput');
+  const tradeMgrMsg = document.getElementById('tradeMgrMsg');
+  const tradeMgrCloseBtn = document.getElementById('tradeMgrCloseBtn');
+  const tradeMgrAddBtn = document.getElementById('tradeMgrAddBtn');
+
+  function getAllTrades() {
+    const seen = new Set();
+    const out = [];
+    BUILTIN_TRADES.forEach(t => { if (!seen.has(t.name)) { seen.add(t.name); out.push({ ...t, builtin: true }); } });
+    customTrades.forEach(t => { if (t && t.name && !seen.has(t.name)) { seen.add(t.name); out.push({ name: t.name, color: t.color || '#64748B', builtin: false }); } });
+    return out;
+  }
+
+  function syncGlobalTrades() {
+    window.MM_CUSTOM_TRADES = customTrades;
+    renderSignupTradeChips();
+    renderTradeMgrList();
+  }
+
+  function renderSignupTradeChips() {
+    if (!signupTradesGrid) return;
+    signupTradesGrid.innerHTML = '';
+    getAllTrades().forEach(t => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trade-chip-toggle' + (selectedSignupTrades.has(t.name) ? ' selected' : '');
+      btn.style.setProperty('--tc', t.color || '#64748B');
+      btn.innerHTML = '<span class="dot"></span><span></span>';
+      btn.lastChild.textContent = t.name;
+      btn.addEventListener('click', () => {
+        if (selectedSignupTrades.has(t.name)) selectedSignupTrades.delete(t.name);
+        else selectedSignupTrades.add(t.name);
+        btn.classList.toggle('selected', selectedSignupTrades.has(t.name));
+      });
+      signupTradesGrid.appendChild(btn);
+    });
+  }
+
+  function renderTradeMgrColors() {
+    if (!tradeMgrColors) return;
+    tradeMgrColors.innerHTML = '';
+    TRADE_PALETTE.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'trade-mgr-color' + (selectedNewTradeColor.toLowerCase() === c.toLowerCase() ? ' active' : '');
+      b.style.background = c;
+      b.setAttribute('aria-label', '색상 ' + c);
+      b.addEventListener('click', () => {
+        selectedNewTradeColor = c;
+        renderTradeMgrColors();
+      });
+      tradeMgrColors.appendChild(b);
+    });
+  }
+
+  function setTradeMgrMsg(text, kind) {
+    if (!tradeMgrMsg) return;
+    tradeMgrMsg.textContent = text;
+    tradeMgrMsg.className = 'auth-msg ' + (kind || 'err');
+  }
+
+  function renderTradeMgrList() {
+    if (!tradeMgrList) return;
+    tradeMgrList.innerHTML = '';
+    getAllTrades().forEach(t => {
+      const el = document.createElement('span');
+      el.className = 'trade-mgr-item';
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.background = t.color || '#64748B';
+      const label = document.createElement('span');
+      label.textContent = t.name;
+      el.appendChild(dot);
+      el.appendChild(label);
+      if (!t.builtin) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'trade-mgr-del';
+        del.textContent = '×';
+        del.setAttribute('aria-label', t.name + ' 삭제');
+        del.addEventListener('click', async () => {
+          const next = customTrades.filter(x => x.name !== t.name);
+          try {
+            await setDoc(doc(db, 'settings', 'trades'), { items: next, updatedAt: serverTimestamp() });
+            customTrades = next;
+            syncGlobalTrades();
+            setTradeMgrMsg(t.name + ' 공정을 삭제했어요.', 'ok');
+          } catch (err) {
+            setTradeMgrMsg('삭제 권한이 없거나 오류가 생겼어요.', 'err');
+          }
+        });
+        el.appendChild(del);
+      }
+      tradeMgrList.appendChild(el);
+    });
+  }
+
+  if (signupRoleSel && signupTradesWrap) {
+    signupRoleSel.addEventListener('change', () => {
+      const show = signupRoleSel.value === 'worker';
+      signupTradesWrap.style.display = show ? '' : 'none';
+      if (show) renderSignupTradeChips();
+    });
+  }
+  if (openTradeMgrBtn && tradeMgrSheet) {
+    openTradeMgrBtn.addEventListener('click', () => {
+      renderTradeMgrColors();
+      renderTradeMgrList();
+      tradeMgrMsg.className = 'auth-msg';
+      tradeMgrMsg.textContent = '';
+      tradeMgrNameInput.value = '';
+      tradeMgrSheet.classList.add('open');
+    });
+  }
+  if (tradeMgrCloseBtn && tradeMgrSheet) {
+    tradeMgrCloseBtn.addEventListener('click', () => tradeMgrSheet.classList.remove('open'));
+  }
+  if (tradeMgrSheet) {
+    tradeMgrSheet.addEventListener('click', (e) => {
+      if (e.target === tradeMgrSheet) tradeMgrSheet.classList.remove('open');
+    });
+  }
+  if (tradeMgrAddBtn) {
+    tradeMgrAddBtn.addEventListener('click', async () => {
+      const name = tradeMgrNameInput.value.trim();
+      if (!name) { setTradeMgrMsg('공정 이름을 입력해 주세요.', 'err'); return; }
+      if (getAllTrades().some(t => t.name === name)) {
+        setTradeMgrMsg('이미 있는 공정 이름이에요.', 'err');
+        return;
+      }
+      tradeMgrAddBtn.disabled = true;
+      const next = [...customTrades, { name, color: selectedNewTradeColor }];
+      try {
+        await setDoc(doc(db, 'settings', 'trades'), { items: next, updatedAt: serverTimestamp() });
+        customTrades = next;
+        tradeMgrNameInput.value = '';
+        syncGlobalTrades();
+        setTradeMgrMsg(name + ' 공정을 추가했어요! 회원가입 선택란에도 바로 반영됩니다.', 'ok');
+      } catch (err) {
+        setTradeMgrMsg('관리자 계정만 공정을 추가할 수 있어요.', 'err');
+      } finally {
+        tradeMgrAddBtn.disabled = false;
+      }
+    });
+  }
+
+  // 비로그인 상태에서도 회원가입 공정 목록이 실시간으로 보이도록 구독
+  syncGlobalTrades();
+  onSnapshot(doc(db, 'settings', 'trades'), (snap) => {
+    if (snap.exists() && Array.isArray(snap.data().items)) {
+      customTrades = snap.data().items;
+      syncGlobalTrades();
+    }
+  }, () => {});
 
   function showAuthMsg(text, kind) {
     msgEl.textContent = text;
@@ -4642,9 +4992,16 @@
     clearAuthMsg();
     const name = document.getElementById('signupName').value.trim();
     const role = document.getElementById('signupRole').value;
+    const phone = document.getElementById('signupPhone').value.trim();
+    const address = document.getElementById('signupAddress').value.trim();
     const email = document.getElementById('signupEmail').value.trim();
     const pw = document.getElementById('signupPassword').value;
     const pw2 = document.getElementById('signupPasswordConfirm').value;
+    const trades = role === 'worker' ? Array.from(selectedSignupTrades) : [];
+    if (role === 'worker' && trades.length === 0) {
+      showAuthMsg('시공팀 담당 공정을 하나 이상 선택해 주세요.', 'err');
+      return;
+    }
     if (pw !== pw2) {
       showAuthMsg('비밀번호와 비밀번호 확인이 달라요.', 'err');
       return;
@@ -4658,6 +5015,9 @@
         await setDoc(doc(db, 'users', cred.user.uid), {
           name,
           role,
+          phone,
+          address,
+          trades,
           email,
           createdAt: serverTimestamp()
         });
@@ -4833,8 +5193,11 @@
     if (unsubBrand) { try { unsubBrand(); } catch (_) {} unsubBrand = null; }
     if (!user) {
       currentUserRole = null;
+      document.body.classList.remove('is-owner-mode');
       if (topBrandArea) topBrandArea.classList.remove('is-owner');
       if (brandSheet) brandSheet.classList.remove('open');
+      if (tradeMgrSheet) tradeMgrSheet.classList.remove('open');
+      if (appMainWrap) appMainWrap.style.display = 'none';
       gate.style.display = 'flex';
       accountBar.style.display = 'none';
       return;
@@ -4854,6 +5217,7 @@
       }
     } catch (_) {}
     currentUserRole = role;
+    document.body.classList.toggle('is-owner-mode', role === 'owner');
     if (topBrandArea) {
       if (role === 'owner') {
         topBrandArea.classList.add('is-owner');
@@ -4868,6 +5232,7 @@
     }, () => {});
     accountText.innerHTML = '<b>' + String(displayName).replace(/[<>&"]/g, '') + '</b>' + roleLabel + ' (' + String(user.email || '').replace(/[<>&"]/g, '') + ')';
     accountBar.style.display = 'flex';
+    if (appMainWrap) appMainWrap.style.display = '';
     gate.style.display = 'none';
   });
 </script>
