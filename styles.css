@@ -1931,62 +1931,47 @@
   .social-login-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+    margin-top: 8px;
   }
   .social-btn {
     width: 100%;
-    height: 44px;
-    border-radius: 10px;
-    border: 1px solid rgb(127 127 127 / .22);
+    height: 48px;
+    border-radius: 999px;
+    border: 1px solid #D1D5DB;
+    background: #FFFFFF;
+    color: #111827;
     font: inherit;
-    font-size: 13.5px;
-    font-weight: 800;
+    font-size: 14.5px;
+    font-weight: 600;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    transition: transform .08s, filter .15s;
+    gap: 10px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / .03);
+    transition: background .15s, border-color .15s, transform .08s;
   }
-  .social-btn:active { transform: scale(.985); }
-  .social-btn:hover { filter: brightness(.97); }
-  .social-badge {
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
+  .social-btn:active { transform: scale(.99); }
+  .social-btn:hover { background: #F9FAFB; border-color: #9CA3AF; }
+  .social-ico {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .auth-back-link {
+    border: 0;
+    background: none;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 0 0 10px;
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 900;
   }
-  .social-google {
-    background: #ffffff;
-    color: #1F2937;
-    border-color: #D1D5DB;
-  }
-  .social-google .social-badge {
-    background: #EEF2FF;
-    color: #2563EB;
-  }
-  .social-kakao {
-    background: #FEE500;
-    color: #191919;
-    border-color: #EBD300;
-  }
-  .social-kakao .social-badge {
-    background: #191919;
-    color: #FEE500;
-  }
-  .social-naver {
-    background: #03C75A;
-    color: #FFFFFF;
-    border-color: #02B351;
-  }
-  .social-naver .social-badge {
-    background: #FFFFFF;
-    color: #03C75A;
-  }
+  .auth-back-link:hover { color: var(--text); }
   #socialProfileSheet {
     position: fixed;
     inset: 0;

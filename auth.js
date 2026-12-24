@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261224e";
+import { initAdmin } from "./admin.js?v=20261224f";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -287,6 +287,25 @@ logoutBtn.addEventListener('click', async () => {
 const googleLoginBtn = document.getElementById('googleLoginBtn');
 const kakaoLoginBtn = document.getElementById('kakaoLoginBtn');
 const naverLoginBtn = document.getElementById('naverLoginBtn');
+const emailToggleBtn = document.getElementById('emailToggleBtn');
+const emailBackBtn = document.getElementById('emailBackBtn');
+const socialQuickMenu = document.getElementById('socialQuickMenu');
+const emailAuthSection = document.getElementById('emailAuthSection');
+
+if (emailToggleBtn && socialQuickMenu && emailAuthSection) {
+  emailToggleBtn.addEventListener('click', () => {
+    clearAuthMsg();
+    socialQuickMenu.style.display = 'none';
+    emailAuthSection.style.display = 'block';
+  });
+}
+if (emailBackBtn && socialQuickMenu && emailAuthSection) {
+  emailBackBtn.addEventListener('click', () => {
+    clearAuthMsg();
+    emailAuthSection.style.display = 'none';
+    socialQuickMenu.style.display = 'flex';
+  });
+}
 const socialProfileSheet = document.getElementById('socialProfileSheet');
 const socialProfileForm = document.getElementById('socialProfileForm');
 const spName = document.getElementById('spName');
