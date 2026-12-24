@@ -1417,6 +1417,20 @@
       </div>
     `;
 
+    function openBarPreview(text, onDetail) {
+      const modal = document.getElementById('barPreviewModal');
+      const txtEl = document.getElementById('barPreviewText');
+      const closeBtn = document.getElementById('barPreviewCloseBtn');
+      const detailBtn = document.getElementById('barPreviewDetailBtn');
+      if (!modal || !txtEl || !closeBtn || !detailBtn) { onDetail(); return; }
+      txtEl.textContent = text;
+      modal.classList.add('open');
+      const close = () => modal.classList.remove('open');
+      closeBtn.onclick = close;
+      modal.onclick = (ev) => { if (ev.target === modal) close(); };
+      detailBtn.onclick = () => { close(); onDetail(); };
+    }
+
     const scrollEl = card.querySelector('.gantt-scroll');
     const leftRows = card.querySelector('#ganttLeftRows');
     const tracks = card.querySelector('#ganttTracks');
@@ -1485,9 +1499,16 @@
         mseg.className = 'gantt-seg';
         mseg.type = 'button';
         mseg.style.cssText = `top:5px;height:30px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
-        mseg.textContent = mm.title || displayName;
+        const memoFullText = mm.title || displayName;
+        mseg.textContent = memoFullText;
         mseg.title = `${displayName} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
-        mseg.addEventListener('click', () => openMemoSheet(mm, pr.key));
+        let memoEstW = 0;
+        for (const ch of memoFullText) memoEstW += ch.charCodeAt(0) > 127 ? 11 : 6.5;
+        const memoClipped = memoEstW > Math.max(12, barW - 8);
+        mseg.addEventListener('click', () => {
+          if (memoClipped) openBarPreview(memoFullText, () => openMemoSheet(mm, pr.key));
+          else openMemoSheet(mm, pr.key);
+        });
         tr.appendChild(mseg);
       });
       tracks.appendChild(tr);
@@ -1629,7 +1650,11 @@
           seg.style.letterSpacing = '-0.06em';
         }
         seg.title = `${s.name} (${isPreSite ? '계약 전' : SITE_STATUS_LABEL[s.status]}) · ${st.trade} (${st.date}) · ${STATUS_LABEL[st.status]}`;
-        seg.addEventListener('click', () => openStepSheet(s, idx));
+        const stageClipped = barLabel !== shortTrade || (textW * 11 > availW);
+        seg.addEventListener('click', () => {
+          if (stageClipped) openBarPreview(shortTrade, () => openStepSheet(s, idx));
+          else openStepSheet(s, idx);
+        });
         tr.appendChild(seg);
       });
 

@@ -1661,7 +1661,7 @@
     display: none;
     position: absolute;
     left: -5px;
-    top: -5px;
+    bottom: -5px;
     width: 14px;
     height: 14px;
     border-radius: 999px;
@@ -1679,6 +1679,10 @@
     border: 1px solid rgb(127 127 127 / .34) !important;
     padding: 6px 11px !important;
     background: transparent;
+  }
+  #openTradeMgrBtn,
+  #openMemberMgrBtn {
+    color: #FFFFFF !important;
   }
   .brand.is-owner .brand-plus-badge {
     display: flex;
