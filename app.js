@@ -655,17 +655,17 @@
     infoCard.innerHTML = `
       <div class="site-head">
         <div>
-          <h2 class="card-title" style="font-size:20px;">${esc(site.name)}</h2>
-          <p class="site-sub">${site.year}년 · ${esc(site.brand)} · ${esc(site.manager)} · ${esc(site.period)}</p>
+          <h2 class="card-title" style="font-size:20px;">${esc(site.name)}${site.shortName ? ` <span style="font-size:13px;font-weight:600;color:var(--quiet);">(${esc(site.shortName)})</span>` : ''}</h2>
+          <p class="site-sub">${site.year}년 · ${esc(site.company || site.brand)}${site.customerName ? ` · ${esc(site.customerName)}` : ''}${site.customerPhone ? ` (${esc(site.customerPhone)})` : ''} · ${esc(site.manager)} · ${esc(site.period)}</p>
           ${geoInfo.address ? `<p class="site-sub" style="margin-top:4px;">주소: ${esc(geoInfo.address)}</p>` : ''}
         </div>
         <span class="badge ${site.status}">${SITE_STATUS_LABEL[site.status]}</span>
       </div>
       <div class="money-grid">
-        <div class="stat-tile"><div class="k">계약 총액</div><div class="v">${shortWon(site.totalAmount)}</div></div>
-        <div class="stat-tile"><div class="k">계약금</div><div class="v">${shortWon(site.deposit)}</div></div>
-        <div class="stat-tile"><div class="k">중도금</div><div class="v">${shortWon(site.midPay)}</div></div>
-        <div class="stat-tile"><div class="k">잔금</div><div class="v">${shortWon(site.balance)}</div></div>
+        <div class="stat-tile"><div class="k">총 계약금액</div><div class="v">${fmtNumInput(site.totalAmount || 0)}원</div></div>
+        <div class="stat-tile"><div class="k">계약금 (${site.totalAmount > 0 ? Math.round(((site.deposit || 0) / site.totalAmount) * 100) : 50}%)</div><div class="v">${fmtNumInput(site.deposit || 0)}원</div></div>
+        <div class="stat-tile"><div class="k">중도금 (${site.totalAmount > 0 ? Math.round(((site.midPay || 0) / site.totalAmount) * 100) : 40}%)</div><div class="v">${fmtNumInput(site.midPay || 0)}원</div></div>
+        <div class="stat-tile"><div class="k">잔금 (${site.totalAmount > 0 ? Math.round(((site.balance || 0) / site.totalAmount) * 100) : 10}%)</div><div class="v">${fmtNumInput(site.balance || 0)}원</div></div>
       </div>
       <div class="btn-row two">
         <button class="btn ${site.status==='pre'||site.status==='plan'?'active-state':''}" data-ss="pre" type="button">계약 전</button>
@@ -740,11 +740,11 @@
         <div class="field"><label for="ieAddress">현장 주소 (지도 표시용)</label><input class="input-field" id="ieAddress" type="text" value="${esc(geoInfo.address || '')}" placeholder="예: 경기 고양시 일산동구 마두동"></div>
         <div class="field-2">
           <div class="field"><label for="ieTotal">총 계약금액 (원)</label><input class="input-field" id="ieTotal" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.totalAmount || 0))}"></div>
-          <div class="field"><label for="ieDeposit">계약금 (50%, 원)</label><input class="input-field" id="ieDeposit" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.deposit || 0))}"></div>
+          <div class="field"><label for="ieDeposit" id="ieDepositLabel">계약금 (${site.totalAmount > 0 ? Math.round(((site.deposit || 0) / site.totalAmount) * 100) : 50}%, 원)</label><input class="input-field" id="ieDeposit" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.deposit || 0))}"></div>
         </div>
         <div class="field-2">
-          <div class="field"><label for="ieMidPay">중도금 (40%, 원)</label><input class="input-field" id="ieMidPay" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.midPay || 0))}"></div>
-          <div class="field"><label for="ieBalance">잔금 (10%, 원)</label><input class="input-field" id="ieBalance" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.balance || 0))}"></div>
+          <div class="field"><label for="ieMidPay" id="ieMidPayLabel">중도금 (${site.totalAmount > 0 ? Math.round(((site.midPay || 0) / site.totalAmount) * 100) : 40}%, 원)</label><input class="input-field" id="ieMidPay" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.midPay || 0))}"></div>
+          <div class="field"><label for="ieBalance" id="ieBalanceLabel">잔금 (${site.totalAmount > 0 ? Math.round(((site.balance || 0) / site.totalAmount) * 100) : 10}%, 원)</label><input class="input-field" id="ieBalance" type="text" inputmode="numeric" value="${esc(fmtNumInput(site.balance || 0))}"></div>
         </div>
         <div class="field"><label for="iePaidStage">수금 상태</label><input class="input-field" id="iePaidStage" type="text" value="${esc(site.paidStage || '')}"></div>
         <div class="field"><label for="ieNote">메모</label><textarea class="input-field" id="ieNote" rows="2">${esc(site.note || '')}</textarea></div>
@@ -756,7 +756,19 @@
       ['ieStart', 'ieEnd'].forEach(id => {
         ie.querySelector('#' + id).addEventListener('change', () => updatePeriodPreview('ieStart', 'ieEnd', 'iePeriodPreview'));
       });
-      function bindPaymentSplit(totalEl, depEl, midEl, balEl) {
+      function updatePayPctLabels(depLbl, midLbl, balLbl, total, dep, mid, bal) {
+        if (!depLbl || !midLbl || !balLbl) return;
+        if (total > 0) {
+          depLbl.textContent = `계약금 (${Math.round((dep / total) * 100)}%, 원)`;
+          midLbl.textContent = `중도금 (${Math.round((mid / total) * 100)}%, 원)`;
+          balLbl.textContent = `잔금 (${Math.round((bal / total) * 100)}%, 원)`;
+        } else {
+          depLbl.textContent = '계약금 (50%, 원)';
+          midLbl.textContent = '중도금 (40%, 원)';
+          balLbl.textContent = '잔금 (10%, 원)';
+        }
+      }
+      function bindPaymentSplit(totalEl, depEl, midEl, balEl, depLbl, midLbl, balLbl) {
         if (!totalEl || !depEl || !midEl || !balEl) return;
         const setFmt = (el, n) => { el.value = n > 0 ? fmtNumInput(String(Math.round(n))) : (n === 0 ? '0' : ''); };
         totalEl.addEventListener('input', () => {
@@ -768,32 +780,37 @@
           setFmt(depEl, dep);
           setFmt(midEl, mid);
           setFmt(balEl, bal);
+          updatePayPctLabels(depLbl, midLbl, balLbl, total, dep, mid, bal);
         });
         [depEl, midEl].forEach(el => {
           el.addEventListener('input', () => {
-            const val = parseNumInput(el.value);
             el.value = fmtNumInput(el.value);
             const total = parseNumInput(totalEl.value);
             const dep = parseNumInput(depEl.value);
             const mid = parseNumInput(midEl.value);
             const bal = Math.max(0, total - dep - mid);
             setFmt(balEl, bal);
+            updatePayPctLabels(depLbl, midLbl, balLbl, total, dep, mid, bal);
           });
         });
         balEl.addEventListener('input', () => {
-          const bal = parseNumInput(balEl.value);
           balEl.value = fmtNumInput(balEl.value);
           const total = parseNumInput(totalEl.value);
           const dep = parseNumInput(depEl.value);
+          const bal = parseNumInput(balEl.value);
           const mid = Math.max(0, total - dep - bal);
           setFmt(midEl, mid);
+          updatePayPctLabels(depLbl, midLbl, balLbl, total, dep, mid, bal);
         });
       }
       bindPaymentSplit(
         ie.querySelector('#ieTotal'),
         ie.querySelector('#ieDeposit'),
         ie.querySelector('#ieMidPay'),
-        ie.querySelector('#ieBalance')
+        ie.querySelector('#ieBalance'),
+        ie.querySelector('#ieDepositLabel'),
+        ie.querySelector('#ieMidPayLabel'),
+        ie.querySelector('#ieBalanceLabel')
       );
       ie.querySelector('#ieCancelBtn').addEventListener('click', () => {
         inlineEditSiteId = null;
@@ -802,7 +819,9 @@
       ie.querySelector('#ieSaveBtn').addEventListener('click', () => {
         const name = ie.querySelector('#ieName').value.trim();
         if (!name) { showToast('현장명을 입력해 주세요.'); return; }
-        const oldStart = parsePeriodToDates(site.period, site.year).start;
+        const oldPeriodObj = parsePeriodToDates(site.period, site.year);
+        const oldStart = oldPeriodObj.start;
+        const oldEnd = oldPeriodObj.end;
         const newStart = ie.querySelector('#ieStart').value;
         const newEnd = ie.querySelector('#ieEnd').value;
         const prevRaw = localStorage.getItem('sitemeta:' + site.id);
@@ -830,6 +849,17 @@
         const note = ie.querySelector('#ieNote').value.trim();
         localStorage.setItem('sitemeta:' + site.id, JSON.stringify(patch));
         localStorage.setItem('note:' + site.id, note);
+        // Also keep custom site object in sync so every tab reads fresh fields immediately
+        try {
+          const customKey = 'site:' + site.id;
+          const customRaw = localStorage.getItem(customKey);
+          if (customRaw) {
+            const customObj = JSON.parse(customRaw);
+            localStorage.setItem(customKey, JSON.stringify({ ...customObj, ...patch, note }));
+          }
+        } catch {}
+        ganttYear = nextYear;
+        sessionStorage.setItem('mm_gantt_year', String(ganttYear));
 
         let shifted = false;
         if (oldStart && newStart && oldStart !== newStart) {
@@ -865,6 +895,54 @@
                   date: (cs.date && cs.date !== '미정') ? shiftStr(cs.date, site.year) : cs.date
                 }));
                 localStorage.setItem('customsteps:' + site.id, JSON.stringify(updated));
+              }
+            } catch {}
+            shifted = true;
+          }
+        }
+        if (newEnd && newEnd !== oldEnd) {
+          const endDt = new Date(newEnd + 'T00:00:00');
+          if (!isNaN(endDt.getTime())) {
+            const endFmt = `${endDt.getMonth() + 1}/${endDt.getDate()}`;
+            let foundEndStep = false;
+            site.steps.forEach(st => {
+              if (st.trade === '마감' && !st.cid && st.origIdx !== undefined) {
+                const k = `step:${site.id}:${st.origIdx}`;
+                let cur = {};
+                try { const r = localStorage.getItem(k); if (r) cur = JSON.parse(r); } catch {}
+                localStorage.setItem(k, JSON.stringify({ ...cur, date: endFmt, days: 1 }));
+                foundEndStep = true;
+              }
+            });
+            try {
+              const cRaw = localStorage.getItem('customsteps:' + site.id);
+              if (cRaw) {
+                const list = JSON.parse(cRaw);
+                const updated = list.map(cs => cs.trade === '마감' ? { ...cs, date: endFmt, days: 1 } : cs);
+                localStorage.setItem('customsteps:' + site.id, JSON.stringify(updated));
+                if (list.some(cs => cs.trade === '마감')) foundEndStep = true;
+              }
+            } catch {}
+            try {
+              const customKey = 'site:' + site.id;
+              const customRaw = localStorage.getItem(customKey);
+              if (customRaw) {
+                const customObj = JSON.parse(customRaw);
+                if (Array.isArray(customObj.steps)) {
+                  let touched = false;
+                  customObj.steps = customObj.steps.map(cs => {
+                    if (cs.trade === '마감') { touched = true; return { ...cs, date: endFmt, days: 1 }; }
+                    return cs;
+                  });
+                  if (!touched && !foundEndStep && customObj.steps.length) {
+                    customObj.steps[customObj.steps.length - 1] = {
+                      ...customObj.steps[customObj.steps.length - 1],
+                      date: endFmt,
+                      days: 1
+                    };
+                  }
+                  localStorage.setItem(customKey, JSON.stringify(customObj));
+                }
               }
             } catch {}
             shifted = true;
@@ -1392,13 +1470,18 @@
 
     listSites.forEach(s => {
       const shortName = s.shortName || s.name.replace('우지커피 ', '').replace('우지 ', '');
+      const rowSep = '1.5px solid rgb(127 127 127 / .28)';
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
-      const firstD = expandDates(s.steps[0]?.date, s.year);
-      const lastD = expandDates(s.steps[s.steps.length - 1]?.date, s.year);
-      const spanTxt = (firstD.length && lastD.length)
-        ? `${Number(firstD[0].slice(5,7))}/${Number(firstD[0].slice(8,10))}~${Number(lastD[lastD.length-1].slice(8,10))}`
-        : s.year + '년';
+      lr.style.borderBottom = rowSep;
+      const firstD = expandStepDatesForSite(s, s.steps[0]?.date || '');
+      const lastD = expandStepDatesForSite(s, s.steps[s.steps.length - 1]?.date || '');
+      const pDates = parsePeriodToDates(s.period, s.year);
+      const spanTxt = (pDates.start && pDates.end)
+        ? `${Number(pDates.start.slice(5,7))}/${Number(pDates.start.slice(8,10))}~${Number(pDates.end.slice(5,7))}/${Number(pDates.end.slice(8,10))}`
+        : ((firstD.length && lastD.length)
+          ? `${Number(firstD[0].slice(5,7))}/${Number(firstD[0].slice(8,10))}~${Number(lastD[lastD.length-1].slice(8,10))}`
+          : s.year + '년');
       const isPre = s.status === 'pre' || s.status === 'plan';
       const mainBtn = document.createElement('button');
       mainBtn.className = 'gantt-left-main tap';
@@ -1410,6 +1493,7 @@
 
       const tr = document.createElement('div');
       tr.className = 'gantt-track';
+      tr.style.borderBottom = rowSep;
       tr.style.backgroundImage = gridBg;
       tr.style.backgroundSize = `${cellW}px 100%`;
       tr.style.backgroundRepeat = 'repeat-x';
@@ -1437,20 +1521,30 @@
         if (i0 > i1) return;
         if (i0 < minIdx) minIdx = i0;
         if (i1 > maxIdx) maxIdx = i1;
-        placed.push({ st, idx, i0, i1, ovLeft: 0, ovRight: 0 });
+        placed.push({ st, idx, i0, i1 });
       });
+      const laneEnds = [];
       placed.sort((a, b) => a.i0 - b.i0 || a.i1 - b.i1);
-      for (let k = 0; k < placed.length - 1; k++) {
-        const a = placed[k];
-        const b = placed[k + 1];
-        if (b.i0 <= a.i1) {
-          const ovDays = Math.min(a.i1, b.i1) - b.i0 + 1;
-          const ovPx = ovDays * cellW;
-          a.ovRight = Math.max(a.ovRight, ovPx);
-          b.ovLeft = Math.max(b.ovLeft, ovPx);
+      placed.forEach(p => {
+        let lane = laneEnds.findIndex(endIdx => p.i0 > endIdx);
+        if (lane === -1) {
+          lane = laneEnds.length;
+          laneEnds.push(p.i1);
+        } else {
+          laneEnds[lane] = p.i1;
         }
-      }
-      placed.forEach(({ st, idx, i0, i1, ovLeft, ovRight }) => {
+        p.lane = lane;
+      });
+      const laneCount = Math.max(1, laneEnds.length);
+      const laneH = 28;
+      const laneGap = 4;
+      const rowPad = 6;
+      // Always reserve 1 blank row below existing bars so users can tap any day to add another trade
+      const totalLanes = laneCount + 1;
+      const dynRowH = Math.max(66, rowPad * 2 + totalLanes * laneH + (totalLanes - 1) * laneGap);
+      tr.style.height = dynRowH + 'px';
+      lr.style.height = dynRowH + 'px';
+      placed.forEach(({ st, idx, i0, i1, lane }) => {
         const seg = document.createElement('button');
         const isPreSite = s.status === 'pre' || s.status === 'plan';
         const stCls = isPreSite ? 'status-pre' : (st.status === 'ready' ? 'status-ready' : (st.status === 'done' ? 'status-done' : ''));
@@ -1459,30 +1553,14 @@
         seg.className = `gantt-seg ${stCls}`;
         seg.type = 'button';
         seg.style.left = (i0 * cellW + 0.5) + 'px';
+        seg.style.top = (rowPad + lane * (laneH + laneGap)) + 'px';
+        seg.style.height = laneH + 'px';
         seg.style.width = barW + 'px';
-        if (ovLeft > 0 || ovRight > 0) {
-          const pTopRight = ovRight > 0 ? '100%' : '100%';
-          const pBotRight = ovRight > 0 ? `calc(100% - ${ovRight}px)` : '100%';
-          const pTopLeft = ovLeft > 0 ? `${ovLeft}px` : '0%';
-          const pBotLeft = '0%';
-          seg.style.clipPath = `polygon(${pTopLeft} 0%, ${pTopRight} 0%, ${pBotRight} 100%, ${pBotLeft} 100%)`;
-          if (ovLeft > 0) {
-            seg.style.borderTopLeftRadius = '0';
-            seg.style.borderBottomLeftRadius = '0';
-            seg.style.paddingLeft = `${Math.round(ovLeft * 0.52) + 4}px`;
-          }
-          if (ovRight > 0) {
-            seg.style.borderTopRightRadius = '0';
-            seg.style.borderBottomRightRadius = '0';
-            seg.style.paddingRight = `${Math.round(ovRight * 0.52) + 4}px`;
-          }
-          seg.style.zIndex = ovLeft > 0 ? '3' : '2';
-        }
         seg.style.setProperty('--seg-color', segColor);
         seg.style.background = isPreSite ? 'transparent' : segColor;
         const shortTrade = st.trade === '전기조명' ? '조명' : st.trade;
-        const padL = ovLeft > 0 ? Math.round(ovLeft * 0.52) + 4 : 3;
-        const padR = ovRight > 0 ? Math.round(ovRight * 0.52) + 4 : 3;
+        const padL = 3;
+        const padR = 3;
         const availW = Math.max(12, barW - padL - padR);
         let textW = 0;
         for (const ch of shortTrade) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
@@ -2105,12 +2183,38 @@
   // Add site sheet
   const addSheet = document.getElementById('addSheet');
   (function bindNewSitePayments() {
+    const typeInput = document.getElementById('newSiteType');
+    const typePills = document.getElementById('newSiteTypePills');
+    if (typePills && typeInput) {
+      typePills.querySelectorAll('.status-pill-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          typePills.querySelectorAll('.status-pill-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          typeInput.value = btn.dataset.val || 'store';
+        });
+      });
+    }
     const totalEl = document.getElementById('newAmount');
     const depEl = document.getElementById('newDeposit');
     const midEl = document.getElementById('newMidPay');
     const balEl = document.getElementById('newBalance');
+    const depLbl = document.getElementById('newDepositLabel');
+    const midLbl = document.getElementById('newMidPayLabel');
+    const balLbl = document.getElementById('newBalanceLabel');
     if (!totalEl || !depEl || !midEl || !balEl) return;
     const setFmt = (el, n) => { el.value = n > 0 ? fmtNumInput(String(Math.round(n))) : (n === 0 ? '0' : ''); };
+    const updLbl = (total, dep, mid, bal) => {
+      if (!depLbl || !midLbl || !balLbl) return;
+      if (total > 0) {
+        depLbl.textContent = `계약금 (${Math.round((dep / total) * 100)}%, 원)`;
+        midLbl.textContent = `중도금 (${Math.round((mid / total) * 100)}%, 원)`;
+        balLbl.textContent = `잔금 (${Math.round((bal / total) * 100)}%, 원)`;
+      } else {
+        depLbl.textContent = '계약금 (50%, 원)';
+        midLbl.textContent = '중도금 (40%, 원)';
+        balLbl.textContent = '잔금 (10%, 원)';
+      }
+    };
     totalEl.addEventListener('input', () => {
       const total = parseNumInput(totalEl.value);
       totalEl.value = total > 0 ? fmtNumInput(String(total)) : '';
@@ -2120,6 +2224,7 @@
       setFmt(depEl, dep);
       setFmt(midEl, mid);
       setFmt(balEl, bal);
+      updLbl(total, dep, mid, bal);
     });
     [depEl, midEl].forEach(el => {
       el.addEventListener('input', () => {
@@ -2127,7 +2232,9 @@
         const total = parseNumInput(totalEl.value);
         const dep = parseNumInput(depEl.value);
         const mid = parseNumInput(midEl.value);
-        setFmt(balEl, Math.max(0, total - dep - mid));
+        const bal = Math.max(0, total - dep - mid);
+        setFmt(balEl, bal);
+        updLbl(total, dep, mid, bal);
       });
     });
     balEl.addEventListener('input', () => {
@@ -2135,7 +2242,9 @@
       const total = parseNumInput(totalEl.value);
       const dep = parseNumInput(depEl.value);
       const bal = parseNumInput(balEl.value);
-      setFmt(midEl, Math.max(0, total - dep - bal));
+      const mid = Math.max(0, total - dep - bal);
+      setFmt(midEl, mid);
+      updLbl(total, dep, mid, bal);
     });
   })();
   document.getElementById('openAddBtn').addEventListener('click', () => addSheet.classList.add('open'));
@@ -2158,17 +2267,85 @@
     const year = yearMatch ? Number(yearMatch[0]) : 2026;
     let builtSteps;
     let period;
+    const siteType = (document.getElementById('newSiteType')?.value || 'store');
+    const APT_STEPS = [
+      ['철거', 2], ['설비', 2], ['전기', 2], ['창호', 1], ['설비', 1],
+      ['목공', 4], ['바닥샌딩', 1], ['타일양중', 1], ['타일', 2], ['메지', 1],
+      ['필름', 2], ['가구', 2], ['대리석', 1], ['마루', 1], ['보양', 1],
+      ['탄성코트', 1], ['도배', 2], ['조명', 2], ['마감', 3], ['청소', 1]
+    ];
+    const fmtMD = (dt) => `${dt.getMonth() + 1}/${dt.getDate()}`;
+    const fmtRange = (a, b) => a.getTime() === b.getTime() ? fmtMD(a) : `${fmtMD(a)}~${fmtMD(b)}`;
+    function buildStepsByType(type, sIso, eIso) {
+      if (type === 'office' || type === 'partial') {
+        if (!sIso) {
+          return [
+            { trade: '공사시작', worker: '관리팀', date: '미정', days: 1, rate: 0, status: 'wait', memo: '' },
+            { trade: '마감', worker: '마감팀', date: '미정', days: 1, rate: 0, status: 'wait', memo: '' }
+          ];
+        }
+        const sd = new Date(sIso + 'T00:00:00');
+        const ed = eIso ? new Date(eIso + 'T00:00:00') : sd;
+        return [
+          { trade: '공사시작', worker: '관리팀', date: fmtMD(sd), days: 1, rate: 0, status: 'wait', memo: '' },
+          { trade: '마감', worker: '마감팀', date: fmtMD(ed), days: 1, rate: 0, status: 'wait', memo: '' }
+        ];
+      }
+      if (type === 'apt') {
+        if (!sIso) {
+          return APT_STEPS.map(([t, d]) => ({ trade: t, worker: t + '팀', date: '미정', days: d, rate: 300000, status: 'wait', memo: '' }));
+        }
+        const sd = new Date(sIso + 'T00:00:00');
+        const ed = eIso ? new Date(eIso + 'T00:00:00') : new Date(sd.getTime() + 31 * 86400000);
+        const totalDays = Math.max(1, Math.round((ed - sd) / 86400000) + 1);
+        const nonEndSteps = APT_STEPS.filter(([t]) => t !== '마감');
+        const steps = [];
+        let cursor = 0;
+        const maxBeforeEnd = Math.max(0, totalDays - 1);
+        for (const [t, d] of APT_STEPS) {
+          if (t === '마감') {
+            const endDt = new Date(ed.getTime());
+            steps.push({ trade: '마감', worker: '마감팀', date: fmtMD(endDt), days: 1, rate: 300000, status: 'wait', memo: '' });
+            continue;
+          }
+          if (cursor >= maxBeforeEnd) continue;
+          const take = Math.min(d, maxBeforeEnd - cursor);
+          if (take <= 0) continue;
+          const a = new Date(sd.getTime() + cursor * 86400000);
+          const b = new Date(sd.getTime() + (cursor + take - 1) * 86400000);
+          steps.push({ trade: t, worker: t + '팀', date: fmtRange(a, b), days: take, rate: 300000, status: 'wait', memo: '' });
+          cursor += take;
+        }
+        return steps;
+      }
+      // store (default 9 steps)
+      if (!sIso) {
+        return DEFAULT_TRADES.map(t => ({ trade: t, worker: t + '팀', date: '미정', days: 1, rate: 300000, status: 'wait', memo: '' }));
+      }
+      const sd = new Date(sIso + 'T00:00:00');
+      const ed = eIso ? new Date(eIso + 'T00:00:00') : new Date(sd.getTime() + 19 * 86400000);
+      const rawSteps = make20DaySteps(sd.getMonth() + 1, sd.getDate(), DEFAULT_TRADES.map(() => 'wait'));
+      const totalDays = Math.max(1, Math.round((ed - sd) / 86400000) + 1);
+      if (rawSteps.length && totalDays >= 1) {
+        // Always ensure 마감 sits on the ending date
+        const last = rawSteps[rawSteps.length - 1];
+        if (last && last.trade === '마감') {
+          last.date = fmtMD(ed);
+          last.days = 1;
+        }
+      }
+      return rawSteps;
+    }
     if (newS) {
       const sDate = new Date(newS + 'T00:00:00');
-      const eDate = newE ? new Date(newE + 'T00:00:00') : new Date(sDate.getTime() + 19 * 86400000);
+      const defaultSpan = siteType === 'apt' ? 31 : 19;
+      const eDate = newE ? new Date(newE + 'T00:00:00') : new Date(sDate.getTime() + defaultSpan * 86400000);
       const eIso = `${eDate.getFullYear()}-${String(eDate.getMonth()+1).padStart(2,'0')}-${String(eDate.getDate()).padStart(2,'0')}`;
       period = formatPeriodFromDates(newS, eIso);
-      builtSteps = make20DaySteps(sDate.getMonth() + 1, sDate.getDate(), DEFAULT_TRADES.map(() => 'wait'));
+      builtSteps = buildStepsByType(siteType, newS, eIso);
     } else {
       period = formatPeriodFromDates(newS, newE);
-      builtSteps = DEFAULT_TRADES.map(t => ({
-        trade: t, worker: t + '팀', date: '미정', days: 1, rate: 300000, status: 'wait', memo: ''
-      }));
+      builtSteps = buildStepsByType(siteType, '', '');
     }
     const baseAddr = document.getElementById('newAddress').value.trim();
     const detailAddr = (document.getElementById('newAddressDetail')?.value || '').trim();
@@ -2181,7 +2358,7 @@
     const midPay = midInput && midInput.value !== '' ? parseNumInput(midInput.value) : Math.round(totalAmount * 0.4);
     const balance = balInput && balInput.value !== '' ? parseNumInput(balInput.value) : Math.max(0, totalAmount - deposit - midPay);
     const newSite = {
-      id, name, shortName, company, brand, customerName, customerPhone, year, status, manager, period,
+      id, name, shortName, company, brand, customerName, customerPhone, siteType, year, status, manager, period,
       totalAmount,
       deposit,
       midPay,
@@ -2210,6 +2387,9 @@
     if (newMidEl) newMidEl.value = '';
     const newBalEl = document.getElementById('newBalance');
     if (newBalEl) newBalEl.value = '';
+    const dL = document.getElementById('newDepositLabel'); if (dL) dL.textContent = '계약금 (50%, 원)';
+    const mL = document.getElementById('newMidPayLabel'); if (mL) mL.textContent = '중도금 (40%, 원)';
+    const bL = document.getElementById('newBalanceLabel'); if (bL) bL.textContent = '잔금 (10%, 원)';
     document.getElementById('newStartDate').value = '';
     document.getElementById('newEndDate').value = '';
     updatePeriodPreview('newStartDate', 'newEndDate', 'newPeriodPreview');

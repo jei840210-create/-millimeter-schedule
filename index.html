@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224m">
+<link rel="stylesheet" href="styles.css?v=20261224o">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -479,6 +479,16 @@
       </div>
     </div>
     <div class="field">
+      <label>공사 종류</label>
+      <input type="hidden" id="newSiteType" value="store">
+      <div class="status-pill-group four" id="newSiteTypePills" role="group" aria-label="공사 종류 선택">
+        <button type="button" class="status-pill-btn active" data-val="store">상가</button>
+        <button type="button" class="status-pill-btn" data-val="apt">아파트</button>
+        <button type="button" class="status-pill-btn" data-val="office">사무실</button>
+        <button type="button" class="status-pill-btn" data-val="partial">부분공사</button>
+      </div>
+    </div>
+    <div class="field">
       <label>상태</label>
       <input type="hidden" id="newStatus" value="pre">
       <div class="status-pill-group" id="newStatusPills" role="group" aria-label="현장 상태 선택">
@@ -512,19 +522,19 @@
     </div>
     <div class="field-2">
       <div class="field">
-        <label for="newDeposit">계약금 (50%, 원)</label>
+        <label for="newDeposit" id="newDepositLabel">계약금 (50%, 원)</label>
         <input class="input-field" id="newDeposit" type="text" inputmode="numeric" placeholder="0">
       </div>
       <div class="field">
-        <label for="newMidPay">중도금 (40%, 원)</label>
+        <label for="newMidPay" id="newMidPayLabel">중도금 (40%, 원)</label>
         <input class="input-field" id="newMidPay" type="text" inputmode="numeric" placeholder="0">
       </div>
     </div>
     <div class="field">
-      <label for="newBalance">잔금 (10%, 원)</label>
+      <label for="newBalance" id="newBalanceLabel">잔금 (10%, 원)</label>
       <input class="input-field" id="newBalance" type="text" inputmode="numeric" placeholder="0">
     </div>
-    <p class="note-box">새 현장을 추가하면 기본 9단계 공정(철거→전기→목공→금속→타일→도장→전기조명→가구→마감)이 자동으로 생성됩니다.</p>
+    <p class="note-box">새 현장을 추가하면 기본단계가 자동으로 생성됩니다.</p>
     <button class="btn primary" id="createSiteBtn" type="button" style="width:100%">현장 등록하기</button>
   </div>
 </div>
@@ -638,8 +648,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261224m"></script>
-<script src="backup.js?v=20261224m"></script>
-<script type="module" src="auth.js?v=20261224m"></script>
+<script src="app.js?v=20261224o"></script>
+<script src="backup.js?v=20261224o"></script>
+<script type="module" src="auth.js?v=20261224o"></script>
 </body>
 </html>

@@ -2004,6 +2004,9 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
   }
+  .status-pill-group.four {
+    grid-template-columns: repeat(4, 1fr);
+  }
   .status-pill-btn {
     height: 42px;
     border-radius: 10px;
