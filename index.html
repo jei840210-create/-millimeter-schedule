@@ -3123,15 +3123,7 @@
       mainBtn.type = 'button';
       mainBtn.innerHTML = `<span class="gn">${esc(shortName)}</span><span class="gp">${isPre ? '계약 전' : esc(spanTxt)}</span>`;
       mainBtn.addEventListener('click', () => { activeTab = 'sites'; selectedSiteId = s.id; render(); });
-      const addMini = document.createElement('button');
-      addMini.className = 'gantt-add-mini';
-      addMini.type = 'button';
-      addMini.textContent = '+';
-      addMini.title = `${s.name} 공정 추가`;
-      addMini.setAttribute('aria-label', `${s.name} 공정 추가`);
-      addMini.addEventListener('click', (e) => { e.stopPropagation(); openAddStepSheet(s); });
       lr.appendChild(mainBtn);
-      lr.appendChild(addMini);
       leftRows.appendChild(lr);
 
       const tr = document.createElement('div');
@@ -3139,6 +3131,16 @@
       tr.style.backgroundImage = gridBg;
       tr.style.backgroundSize = `${cellW}px 100%`;
       tr.style.backgroundRepeat = 'repeat-x';
+      tr.style.cursor = 'pointer';
+      tr.title = `${s.name} 빈 날짜 칸을 눌러 공정 추가`;
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('.gantt-seg')) return;
+        const rect = tr.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const dayIdx = Math.max(0, Math.min(totalDays - 1, Math.floor(x / cellW)));
+        const dObj = days[dayIdx];
+        openAddStepSheet(s, dObj ? dObj.key : null);
+      });
 
       const placed = [];
       let minIdx = 99999, maxIdx = -1;
@@ -3542,7 +3544,14 @@
     renderAddStepPickers(val);
   });
 
-  function openAddStepSheet(site) {
+  function openAddStepSheet(site, presetDateIso) {
+    let presetDateStr = '';
+    let presetYear = site.year;
+    if (presetDateIso && /^\d{4}-\d{2}-\d{2}$/.test(presetDateIso)) {
+      const [yy, mm, dd] = presetDateIso.split('-').map(Number);
+      presetDateStr = `${mm}/${dd}`;
+      presetYear = yy;
+    }
     editingRef = { site, idx: -1, mode: 'add', stepObj: null };
     editingStatus = 'wait';
     editingStepColor = TRADE_COLOR['목공'] || '#D97706';
@@ -3551,7 +3560,7 @@
     document.getElementById('stTradeInput').value = '';
     renderAddStepPickers('');
     document.getElementById('stWorker').value = '';
-    document.getElementById('stDate').value = '';
+    document.getElementById('stDate').value = presetDateStr;
     document.getElementById('stDays').value = 1;
     document.getElementById('stRate').value = fmtNumInput(300000);
     document.getElementById('stMemo').value = '';
@@ -3562,7 +3571,7 @@
       b.classList.toggle('active-state', b.dataset.st === editingStatus);
     });
     document.getElementById('copyPreviewBox').style.display = 'none';
-    initDragCalForStep('', site.year);
+    initDragCalForStep(presetDateStr, presetYear);
     stepSheet.classList.add('open');
   }
 
