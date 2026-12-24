@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224">
+<link rel="stylesheet" href="styles.css?v=20261224b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -147,6 +147,35 @@
   </div>
 </div>
 
+<div id="inviteSheet" role="dialog" aria-modal="true" aria-labelledby="inviteSheetTitle">
+  <div class="auth-card">
+    <h3 id="inviteSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">팀원 초대 (관리자 전용)</h3>
+    <p style="margin:0 0 12px;font-size:12px;color:var(--quiet);">보낼 곳을 고르면 초대 링크가 만들어져요. 링크로 가입하면 사장님 계정과 자동으로 연결됩니다.</p>
+    <div class="invite-choice-grid">
+      <button type="button" class="invite-choice-btn" id="inviteStaffBtn">
+        <span class="invite-choice-title">인테리어팀</span>
+        <span class="invite-choice-sub">메인 앱 (전체 공정표·일정)</span>
+      </button>
+      <button type="button" class="invite-choice-btn" id="inviteWorkerBtn">
+        <span class="invite-choice-title">시공팀</span>
+        <span class="invite-choice-sub">작업자 앱 (내 공정·비용 청구)</span>
+      </button>
+    </div>
+    <div id="inviteResultBox" style="display:none;margin-top:12px;">
+      <div id="inviteResultLabel" style="font-size:12px;font-weight:700;margin-bottom:6px;color:#2563EB;"></div>
+      <div class="invite-link-row">
+        <input id="inviteLinkInput" type="text" readonly>
+        <button type="button" class="brand-mini-btn" id="inviteCopyBtn">복사</button>
+      </div>
+      <button type="button" class="auth-submit" id="inviteShareBtn" style="margin-top:8px;">카톡·문자로 공유하기</button>
+    </div>
+    <div id="inviteMsg" class="auth-msg" role="alert"></div>
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+      <button type="button" class="brand-mini-btn" id="inviteCloseBtn" style="padding:10px 16px;">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="wrap" id="appMainWrap" style="display:none;">
   <header class="topbar">
     <div class="brand" id="topBrandArea">
@@ -173,6 +202,9 @@
   <div class="auth-account-bar" id="authAccountBar">
     <span id="authAccountText">로그인됨</span>
     <div class="auth-account-btns">
+      <button type="button" class="auth-owner-btn auth-invite-btn" id="openInviteBtn" aria-label="팀원 초대">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>초대
+      </button>
       <button type="button" class="auth-owner-btn" id="openTradeMgrBtn">공정 관리</button>
       <button type="button" class="auth-logout-btn" id="authLogoutBtn">로그아웃</button>
     </div>
@@ -477,8 +509,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261224"></script>
-<script src="backup.js?v=20261224"></script>
-<script type="module" src="auth.js?v=20261224"></script>
+<script src="app.js?v=20261224b"></script>
+<script src="backup.js?v=20261224b"></script>
+<script type="module" src="auth.js?v=20261224b"></script>
 </body>
 </html>

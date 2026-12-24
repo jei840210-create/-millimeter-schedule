@@ -13,9 +13,10 @@ import {
   doc,
   setDoc,
   getDoc,
+  onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261224";
+import { initAdmin } from "./admin.js?v=20261224b";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -29,6 +30,83 @@ const firebaseConfig = {
 
 const ROLE_LABEL = { owner: '관리자', staff: '직원', worker: '시공팀' };
 const selectedSignupTrades = new Set();
+const INVITE_KEY = 'mm_pending_invite';
+const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
+  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile):/.test(k);
+let pendingInvite = null;
+let unsubWorkspace = null;
+let syncApplyingRemote = false;
+let syncPushTimer = null;
+let activeWorkspaceOwnerId = null;
+
+function readWorkspaceSnapshot() {
+  const out = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && isSyncKey(k)) out[k] = localStorage.getItem(k);
+  }
+  return out;
+}
+
+const origSetItem = localStorage.setItem.bind(localStorage);
+const origRemoveItem = localStorage.removeItem.bind(localStorage);
+function scheduleWorkspacePush() {
+  if (!activeWorkspaceOwnerId || syncApplyingRemote) return;
+  if (syncPushTimer) clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(async () => {
+    try {
+      await setDoc(doc(db, 'workspaces', activeWorkspaceOwnerId, 'data', 'main'), {
+        kv: readWorkspaceSnapshot(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (_) {}
+  }, 450);
+}
+localStorage.setItem = function(k, v) {
+  origSetItem(k, v);
+  if (isSyncKey(k)) scheduleWorkspacePush();
+};
+localStorage.removeItem = function(k) {
+  origRemoveItem(k);
+  if (isSyncKey(k)) scheduleWorkspacePush();
+};
+
+function startWorkspaceSync(ownerId) {
+  if (unsubWorkspace) { try { unsubWorkspace(); } catch (_) {} unsubWorkspace = null; }
+  activeWorkspaceOwnerId = ownerId || null;
+  if (!ownerId) return;
+  const ref = doc(db, 'workspaces', ownerId, 'data', 'main');
+  let initialSynced = false;
+  unsubWorkspace = onSnapshot(ref, async (snap) => {
+    if (!snap.exists()) {
+      if (!initialSynced) {
+        initialSynced = true;
+        const localData = readWorkspaceSnapshot();
+        if (Object.keys(localData).length > 0) {
+          try { await setDoc(ref, { kv: localData, updatedAt: serverTimestamp() }, { merge: true }); } catch (_) {}
+        }
+      }
+      return;
+    }
+    initialSynced = true;
+    const remote = (snap.data() && snap.data().kv) || {};
+    let changed = false;
+    syncApplyingRemote = true;
+    try {
+      Object.entries(remote).forEach(([k, v]) => {
+        if (isSyncKey(k) && typeof v === 'string' && localStorage.getItem(k) !== v) {
+          origSetItem(k, v);
+          changed = true;
+        }
+      });
+    } finally {
+      syncApplyingRemote = false;
+    }
+    if (changed && typeof window.MM_REFRESH_TRADES === 'function') {
+      window.MM_REFRESH_TRADES();
+    }
+  }, () => {});
+}
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -48,6 +126,27 @@ const accountBar = document.getElementById('authAccountBar');
 const accountText = document.getElementById('authAccountText');
 const logoutBtn = document.getElementById('authLogoutBtn');
 const forgotBtn = document.getElementById('forgotPwBtn');
+
+// URL 초대 코드(?invite=CODE) 확인
+(async () => {
+  try {
+    const params = new URLSearchParams(location.search);
+    const code = (params.get('invite') || sessionStorage.getItem(INVITE_KEY) || '').trim().toUpperCase();
+    if (!code) return;
+    sessionStorage.setItem(INVITE_KEY, code);
+    const snap = await getDoc(doc(db, 'invites', code));
+    if (snap.exists() && snap.data().active !== false && snap.data().ownerId) {
+      pendingInvite = { code, ownerId: snap.data().ownerId, team: snap.data().team || 'staff' };
+      if (signupRoleSel) {
+        signupRoleSel.value = pendingInvite.team === 'worker' ? 'worker' : 'staff';
+        signupRoleSel.dispatchEvent(new Event('change'));
+      }
+      tabSignup.click();
+      const label = pendingInvite.team === 'worker' ? '시공팀' : '인테리어팀(직원)';
+      showAuthMsg(`사장님 초대로 ${label} 가입 중이에요! 가입하면 자동으로 연결됩니다.`, 'ok');
+    }
+  } catch (_) {}
+})();
 
 function showAuthMsg(text, kind) {
   msgEl.textContent = text;
@@ -139,10 +238,14 @@ signupForm.addEventListener('submit', async (e) => {
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pw);
     try { await updateProfile(cred.user, { displayName: name }); } catch (_) {}
+    const effectiveRole = pendingInvite ? (pendingInvite.team === 'worker' ? 'worker' : 'staff') : role;
+    const ownerId = pendingInvite ? pendingInvite.ownerId : (role === 'owner' ? cred.user.uid : null);
     try {
       await setDoc(doc(db, 'users', cred.user.uid), {
         name,
-        role,
+        role: effectiveRole,
+        ownerId,
+        inviteCode: pendingInvite ? pendingInvite.code : null,
         phone,
         address,
         trades,
@@ -150,6 +253,8 @@ signupForm.addEventListener('submit', async (e) => {
         createdAt: serverTimestamp()
       });
     } catch (_) {}
+    sessionStorage.removeItem(INVITE_KEY);
+    pendingInvite = null;
   } catch (err) {
     showAuthMsg(krError(err), 'err');
   } finally {
@@ -178,6 +283,7 @@ logoutBtn.addEventListener('click', async () => {
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    startWorkspaceSync(null);
     admin.setSession(null, null);
     if (appMainWrap) appMainWrap.style.display = 'none';
     gate.style.display = 'flex';
@@ -187,6 +293,7 @@ onAuthStateChanged(auth, async (user) => {
   let displayName = user.displayName || user.email;
   let role = '';
   let roleLabel = '';
+  let ownerId = null;
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
@@ -196,9 +303,20 @@ onAuthStateChanged(auth, async (user) => {
         role = d.role;
         if (ROLE_LABEL[d.role]) roleLabel = ' · ' + ROLE_LABEL[d.role];
       }
+      if (d.ownerId) ownerId = d.ownerId;
+      else if (d.role === 'owner') ownerId = user.uid;
     }
   } catch (_) {}
+  if (!ownerId && pendingInvite && pendingInvite.ownerId) {
+    ownerId = pendingInvite.ownerId;
+    try {
+      await setDoc(doc(db, 'users', user.uid), { ownerId, inviteCode: pendingInvite.code }, { merge: true });
+      sessionStorage.removeItem(INVITE_KEY);
+      pendingInvite = null;
+    } catch (_) {}
+  }
   admin.setSession(user, role);
+  startWorkspaceSync(ownerId);
   accountText.innerHTML = '<b>' + String(displayName).replace(/[<>&"]/g, '') + '</b>' + roleLabel + ' (' + String(user.email || '').replace(/[<>&"]/g, '') + ')';
   accountBar.style.display = 'flex';
   if (appMainWrap) appMainWrap.style.display = '';

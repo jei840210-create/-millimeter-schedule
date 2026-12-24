@@ -69,6 +69,21 @@ export function initAdmin({ db, selectedSignupTrades }) {
   const tradeMgrCloseBtn = document.getElementById('tradeMgrCloseBtn');
   const tradeMgrAddBtn = document.getElementById('tradeMgrAddBtn');
 
+  // 팀원 초대 요소
+  const openInviteBtn = document.getElementById('openInviteBtn');
+  const inviteSheet = document.getElementById('inviteSheet');
+  const inviteStaffBtn = document.getElementById('inviteStaffBtn');
+  const inviteWorkerBtn = document.getElementById('inviteWorkerBtn');
+  const inviteResultBox = document.getElementById('inviteResultBox');
+  const inviteResultLabel = document.getElementById('inviteResultLabel');
+  const inviteLinkInput = document.getElementById('inviteLinkInput');
+  const inviteCopyBtn = document.getElementById('inviteCopyBtn');
+  const inviteShareBtn = document.getElementById('inviteShareBtn');
+  const inviteMsg = document.getElementById('inviteMsg');
+  const inviteCloseBtn = document.getElementById('inviteCloseBtn');
+  let lastInviteUrl = '';
+  let lastInviteTeamLabel = '';
+
   function getAllTrades() {
     const seen = new Set();
     const out = [];
@@ -325,6 +340,101 @@ export function initAdmin({ db, selectedSignupTrades }) {
     });
   }
 
+  function setInviteMsg(text, kind) {
+    if (!inviteMsg) return;
+    inviteMsg.textContent = text;
+    inviteMsg.className = 'auth-msg ' + (kind || 'err');
+  }
+
+  function makeInviteCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  async function generateInvite(team) {
+    if (currentUserRole !== 'owner' || !currentUser) {
+      setInviteMsg('관리자 계정만 초대 링크를 만들 수 있어요.', 'err');
+      return;
+    }
+    const isWorker = team === 'worker';
+    lastInviteTeamLabel = isWorker ? '시공팀 (작업자 앱)' : '인테리어팀 (메인 앱)';
+    if (inviteStaffBtn) inviteStaffBtn.classList.toggle('active', !isWorker);
+    if (inviteWorkerBtn) inviteWorkerBtn.classList.toggle('active', isWorker);
+    setInviteMsg('초대 링크 만드는 중...', 'ok');
+    const code = makeInviteCode();
+    try {
+      await setDoc(doc(db, 'invites', code), {
+        ownerId: currentUser.uid,
+        team: isWorker ? 'worker' : 'staff',
+        active: true,
+        createdAt: serverTimestamp()
+      });
+      const base = 'https://jei840210-create.github.io/-millimeter-schedule/';
+      lastInviteUrl = isWorker
+        ? `${base}worker/?invite=${code}&team=worker`
+        : `${base}?invite=${code}&team=staff`;
+      if (inviteResultLabel) inviteResultLabel.textContent = `${lastInviteTeamLabel} 초대 링크`;
+      if (inviteLinkInput) inviteLinkInput.value = lastInviteUrl;
+      if (inviteResultBox) inviteResultBox.style.display = 'block';
+      setInviteMsg('만들었어요! 복사하거나 바로 공유해 주세요.', 'ok');
+    } catch (_) {
+      setInviteMsg('초대 링크 생성에 실패했어요. 권한을 확인해 주세요.', 'err');
+    }
+  }
+
+  if (openInviteBtn && inviteSheet) {
+    openInviteBtn.addEventListener('click', () => {
+      if (inviteResultBox) inviteResultBox.style.display = 'none';
+      if (inviteStaffBtn) inviteStaffBtn.classList.remove('active');
+      if (inviteWorkerBtn) inviteWorkerBtn.classList.remove('active');
+      if (inviteMsg) { inviteMsg.textContent = ''; inviteMsg.className = 'auth-msg'; }
+      inviteSheet.classList.add('open');
+    });
+  }
+  if (inviteCloseBtn && inviteSheet) {
+    inviteCloseBtn.addEventListener('click', () => inviteSheet.classList.remove('open'));
+  }
+  if (inviteSheet) {
+    inviteSheet.addEventListener('click', (e) => {
+      if (e.target === inviteSheet) inviteSheet.classList.remove('open');
+    });
+  }
+  if (inviteStaffBtn) inviteStaffBtn.addEventListener('click', () => generateInvite('staff'));
+  if (inviteWorkerBtn) inviteWorkerBtn.addEventListener('click', () => generateInvite('worker'));
+  if (inviteCopyBtn && inviteLinkInput) {
+    inviteCopyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(inviteLinkInput.value);
+        setInviteMsg('링크를 복사했어요! 카톡이나 문자로 붙여 넣어 보내세요.', 'ok');
+      } catch (_) {
+        inviteLinkInput.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        setInviteMsg('주소를 선택했어요. 길게 눌러 복사해 주세요.', 'ok');
+      }
+    });
+  }
+  if (inviteShareBtn) {
+    inviteShareBtn.addEventListener('click', async () => {
+      if (!lastInviteUrl) return;
+      const text = `${currentBrand.name} ${lastInviteTeamLabel} 초대 링크예요. 눌러서 가입하시면 자동으로 연결됩니다!`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: currentBrand.name, text, url: lastInviteUrl });
+          return;
+        } catch (_) {}
+      }
+      try {
+        await navigator.clipboard.writeText(`${text}\n${lastInviteUrl}`);
+        setInviteMsg('초대 문구와 링크를 복사했어요!', 'ok');
+      } catch (_) {
+        if (inviteLinkInput) inviteLinkInput.select();
+        setInviteMsg('위 링크를 길게 눌러 복사해 주세요.', 'ok');
+      }
+    });
+  }
+
   // 비로그인 상태에서도 회원가입 공정 목록이 실시간으로 보이도록 구독
   syncGlobalTrades();
   onSnapshot(doc(db, 'settings', 'trades'), (snap) => {
@@ -345,6 +455,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
         if (topBrandArea) topBrandArea.classList.remove('is-owner');
         if (brandSheet) brandSheet.classList.remove('open');
         if (tradeMgrSheet) tradeMgrSheet.classList.remove('open');
+        if (inviteSheet) inviteSheet.classList.remove('open');
         return;
       }
       if (topBrandArea) {
