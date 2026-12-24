@@ -2068,7 +2068,9 @@
     const name = document.getElementById('newName').value.trim();
     if (!name) { showToast('공사명을 입력해 주세요.'); return; }
     const id = 'c-' + Date.now();
-    const brand = document.getElementById('newBrand').value.trim() || '기타';
+    const company = (document.getElementById('newCompany')?.value || '').trim();
+    const brand = document.getElementById('newBrand').value.trim() || company || '기타';
+    const customerName = (document.getElementById('newCustomer')?.value || '').trim();
     const manager = document.getElementById('newManager').value.trim() || '정인용 실장';
     const status = document.getElementById('newStatus').value;
     const newS = document.getElementById('newStartDate').value;
@@ -2094,7 +2096,7 @@
     const address = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
     const totalAmount = parseNumInput(document.getElementById('newAmount').value);
     const newSite = {
-      id, name, brand, year, status, manager, period,
+      id, name, company, brand, customerName, year, status, manager, period,
       totalAmount,
       deposit: Math.round(totalAmount * 0.6),
       midPay: Math.round(totalAmount * 0.3),
@@ -2109,7 +2111,11 @@
     localStorage.setItem(CUSTOM_IDS_KEY, JSON.stringify(ids));
     localStorage.setItem('site:' + id, JSON.stringify(newSite));
     document.getElementById('newName').value = '';
+    const newCompanyEl = document.getElementById('newCompany');
+    if (newCompanyEl) newCompanyEl.value = '';
     document.getElementById('newBrand').value = '';
+    const newCustomerEl = document.getElementById('newCustomer');
+    if (newCustomerEl) newCustomerEl.value = '';
     document.getElementById('newStartDate').value = '';
     document.getElementById('newEndDate').value = '';
     updatePeriodPreview('newStartDate', 'newEndDate', 'newPeriodPreview');
