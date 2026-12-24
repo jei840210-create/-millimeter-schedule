@@ -6,6 +6,8 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
   sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -16,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261224c";
+import { initAdmin } from "./admin.js?v=20261224d";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -281,6 +283,85 @@ logoutBtn.addEventListener('click', async () => {
   try { await signOut(auth); } catch (_) {}
 });
 
+// 간편 로그인 (구글 실제 작동 / 카카오·네이버 연동 준비 안내)
+const googleLoginBtn = document.getElementById('googleLoginBtn');
+const kakaoLoginBtn = document.getElementById('kakaoLoginBtn');
+const naverLoginBtn = document.getElementById('naverLoginBtn');
+const socialProfileSheet = document.getElementById('socialProfileSheet');
+const socialProfileForm = document.getElementById('socialProfileForm');
+const spName = document.getElementById('spName');
+const spRole = document.getElementById('spRole');
+const spPhone = document.getElementById('spPhone');
+const spAddress = document.getElementById('spAddress');
+const spMsg = document.getElementById('spMsg');
+let pendingSocialUser = null;
+
+if (googleLoginBtn) {
+  googleLoginBtn.addEventListener('click', async () => {
+    clearAuthMsg();
+    googleLoginBtn.disabled = true;
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await signInWithPopup(auth, provider);
+    } catch (err) {
+      const code = (err && err.code) || '';
+      if (code === 'auth/popup-closed-by-user') {
+        showAuthMsg('구글 로그인 창이 닫혔어요. 다시 눌러 주세요.', 'err');
+      } else if (code === 'auth/popup-blocked') {
+        showAuthMsg('팝업이 차단됐어요. 브라우저 팝업 허용 후 다시 눌러 주세요.', 'err');
+      } else {
+        showAuthMsg(krError(err), 'err');
+      }
+    } finally {
+      googleLoginBtn.disabled = false;
+    }
+  });
+}
+if (kakaoLoginBtn) {
+  kakaoLoginBtn.addEventListener('click', () => {
+    showAuthMsg('카카오 로그인은 카카오 개발자 앱 등록을 마친 뒤 바로 켜 드려요! 지금은 구글 또는 이메일 로그인을 이용해 주세요.', 'ok');
+  });
+}
+if (naverLoginBtn) {
+  naverLoginBtn.addEventListener('click', () => {
+    showAuthMsg('네이버 로그인은 네이버 개발자 앱 등록을 마친 뒤 바로 켜 드려요! 지금은 구글 또는 이메일 로그인을 이용해 주세요.', 'ok');
+  });
+}
+if (socialProfileForm) {
+  socialProfileForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!pendingSocialUser) return;
+    const u = pendingSocialUser;
+    const name = spName.value.trim();
+    const role = pendingInvite ? (pendingInvite.team === 'worker' ? 'worker' : 'staff') : spRole.value;
+    const phone = spPhone.value.trim();
+    const address = spAddress.value.trim();
+    const ownerId = pendingInvite ? pendingInvite.ownerId : (role === 'owner' ? u.uid : null);
+    try {
+      await setDoc(doc(db, 'users', u.uid), {
+        name,
+        role,
+        ownerId,
+        inviteCode: pendingInvite ? pendingInvite.code : null,
+        phone,
+        address,
+        trades: [],
+        email: u.email || '',
+        createdAt: serverTimestamp()
+      }, { merge: true });
+      sessionStorage.removeItem(INVITE_KEY);
+      pendingInvite = null;
+      pendingSocialUser = null;
+      socialProfileSheet.classList.remove('open');
+      location.reload();
+    } catch (_) {
+      spMsg.textContent = '저장에 실패했어요. 잠시 뒤 다시 시도해 주세요.';
+      spMsg.className = 'auth-msg err';
+    }
+  });
+}
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
     startWorkspaceSync(null);
@@ -295,9 +376,11 @@ onAuthStateChanged(auth, async (user) => {
   let roleLabel = '';
   let ownerId = null;
   let isDisabled = false;
+  let hasProfile = false;
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
+      hasProfile = true;
       const d = snap.data();
       if (d.disabled === true) isDisabled = true;
       if (d.name) displayName = d.name;
@@ -309,6 +392,18 @@ onAuthStateChanged(auth, async (user) => {
       else if (d.role === 'owner') ownerId = user.uid;
     }
   } catch (_) {}
+  if (!hasProfile && socialProfileSheet) {
+    pendingSocialUser = user;
+    spName.value = user.displayName || '';
+    if (pendingInvite) {
+      spRole.value = pendingInvite.team === 'worker' ? 'worker' : 'staff';
+      spRole.disabled = true;
+    } else {
+      spRole.disabled = false;
+    }
+    socialProfileSheet.classList.add('open');
+    return;
+  }
   if (isDisabled) {
     try { await signOut(auth); } catch (_) {}
     showAuthMsg('관리자에 의해 이용이 중지(탈퇴)된 계정이에요.', 'err');

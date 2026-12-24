@@ -1912,6 +1912,93 @@
     cursor: pointer;
     flex-shrink: 0;
   }
+  .social-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--quiet);
+  }
+  .social-divider::before,
+  .social-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: rgb(127 127 127 / .22);
+  }
+  .social-login-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .social-btn {
+    width: 100%;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid rgb(127 127 127 / .22);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform .08s, filter .15s;
+  }
+  .social-btn:active { transform: scale(.985); }
+  .social-btn:hover { filter: brightness(.97); }
+  .social-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .social-google {
+    background: #ffffff;
+    color: #1F2937;
+    border-color: #D1D5DB;
+  }
+  .social-google .social-badge {
+    background: #EEF2FF;
+    color: #2563EB;
+  }
+  .social-kakao {
+    background: #FEE500;
+    color: #191919;
+    border-color: #EBD300;
+  }
+  .social-kakao .social-badge {
+    background: #191919;
+    color: #FEE500;
+  }
+  .social-naver {
+    background: #03C75A;
+    color: #FFFFFF;
+    border-color: #02B351;
+  }
+  .social-naver .social-badge {
+    background: #FFFFFF;
+    color: #03C75A;
+  }
+  #socialProfileSheet {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgb(0 0 0 / .5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  #socialProfileSheet.open { display: flex; }
   .auth-owner-btn {
     border: 1px solid rgb(37 99 235 / .4);
     background: rgb(37 99 235 / .08);
