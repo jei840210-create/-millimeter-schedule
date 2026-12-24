@@ -2729,7 +2729,12 @@
 
   function renderLedger(sites) {
     const withYear = sites.map(s => ({ site: s, sy: getSiteStartYear(s) }));
-    const yearSet = [...new Set(withYear.map(x => String(x.sy)))].sort((a,b) => b.localeCompare(a));
+    const _lNow = new Date();
+    const _lCurY = _lNow.getFullYear();
+    const _lSet = new Set(withYear.map(x => String(x.sy)));
+    _lSet.add(String(_lCurY));
+    if (_lNow.getMonth() === 11) _lSet.add(String(_lCurY + 1));
+    const yearSet = [..._lSet].sort((a,b) => b.localeCompare(a));
     const years = ['all', ...yearSet];
     const filtered = ledgerYear === 'all'
       ? withYear
