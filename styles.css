@@ -2014,6 +2014,9 @@
   body.is-owner-mode .auth-owner-btn {
     display: inline-block;
   }
+  body.is-staff-mode #openClaimsBtn {
+    display: none !important;
+  }
   .auth-invite-btn {
     border-color: rgb(5 150 105 / .42);
     background: rgb(5 150 105 / .09);

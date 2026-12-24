@@ -615,6 +615,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
       currentUserRole = role || null;
       if (unsubBrand) { try { unsubBrand(); } catch (_) {} unsubBrand = null; }
       document.body.classList.toggle('is-owner-mode', role === 'owner');
+      document.body.classList.toggle('is-staff-mode', role === 'staff');
       if (!user) {
         if (topBrandArea) topBrandArea.classList.remove('is-owner');
         if (brandSheet) brandSheet.classList.remove('open');
