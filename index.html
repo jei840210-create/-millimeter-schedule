@@ -1628,19 +1628,41 @@
   .brand.is-owner:hover {
     background: rgb(127 127 127 / .09);
   }
-  .brand-edit-pill {
-    display: none;
-    margin-left: 6px;
-    padding: 2px 6px;
-    font-size: 10px;
-    font-weight: 700;
-    border-radius: 999px;
-    background: rgb(37 99 235 / .12);
-    color: #2563EB;
-    vertical-align: middle;
+  .brand-logo-wrap {
+    position: relative;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
   }
-  .brand.is-owner .brand-edit-pill {
-    display: inline-block;
+  .brand-logo-wrap img {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    object-fit: cover;
+    display: block;
+  }
+  .brand-plus-badge {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: -5px;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #2563EB;
+    color: #fff;
+    border: 2px solid var(--bg);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 12px;
+    text-align: center;
+    box-shadow: 0 1px 4px rgb(0 0 0 / .18);
+  }
+  .brand.is-owner .brand-plus-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   #brandEditSheet {
     position: fixed;
@@ -1780,9 +1802,12 @@
 <div class="wrap">
   <header class="topbar">
     <div class="brand" id="topBrandArea">
-      <img id="topBrandLogo" src="ci-logo.png" alt="회사 로고" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex:0 0 42px;">
+      <div class="brand-logo-wrap">
+        <img id="topBrandLogo" src="ci-logo.png" alt="회사 로고">
+        <span class="brand-plus-badge" aria-hidden="true">+</span>
+      </div>
       <div>
-        <h1><span id="topBrandName">밀리미터 일정표</span><span class="brand-edit-pill">수정</span></h1>
+        <h1><span id="topBrandName">밀리미터 일정표</span></h1>
         <p id="topBrandDesc">전체 현장 · 공정 확인 · 일당 정산 시제품</p>
       </div>
     </div>
