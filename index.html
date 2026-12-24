@@ -1966,7 +1966,7 @@
         청구 <span class="claim-badge" id="claimBadge">0</span>
       </button>
       <button class="icon-btn" id="openAddBtn" type="button">
-        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+        <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         새 현장
       </button>
     </div>
@@ -2779,10 +2779,9 @@
     if (naviRow) {
       addrEl.onclick = () => {
         if (!geo.address && geo.lat === null) return;
-        if (tmapInput) {
-          tmapInput.value = geo.address || current.name;
-          tmapInput.style.display = tmapInput.style.display === 'block' ? 'none' : 'block';
-        }
+        const isOpen = naviRow.style.display !== 'none';
+        naviRow.style.display = isOpen ? 'none' : 'flex';
+        if (isOpen && tmapInput) tmapInput.style.display = 'none';
       };
       if (tmapBtn && tmapInput) {
         tmapInput.value = geo.address || current.name;
@@ -3835,7 +3834,9 @@
       pendingGanttScroll = null;
       mmGanttFirstOpen = false;
     } else if (mmGanttFirstOpen) {
-      mmGanttFirstOpen = false;
+      const appWrapEl = document.getElementById('appMainWrap');
+      const isVisible = !appWrapEl || appWrapEl.style.display !== 'none';
+      if (isVisible) mmGanttFirstOpen = false;
       const now = new Date();
       const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
       const todayIdx = dayIndex[todayKey];
@@ -4697,6 +4698,24 @@
     try { write(data); } catch { write(before); alert('불러오지 못했어요. 기존 내용은 그대로예요.'); return; }
     location.reload();
   });
+
+  window.MM_SCROLL_GANTT_TODAY = () => {
+    try {
+      const now = new Date();
+      ganttYear = now.getFullYear();
+      mmGanttFirstOpen = true;
+      pendingGanttScroll = null;
+      renderGantt();
+      setTimeout(() => {
+        const sc = document.querySelector('#ganttWrap .gantt-scroll, .gantt-scroll');
+        const todayEl = document.querySelector('.gantt-day.is-today');
+        if (sc && todayEl) {
+          const left = Math.max(0, todayEl.offsetLeft - 68);
+          sc.scrollLeft = left;
+        }
+      }, 120);
+    } catch (_) {}
+  };
 })();
 </script>
 
@@ -5234,6 +5253,9 @@
     accountBar.style.display = 'flex';
     if (appMainWrap) appMainWrap.style.display = '';
     gate.style.display = 'none';
+    if (typeof window.MM_SCROLL_GANTT_TODAY === 'function') {
+      requestAnimationFrame(() => window.MM_SCROLL_GANTT_TODAY());
+    }
   });
 </script>
 </body>
