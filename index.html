@@ -1449,9 +1449,235 @@
     color: var(--quiet);
     font-size: 14px;
   }
+
+  /* Firebase 로그인·회원가입 게이트 */
+  #authGate {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 390px;
+    background: var(--card);
+    border: 1px solid rgb(127 127 127 / .18);
+    border-radius: 20px;
+    padding: 24px 20px;
+    box-shadow: 0 12px 36px rgb(0 0 0 / .08);
+  }
+  .auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .auth-brand img {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+  .auth-brand h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .auth-brand p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--quiet);
+  }
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: rgb(127 127 127 / .10);
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .auth-tab {
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 0;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .auth-tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .08);
+  }
+  .auth-field {
+    margin-bottom: 12px;
+  }
+  .auth-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--quiet);
+    margin-bottom: 5px;
+  }
+  .auth-field input,
+  .auth-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgb(127 127 127 / .25);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+  }
+  .auth-submit {
+    width: 100%;
+    margin-top: 4px;
+    padding: 13px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent, #2563EB);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .auth-submit:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
+  .auth-sub-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .auth-msg {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 10px 12px;
+    border-radius: 10px;
+    display: none;
+  }
+  .auth-msg.err {
+    display: block;
+    background: rgb(220 38 38 / .10);
+    color: #B91C1C;
+  }
+  .auth-msg.ok {
+    display: block;
+    background: rgb(22 163 74 / .10);
+    color: #15803D;
+  }
+  .auth-account-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    background: var(--card);
+    border: 1px solid rgb(127 127 127 / .15);
+    font-size: 12px;
+    color: var(--quiet);
+  }
+  .auth-account-bar b {
+    color: var(--text);
+  }
+  .auth-logout-btn {
+    border: 1px solid rgb(127 127 127 / .25);
+    background: transparent;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
+<div id="authGate" aria-live="polite">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img src="ci-logo.png" alt="밀리미터제이케이 로고">
+      <div>
+        <h2>밀리미터 일정표</h2>
+        <p>회원 로그인 후 이용하실 수 있어요</p>
+      </div>
+    </div>
+    <div class="auth-tabs" role="tablist">
+      <button type="button" class="auth-tab active" id="authTabLogin" role="tab" aria-selected="true">로그인</button>
+      <button type="button" class="auth-tab" id="authTabSignup" role="tab" aria-selected="false">회원가입</button>
+    </div>
+
+    <form id="authLoginForm" autocomplete="on">
+      <div class="auth-field">
+        <label for="loginEmail">이메일</label>
+        <input id="loginEmail" type="email" placeholder="example@gmail.com" autocomplete="email" required>
+      </div>
+      <div class="auth-field">
+        <label for="loginPassword">비밀번호</label>
+        <input id="loginPassword" type="password" placeholder="비밀번호 입력" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="auth-submit" id="loginSubmitBtn">로그인</button>
+      <button type="button" class="auth-sub-btn" id="forgotPwBtn">비밀번호를 잊으셨나요?</button>
+    </form>
+
+    <form id="authSignupForm" style="display:none;" autocomplete="on">
+      <div class="auth-field">
+        <label for="signupName">이름</label>
+        <input id="signupName" type="text" placeholder="예: 홍길동" autocomplete="name" required>
+      </div>
+      <div class="auth-field">
+        <label for="signupRole">구분</label>
+        <select id="signupRole">
+          <option value="owner">사장 / 관리자</option>
+          <option value="staff">직원</option>
+          <option value="worker">작업자</option>
+        </select>
+      </div>
+      <div class="auth-field">
+        <label for="signupEmail">이메일</label>
+        <input id="signupEmail" type="email" placeholder="example@gmail.com" autocomplete="email" required>
+      </div>
+      <div class="auth-field">
+        <label for="signupPassword">비밀번호 (6자 이상)</label>
+        <input id="signupPassword" type="password" placeholder="6자 이상 입력" autocomplete="new-password" minlength="6" required>
+      </div>
+      <div class="auth-field">
+        <label for="signupPasswordConfirm">비밀번호 확인</label>
+        <input id="signupPasswordConfirm" type="password" placeholder="비밀번호 다시 입력" autocomplete="new-password" minlength="6" required>
+      </div>
+      <button type="submit" class="auth-submit" id="signupSubmitBtn">가입하고 시작하기</button>
+    </form>
+
+    <div id="authMsg" class="auth-msg" role="alert"></div>
+  </div>
+</div>
+
 <div class="wrap">
   <header class="topbar">
     <div class="brand">
@@ -1471,6 +1697,11 @@
       </button>
     </div>
   </header>
+
+  <div class="auth-account-bar" id="authAccountBar">
+    <span id="authAccountText">로그인됨</span>
+    <button type="button" class="auth-logout-btn" id="authLogoutBtn">로그아웃</button>
+  </div>
 
   <section class="map-hero" aria-label="진행 중인 현장 지도">
     <div class="map-hero-head">
@@ -4177,6 +4408,181 @@
     location.reload();
   });
 })();
+</script>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import {
+    getAuth,
+    onAuthStateChanged,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    updateProfile,
+    sendPasswordResetEmail,
+    signOut
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getFirestore,
+    doc,
+    setDoc,
+    getDoc,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
+    authDomain: "millimeter-schedule.firebaseapp.com",
+    databaseURL: "https://millimeter-schedule-default-rtdb.firebaseio.com",
+    projectId: "millimeter-schedule",
+    storageBucket: "millimeter-schedule.firebasestorage.app",
+    messagingSenderId: "726567738858",
+    appId: "1:726567738858:web:cc73703e5fa1f877eb6693"
+  };
+
+  const ROLE_LABEL = { owner: '사장/관리자', staff: '직원', worker: '작업자' };
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const gate = document.getElementById('authGate');
+  const tabLogin = document.getElementById('authTabLogin');
+  const tabSignup = document.getElementById('authTabSignup');
+  const loginForm = document.getElementById('authLoginForm');
+  const signupForm = document.getElementById('authSignupForm');
+  const msgEl = document.getElementById('authMsg');
+  const accountBar = document.getElementById('authAccountBar');
+  const accountText = document.getElementById('authAccountText');
+  const logoutBtn = document.getElementById('authLogoutBtn');
+  const forgotBtn = document.getElementById('forgotPwBtn');
+
+  function showAuthMsg(text, kind) {
+    msgEl.textContent = text;
+    msgEl.className = 'auth-msg ' + (kind || 'err');
+  }
+  function clearAuthMsg() {
+    msgEl.textContent = '';
+    msgEl.className = 'auth-msg';
+  }
+  function krError(err) {
+    const code = err && err.code || '';
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      return '이메일 또는 비밀번호가 맞지 않아요.';
+    }
+    if (code === 'auth/email-already-in-use') return '이미 가입된 이메일이에요. 로그인 탭을 이용해 주세요.';
+    if (code === 'auth/weak-password') return '비밀번호는 6자 이상으로 입력해 주세요.';
+    if (code === 'auth/invalid-email') return '이메일 형식이 올바르지 않아요.';
+    if (code === 'auth/too-many-requests') return '시도가 너무 많아요. 잠시 뒤 다시 해 주세요.';
+    if (code === 'auth/operation-not-allowed') return '파이어베이스에서 이메일/비밀번호 로그인이 꺼져 있어요.';
+    if (code === 'auth/unauthorized-domain') return '파이어베이스 승인된 도메인에 이 주소가 추가돼야 해요.';
+    return '처리 중 문제가 생겼어요. (' + (code || err.message || '오류') + ')';
+  }
+
+  tabLogin.addEventListener('click', () => {
+    tabLogin.classList.add('active');
+    tabSignup.classList.remove('active');
+    tabLogin.setAttribute('aria-selected', 'true');
+    tabSignup.setAttribute('aria-selected', 'false');
+    loginForm.style.display = '';
+    signupForm.style.display = 'none';
+    clearAuthMsg();
+  });
+  tabSignup.addEventListener('click', () => {
+    tabSignup.classList.add('active');
+    tabLogin.classList.remove('active');
+    tabSignup.setAttribute('aria-selected', 'true');
+    tabLogin.setAttribute('aria-selected', 'false');
+    loginForm.style.display = 'none';
+    signupForm.style.display = '';
+    clearAuthMsg();
+  });
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAuthMsg();
+    const btn = document.getElementById('loginSubmitBtn');
+    const email = document.getElementById('loginEmail').value.trim();
+    const pw = document.getElementById('loginPassword').value;
+    btn.disabled = true;
+    try {
+      await signInWithEmailAndPassword(auth, email, pw);
+    } catch (err) {
+      showAuthMsg(krError(err), 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  signupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAuthMsg();
+    const name = document.getElementById('signupName').value.trim();
+    const role = document.getElementById('signupRole').value;
+    const email = document.getElementById('signupEmail').value.trim();
+    const pw = document.getElementById('signupPassword').value;
+    const pw2 = document.getElementById('signupPasswordConfirm').value;
+    if (pw !== pw2) {
+      showAuthMsg('비밀번호와 비밀번호 확인이 달라요.', 'err');
+      return;
+    }
+    const btn = document.getElementById('signupSubmitBtn');
+    btn.disabled = true;
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, pw);
+      try { await updateProfile(cred.user, { displayName: name }); } catch (_) {}
+      try {
+        await setDoc(doc(db, 'users', cred.user.uid), {
+          name,
+          role,
+          email,
+          createdAt: serverTimestamp()
+        });
+      } catch (_) {}
+    } catch (err) {
+      showAuthMsg(krError(err), 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  forgotBtn.addEventListener('click', async () => {
+    clearAuthMsg();
+    const email = document.getElementById('loginEmail').value.trim();
+    if (!email) {
+      showAuthMsg('위 이메일 칸에 주소를 먼저 넣고 눌러 주세요.', 'err');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showAuthMsg('비밀번호 재설정 메일을 보냈어요. 메일함을 확인해 주세요.', 'ok');
+    } catch (err) {
+      showAuthMsg(krError(err), 'err');
+    }
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    try { await signOut(auth); } catch (_) {}
+  });
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      gate.style.display = 'flex';
+      accountBar.style.display = 'none';
+      return;
+    }
+    let displayName = user.displayName || user.email;
+    let roleLabel = '';
+    try {
+      const snap = await getDoc(doc(db, 'users', user.uid));
+      if (snap.exists()) {
+        const d = snap.data();
+        if (d.name) displayName = d.name;
+        if (d.role && ROLE_LABEL[d.role]) roleLabel = ' · ' + ROLE_LABEL[d.role];
+      }
+    } catch (_) {}
+    accountText.innerHTML = '<b>' + String(displayName).replace(/[<>&"]/g, '') + '</b>' + roleLabel + ' (' + String(user.email || '').replace(/[<>&"]/g, '') + ')';
+    accountBar.style.display = 'flex';
+    gate.style.display = 'none';
+  });
 </script>
 </body>
 </html>
