@@ -314,7 +314,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     }
     capEl.textContent = `${cur.name}${cur.contractStatus === 'pre' ? ' (계약 전)' : ''} · ${geo.address}`;
     if (naviRow) {
-      naviRow.style.display = 'flex';
+      naviRow.style.display = 'none';
       naviRow.querySelectorAll('[data-worker-navi-site]').forEach(el => {
         el.style.display = el.getAttribute('data-worker-navi-site') === cur.name ? 'inline-flex' : 'none';
       });
