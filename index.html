@@ -1748,10 +1748,7 @@
     </div>
     <div class="field">
       <label for="staffPhone">연락처</label>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <input class="input-field" id="staffPhone" type="tel" placeholder="예: 010-1234-5678" style="flex:1;min-width:0;">
-        <button class="btn" id="staffCopyPhoneBtn" type="button" style="display:none;white-space:nowrap;flex-shrink:0;">복사</button>
-      </div>
+      <input class="input-field" id="staffPhone" type="tel" placeholder="예: 010-1234-5678">
     </div>
     <div class="field">
       <label for="staffEmail">이메일</label>
@@ -4071,20 +4068,6 @@
       b.addEventListener('click', () => { editingStaffColor = b.dataset.sc; renderStaffColors(); });
     });
   }
-  function syncStaffCallBtn() {
-    const tel = document.getElementById('staffPhone').value.replace(/[^\d+]/g, '');
-    const btn = document.getElementById('staffCopyPhoneBtn');
-    btn.style.display = tel ? 'inline-flex' : 'none';
-  }
-  document.getElementById('staffCopyPhoneBtn').addEventListener('click', () => {
-    const raw = document.getElementById('staffPhone').value.trim();
-    if (!raw) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(raw).then(() => showToast('전화번호를 복사했어요.')).catch(() => showToast(raw));
-    } else {
-      showToast(raw);
-    }
-  });
   function openStaffSheet(key, defColor) {
     const prof = getStaffProfile(key, defColor);
     editingStaffKey = key;
@@ -4095,11 +4078,9 @@
     document.getElementById('staffPhone').value = prof.phone;
     document.getElementById('staffEmail').value = prof.email;
     document.getElementById('staffMemo').value = prof.memo;
-    syncStaffCallBtn();
     renderStaffColors();
     staffSheet.classList.add('open');
   }
-  document.getElementById('staffPhone').addEventListener('input', syncStaffCallBtn);
   document.getElementById('closeStaffSheet').addEventListener('click', () => staffSheet.classList.remove('open'));
   staffSheet.addEventListener('click', e => { if (e.target === staffSheet) staffSheet.classList.remove('open'); });
   document.getElementById('staffSaveBtn').addEventListener('click', () => {
