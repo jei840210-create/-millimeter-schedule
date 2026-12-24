@@ -1424,12 +1424,12 @@
     const rowItems = [];
     const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
 
-    // Always-visible top rows directly under dates: 비고 + 정인용·김기열·정세미·박상협
+    // Always-visible top rows directly under dates: 비고 + 정인용·김기열·장세미·박상협
     const ganttMemos = getGanttMemos();
     const pinnedRows = [
       { key: '정인용', sub: '대표', defColor: '#2563EB' },
       { key: '김기열', sub: '대표', defColor: '#D97706' },
-      { key: '정세미', sub: '대리', defColor: '#7C3AED' },
+      { key: '장세미', sub: '대리', defColor: '#7C3AED' },
       { key: '박상협', sub: '대리', defColor: '#0891B2' },
       { key: '비고', sub: '', defColor: '#0F766E' }
     ];
@@ -2613,7 +2613,7 @@
   claimsSheet.addEventListener('click', e => { if (e.target === claimsSheet) claimsSheet.classList.remove('open'); });
   // Gantt "비고" memo sheet
   const GANTT_MEMOS_KEY = 'gantt_memos';
-  const MEMO_DEFAULT_COLORS = { '비고': '#059669', '정인용': '#2563EB', '김기열': '#D97706', '정세미': '#7C3AED', '박상협': '#0891B2' };
+  const MEMO_DEFAULT_COLORS = { '비고': '#059669', '정인용': '#2563EB', '김기열': '#D97706', '장세미': '#7C3AED', '박상협': '#0891B2' };
   const MEMO_COLORS = CUSTOM_COLOR_PALETTE;
   let editingMemoId = null;
   let editingMemoColor = '#0F766E';
@@ -2693,7 +2693,7 @@
     render();
   });
 
-  // Staff profile sheet (정인용, 김기열, 정세미, 박상협)
+  // Staff profile sheet (정인용, 김기열, 장세미, 박상협)
   function escHtml(v) {
     return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
   }
