@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224j">
+<link rel="stylesheet" href="styles.css?v=20261224k">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -473,15 +473,12 @@
       </div>
     </div>
     <div class="field">
-      <label for="newStatus">상태</label>
-      <div class="select-wrap">
-        <select class="select-field" id="newStatus">
-          <option value="pre">계약 전</option>
-          <option value="contracted">계약 완료</option>
-          <option value="active">진행 중</option>
-          <option value="past">완료(이전 공사)</option>
-        </select>
-        <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
+      <label>상태</label>
+      <input type="hidden" id="newStatus" value="pre">
+      <div class="status-pill-group" id="newStatusPills" role="group" aria-label="현장 상태 선택">
+        <button type="button" class="status-pill-btn active" data-val="pre">계약 전</button>
+        <button type="button" class="status-pill-btn" data-val="contracted">계약 완료</button>
+        <button type="button" class="status-pill-btn" data-val="active">진행 중</button>
       </div>
     </div>
     <div class="field-2">
@@ -621,8 +618,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261224j"></script>
-<script src="backup.js?v=20261224j"></script>
-<script type="module" src="auth.js?v=20261224j"></script>
+<script src="app.js?v=20261224k"></script>
+<script src="backup.js?v=20261224k"></script>
+<script type="module" src="auth.js?v=20261224k"></script>
 </body>
 </html>

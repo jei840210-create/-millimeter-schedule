@@ -337,6 +337,18 @@ const newAddrDetail = document.getElementById('newAddressDetail');
 if (newAddrInput) newAddrInput.addEventListener('click', () => openAddressSearch(newAddrInput, newAddrDetail));
 if (newAddrBtn) newAddrBtn.addEventListener('click', () => openAddressSearch(newAddrInput, newAddrDetail));
 
+const newStatusInput = document.getElementById('newStatus');
+const newStatusPills = document.getElementById('newStatusPills');
+if (newStatusPills && newStatusInput) {
+  newStatusPills.querySelectorAll('.status-pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      newStatusPills.querySelectorAll('.status-pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      newStatusInput.value = btn.dataset.val || 'pre';
+    });
+  });
+}
+
 // 간편 로그인 (구글 실제 작동 / 카카오·네이버 연동 준비 안내)
 const googleLoginBtn = document.getElementById('googleLoginBtn');
 const kakaoLoginBtn = document.getElementById('kakaoLoginBtn');
