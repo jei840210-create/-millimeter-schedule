@@ -1,5 +1,8 @@
 import {
   doc,
+  collection,
+  getDocs,
+  updateDoc,
   setDoc,
   onSnapshot,
   serverTimestamp
@@ -83,6 +86,14 @@ export function initAdmin({ db, selectedSignupTrades }) {
   const inviteCloseBtn = document.getElementById('inviteCloseBtn');
   let lastInviteUrl = '';
   let lastInviteTeamLabel = '';
+
+  // 회원 관리 요소
+  const openMemberMgrBtn = document.getElementById('openMemberMgrBtn');
+  const memberMgrSheet = document.getElementById('memberMgrSheet');
+  const memberMgrList = document.getElementById('memberMgrList');
+  const memberMgrMsg = document.getElementById('memberMgrMsg');
+  const memberMgrCloseBtn = document.getElementById('memberMgrCloseBtn');
+  let pendingKickUid = null;
 
   function getAllTrades() {
     const seen = new Set();
@@ -435,6 +446,159 @@ export function initAdmin({ db, selectedSignupTrades }) {
     });
   }
 
+  function setMemberMsg(text, kind) {
+    if (!memberMgrMsg) return;
+    memberMgrMsg.textContent = text;
+    memberMgrMsg.className = 'auth-msg ' + (kind || 'err');
+  }
+
+  async function loadMembers() {
+    if (!memberMgrList || currentUserRole !== 'owner' || !currentUser) return;
+    memberMgrList.innerHTML = '<div style="font-size:12px;color:var(--quiet);padding:8px 0;">불러오는 중...</div>';
+    setMemberMsg('', 'ok');
+    memberMgrMsg.className = 'auth-msg';
+    try {
+      const snap = await getDocs(collection(db, 'users'));
+      const rows = [];
+      snap.forEach(d => rows.push({ uid: d.id, ...(d.data() || {}) }));
+      // 현재 관리자 본인 맨 위, 그다음 인테리어팀(직원), 시공팀, 탈퇴 순서
+      const order = { owner: 0, staff: 1, worker: 2 };
+      rows.sort((a, b) => {
+        const da = a.disabled ? 1 : 0, db2 = b.disabled ? 1 : 0;
+        if (da !== db2) return da - db2;
+        if (a.uid === currentUser.uid) return -1;
+        if (b.uid === currentUser.uid) return 1;
+        return (order[a.role] ?? 9) - (order[b.role] ?? 9);
+      });
+      if (rows.length === 0) {
+        memberMgrList.innerHTML = '<div style="font-size:12px;color:var(--quiet);padding:12px 0;">아직 가입된 회원이 없어요.</div>';
+        return;
+      }
+      memberMgrList.innerHTML = '';
+      rows.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'member-card' + (m.disabled ? ' disabled' : '');
+        const isMe = m.uid === currentUser.uid;
+        const roleTxt = m.disabled ? '탈퇴/차단' : ({ owner: '관리자', staff: '직원', worker: '시공팀' }[m.role] || '미지정');
+
+        const top = document.createElement('div');
+        top.className = 'member-card-top';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'member-card-name';
+        nameEl.textContent = (m.name || '이름 없음') + (isMe ? ' (나)' : '');
+        const badge = document.createElement('span');
+        badge.style.cssText = 'font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgb(127 127 127 / .12);color:var(--quiet);';
+        badge.textContent = roleTxt;
+        top.appendChild(nameEl);
+        top.appendChild(badge);
+        card.appendChild(top);
+
+        const meta = document.createElement('div');
+        meta.className = 'member-card-meta';
+        const lines = [];
+        if (m.email) lines.push(m.email);
+        if (m.phone) lines.push(m.phone);
+        if (m.address) lines.push(m.address);
+        if (Array.isArray(m.trades) && m.trades.length > 0) lines.push('공정: ' + m.trades.join(', '));
+        meta.textContent = lines.join(' · ') || '추가 정보 없음';
+        card.appendChild(meta);
+
+        if (!isMe) {
+          const actions = document.createElement('div');
+          actions.className = 'member-card-actions';
+
+          if (!m.disabled) {
+            const sel = document.createElement('select');
+            sel.className = 'member-role-sel';
+            [['owner', '관리자'], ['staff', '직원 (인테리어팀)'], ['worker', '시공팀 (작업자)']].forEach(([val, label]) => {
+              const opt = document.createElement('option');
+              opt.value = val;
+              opt.textContent = label;
+              if (m.role === val) opt.selected = true;
+              sel.appendChild(opt);
+            });
+            sel.addEventListener('change', async () => {
+              const nextRole = sel.value;
+              try {
+                await updateDoc(doc(db, 'users', m.uid), { role: nextRole });
+                badge.textContent = { owner: '관리자', staff: '직원', worker: '시공팀' }[nextRole] || nextRole;
+                setMemberMsg(`${m.name || '회원'}님 권한을 변경했어요.`, 'ok');
+              } catch (_) {
+                setMemberMsg('권한 변경에 실패했어요.', 'err');
+              }
+            });
+            actions.appendChild(sel);
+
+            const kickBtn = document.createElement('button');
+            kickBtn.type = 'button';
+            kickBtn.className = 'member-kick-btn';
+            kickBtn.textContent = pendingKickUid === m.uid ? '한 번 더 누르면 탈퇴' : '탈퇴';
+            kickBtn.addEventListener('click', async () => {
+              if (pendingKickUid !== m.uid) {
+                pendingKickUid = m.uid;
+                kickBtn.textContent = '한 번 더 누르면 탈퇴';
+                setMemberMsg(`정말 ${m.name || '이 회원'}님을 탈퇴(접근 차단)시키시겠어요?`, 'err');
+                return;
+              }
+              pendingKickUid = null;
+              try {
+                await updateDoc(doc(db, 'users', m.uid), { disabled: true, ownerId: null });
+                setMemberMsg(`${m.name || '회원'}님을 탈퇴(접근 차단) 처리했어요.`, 'ok');
+                loadMembers();
+              } catch (_) {
+                setMemberMsg('탈퇴 처리에 실패했어요.', 'err');
+              }
+            });
+            actions.appendChild(kickBtn);
+          } else {
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.className = 'member-restore-btn';
+            restoreBtn.textContent = '다시 허용(복구)';
+            restoreBtn.addEventListener('click', async () => {
+              try {
+                await updateDoc(doc(db, 'users', m.uid), { disabled: false, ownerId: currentUser.uid });
+                setMemberMsg(`${m.name || '회원'}님을 다시 허용했어요.`, 'ok');
+                loadMembers();
+              } catch (_) {
+                setMemberMsg('복구에 실패했어요.', 'err');
+              }
+            });
+            actions.appendChild(restoreBtn);
+          }
+          card.appendChild(actions);
+        }
+
+        memberMgrList.appendChild(card);
+      });
+    } catch (_) {
+      memberMgrList.innerHTML = '';
+      setMemberMsg('회원 목록을 불러오지 못했어요. 권한 설정을 확인해 주세요.', 'err');
+    }
+  }
+
+  if (openMemberMgrBtn && memberMgrSheet) {
+    openMemberMgrBtn.addEventListener('click', () => {
+      pendingKickUid = null;
+      memberMgrSheet.classList.add('open');
+      loadMembers();
+    });
+  }
+  if (memberMgrCloseBtn && memberMgrSheet) {
+    memberMgrCloseBtn.addEventListener('click', () => {
+      pendingKickUid = null;
+      memberMgrSheet.classList.remove('open');
+    });
+  }
+  if (memberMgrSheet) {
+    memberMgrSheet.addEventListener('click', (e) => {
+      if (e.target === memberMgrSheet) {
+        pendingKickUid = null;
+        memberMgrSheet.classList.remove('open');
+      }
+    });
+  }
+
   // 비로그인 상태에서도 회원가입 공정 목록이 실시간으로 보이도록 구독
   syncGlobalTrades();
   onSnapshot(doc(db, 'settings', 'trades'), (snap) => {
@@ -456,6 +620,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
         if (brandSheet) brandSheet.classList.remove('open');
         if (tradeMgrSheet) tradeMgrSheet.classList.remove('open');
         if (inviteSheet) inviteSheet.classList.remove('open');
+        if (memberMgrSheet) memberMgrSheet.classList.remove('open');
         return;
       }
       if (topBrandArea) {

@@ -16,7 +16,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261224b";
+import { initAdmin } from "./admin.js?v=20261224c";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -294,19 +294,26 @@ onAuthStateChanged(auth, async (user) => {
   let role = '';
   let roleLabel = '';
   let ownerId = null;
+  let isDisabled = false;
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
       const d = snap.data();
+      if (d.disabled === true) isDisabled = true;
       if (d.name) displayName = d.name;
       if (d.role) {
         role = d.role;
-        if (ROLE_LABEL[d.role]) roleLabel = ' · ' + ROLE_LABEL[d.role];
+        if (ROLE_LABEL[d.role]) roleLabel = ROLE_LABEL[d.role];
       }
       if (d.ownerId) ownerId = d.ownerId;
       else if (d.role === 'owner') ownerId = user.uid;
     }
   } catch (_) {}
+  if (isDisabled) {
+    try { await signOut(auth); } catch (_) {}
+    showAuthMsg('관리자에 의해 이용이 중지(탈퇴)된 계정이에요.', 'err');
+    return;
+  }
   if (!ownerId && pendingInvite && pendingInvite.ownerId) {
     ownerId = pendingInvite.ownerId;
     try {
@@ -317,7 +324,9 @@ onAuthStateChanged(auth, async (user) => {
   }
   admin.setSession(user, role);
   startWorkspaceSync(ownerId);
-  accountText.innerHTML = '<b>' + String(displayName).replace(/[<>&"]/g, '') + '</b>' + roleLabel + ' (' + String(user.email || '').replace(/[<>&"]/g, '') + ')';
+  const safeName = String(displayName).replace(/[<>&"]/g, '');
+  const safeRole = String(roleLabel || '회원').replace(/[<>&"]/g, '');
+  accountText.innerHTML = `<span class="auth-account-name">${safeName}</span><span class="auth-account-role">${safeRole}</span>`;
   accountBar.style.display = 'flex';
   if (appMainWrap) appMainWrap.style.display = '';
   gate.style.display = 'none';
