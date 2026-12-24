@@ -2021,6 +2021,11 @@
     border-color: #1D4ED8;
     color: #FFFFFF;
   }
+  .map-navi-btn.tmap-white {
+    background: #FFFFFF;
+    color: #111827;
+    border: 1px solid #D1D5DB;
+  }
   #postcodeOverlay {
     position: fixed;
     inset: 0;
