@@ -2089,7 +2089,9 @@
         trade: t, worker: t + '팀', date: '미정', days: 1, rate: 300000, status: 'wait', memo: ''
       }));
     }
-    const address = document.getElementById('newAddress').value.trim();
+    const baseAddr = document.getElementById('newAddress').value.trim();
+    const detailAddr = (document.getElementById('newAddressDetail')?.value || '').trim();
+    const address = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
     const totalAmount = parseNumInput(document.getElementById('newAmount').value);
     const newSite = {
       id, name, brand, year, status, manager, period,
@@ -2112,6 +2114,8 @@
     document.getElementById('newEndDate').value = '';
     updatePeriodPreview('newStartDate', 'newEndDate', 'newPeriodPreview');
     document.getElementById('newAddress').value = '';
+    const newAddrDetailEl = document.getElementById('newAddressDetail');
+    if (newAddrDetailEl) newAddrDetailEl.value = '';
     document.getElementById('newAmount').value = '';
     addSheet.classList.remove('open');
     if (status === 'pre' && newS) {

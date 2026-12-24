@@ -331,6 +331,12 @@ const spAddrDetail = document.getElementById('spAddressDetail');
 if (spAddrInput) spAddrInput.addEventListener('click', () => openAddressSearch(spAddrInput, spAddrDetail));
 if (spAddrBtn) spAddrBtn.addEventListener('click', () => openAddressSearch(spAddrInput, spAddrDetail));
 
+const newAddrInput = document.getElementById('newAddress');
+const newAddrBtn = document.getElementById('newAddressBtn');
+const newAddrDetail = document.getElementById('newAddressDetail');
+if (newAddrInput) newAddrInput.addEventListener('click', () => openAddressSearch(newAddrInput, newAddrDetail));
+if (newAddrBtn) newAddrBtn.addEventListener('click', () => openAddressSearch(newAddrInput, newAddrDetail));
+
 // 간편 로그인 (구글 실제 작동 / 카카오·네이버 연동 준비 안내)
 const googleLoginBtn = document.getElementById('googleLoginBtn');
 const kakaoLoginBtn = document.getElementById('kakaoLoginBtn');
