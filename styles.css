@@ -2203,3 +2203,346 @@
     color: var(--text);
     font-size: 12px;
   }
+
+
+  /* ===== 아이폰 스타일 은은한 아이스 블루 유리(글라스) 테마 — 아주 약한 푸른빛 + 스크롤 경량 유지 ===== */
+  :root,
+  :root:has(body) {
+    --ground: #C4CED9;
+    --card: rgba(246, 250, 255, 0.44);
+    --fill: rgba(244, 248, 254, 0.50);
+    --fill-strong: rgba(248, 251, 255, 0.72);
+    --text: #0F141C;
+    --quiet: #3A4350;
+    --faint: #596474;
+    --key: rgba(252, 254, 255, 0.92);
+    --on-key: #0F141C;
+    --radius-card: 28px;
+    --radius-part: 18px;
+    --shadow-sheet: 0 20px 50px rgba(20, 32, 50, 0.22);
+    --glass-border: 1.2px solid rgba(255, 255, 255, 0.82);
+    --glass-rim:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+      inset 1px 0 0 rgba(245, 250, 255, 0.56),
+      inset 0 -1px 0 rgba(232, 242, 255, 0.36),
+      0 10px 28px rgba(22, 34, 52, 0.11);
+    --glass-fill: linear-gradient(145deg, rgba(252, 254, 255, 0.58) 0%, rgba(236, 243, 252, 0.30) 52%, rgba(248, 252, 255, 0.42) 100%);
+  }
+
+  /* 다크 모드 폰에서도 은은한 아이스 블루 유리 느낌 그대로 표시 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #C4CED9 !important;
+      --card: rgba(246, 250, 255, 0.44) !important;
+      --fill: rgba(244, 248, 254, 0.50) !important;
+      --fill-strong: rgba(248, 251, 255, 0.72) !important;
+      --text: #0F141C !important;
+      --quiet: #3A4350 !important;
+      --faint: #596474 !important;
+      --key: rgba(252, 254, 255, 0.92) !important;
+      --on-key: #0F141C !important;
+      --ok: #15803D !important;
+      --ok-bg: rgba(220, 252, 231, 0.90) !important;
+      --warn: #B45309 !important;
+      --warn-bg: rgba(254, 243, 199, 0.92) !important;
+      --info: #1D4ED8 !important;
+      --info-bg: rgba(219, 234, 254, 0.92) !important;
+      --bad: #B91C1C !important;
+      --bad-bg: rgba(254, 226, 226, 0.92) !important;
+    }
+  }
+
+  /* 배경: 아주 약한 푸른빛이 도는 실버-블루 그라데이션 */
+  html, body {
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 14% 10%, rgba(250, 253, 255, 0.92) 0%, transparent 42%),
+      radial-gradient(circle at 88% 20%, rgba(108, 128, 152, 0.54) 0%, transparent 46%),
+      radial-gradient(circle at 18% 68%, rgba(98, 118, 142, 0.44) 0%, transparent 50%),
+      radial-gradient(circle at 82% 86%, rgba(220, 232, 245, 0.78) 0%, transparent 48%),
+      linear-gradient(155deg, #D8E0EA 0%, #B2C0D0 48%, #CCD6E2 100%) !important;
+    color: var(--text) !important;
+  }
+
+  /* 상단 바 */
+  .topbar .brand h1 { color: #0F141C !important; }
+  .topbar .brand p { color: #3A4350 !important; }
+  .brand img {
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 5px 14px rgba(18, 30, 48, 0.14);
+  }
+  .brand-plus-badge {
+    border-color: rgba(255, 255, 255, 0.96) !important;
+    background: rgba(24, 34, 48, 0.86) !important;
+    color: #FFFFFF !important;
+  }
+
+  /* 상단 주요 버튼 */
+  .icon-btn {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 243, 251, 0.84) 100%) !important;
+    color: #0F141C !important;
+    border: 1.2px solid rgba(255, 255, 255, 0.96) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 1), 0 6px 16px rgba(18, 30, 48, 0.12);
+  }
+  .claim-btn {
+    background: var(--glass-fill) !important;
+    color: #0F141C !important;
+    border: var(--glass-border) !important;
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 4px 12px rgba(18, 30, 48, 0.08);
+  }
+
+  /* 계정 바 */
+  .auth-account-bar {
+    background: var(--glass-fill) !important;
+    border: var(--glass-border) !important;
+    border-radius: 26px !important;
+    box-shadow: var(--glass-rim);
+  }
+  .auth-account-name { color: #0F141C !important; }
+  .auth-account-role { color: #3A4350 !important; }
+  .auth-account-btns button {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(238, 244, 252, 0.66) 100%) !important;
+    color: #0F141C !important;
+    border: 1px solid rgba(255, 255, 255, 0.92) !important;
+    border-radius: 999px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 2px 8px rgba(18, 30, 48, 0.07);
+  }
+  #openTradeMgrBtn,
+  #openMemberMgrBtn {
+    color: #0F141C !important;
+  }
+
+  /* 메인 히어로 카드 (스모크드 슬레이트-블루 글라스) */
+  .hero {
+    background:
+      linear-gradient(145deg, rgba(32, 42, 58, 0.86) 0%, rgba(62, 76, 98, 0.70) 54%, rgba(26, 36, 50, 0.84) 100%) !important;
+    border: 1.2px solid rgba(240, 248, 255, 0.48) !important;
+    border-radius: 30px !important;
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.56),
+      inset 1px 0 0 rgba(235, 245, 255, 0.24),
+      inset 0 -1px 0 rgba(220, 236, 255, 0.16),
+      0 14px 32px rgba(16, 26, 42, 0.18) !important;
+    color: #FFFFFF !important;
+  }
+  .hero .stat-tile {
+    background: linear-gradient(160deg, rgba(240, 248, 255, 0.20) 0%, rgba(220, 235, 255, 0.08) 100%) !important;
+    border: 1px solid rgba(240, 248, 255, 0.30) !important;
+    border-radius: 20px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  .hero-label { color: rgba(238, 245, 255, 0.86) !important; }
+  .hero-num { color: #FFFFFF !important; }
+
+  /* 일반 카드·패널 */
+  .card,
+  .site-item,
+  .claim-item,
+  .member-card,
+  .note-box,
+  .step-list,
+  .auth-card,
+  .map-hero,
+  .map-special-wrap {
+    background: var(--glass-fill) !important;
+    border: var(--glass-border) !important;
+    border-radius: 28px !important;
+    box-shadow: var(--glass-rim);
+  }
+  .site-item,
+  .claim-item,
+  .member-card {
+    border-radius: 22px !important;
+    background: linear-gradient(155deg, rgba(252, 254, 255, 0.74) 0%, rgba(238, 244, 252, 0.50) 100%) !important;
+  }
+  .card-title, .site-name, .claim-who, .member-card-name { color: #0F141C !important; }
+  .site-sub, .site-meta, .claim-meta, .member-card-meta { color: #3B4452 !important; }
+
+  /* 탭 바 · 뷰 전환 */
+  .tabs, .view-switch, .auth-tabs {
+    background: rgba(238, 244, 252, 0.34) !important;
+    border: var(--glass-border) !important;
+    border-radius: 999px !important;
+    padding: 4px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 4px 12px rgba(18, 30, 48, 0.06);
+  }
+  .tab, .view-switch button, .auth-tab {
+    border-radius: 999px !important;
+    color: #242E3C !important;
+    background: transparent !important;
+  }
+  .tab.active, .view-switch button.active, .auth-tab.active {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 244, 252, 0.88) 100%) !important;
+    color: #0F141C !important;
+    border: 1px solid rgba(255, 255, 255, 1) !important;
+    box-shadow: 0 3px 10px rgba(18, 30, 48, 0.10) !important;
+  }
+
+  /* 칩 · 필터 · 상태 버튼 */
+  .chip,
+  .cal-nav button,
+  .drag-cal-nav button,
+  .status-pill-btn,
+  .btn:not(.primary):not(.solid):not(.btn-del-outline):not(#deleteStepConfirmBtn):not(#memoDelConfirmBtn):not(#discardCloseBtn):not(#cancelConfirmBtn) {
+    background: linear-gradient(180deg, rgba(252, 254, 255, 0.76) 0%, rgba(236, 243, 251, 0.52) 100%) !important;
+    color: #141B26 !important;
+    border: 1px solid rgba(255, 255, 255, 0.88) !important;
+    border-radius: 999px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 2px 6px rgba(18, 30, 48, 0.06);
+  }
+  .chip.active,
+  .status-pill-btn.active,
+  .btn.primary,
+  .btn.solid,
+  .auth-submit {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(234, 242, 252, 0.90) 100%) !important;
+    color: #0F141C !important;
+    border: 1px solid rgba(255, 255, 255, 1) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 4px 12px rgba(18, 30, 48, 0.12) !important;
+  }
+  .btn-del-outline {
+    background: rgba(255, 255, 255, 0.78) !important;
+    border: 1px solid rgba(220, 38, 38, 0.72) !important;
+    color: #B91C1C !important;
+    border-radius: 999px !important;
+  }
+  #deleteStepConfirmBtn,
+  #memoDelConfirmBtn,
+  #discardCloseBtn,
+  #cancelConfirmBtn {
+    background: #DC2626 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #DC2626 !important;
+    border-radius: 999px !important;
+  }
+
+  /* 검색 · 입력 · 선택 칸 */
+  .search-input,
+  .input-field,
+  .select-field,
+  .textarea-field,
+  .map-special-input,
+  .member-role-sel {
+    background: rgba(250, 253, 255, 0.76) !important;
+    border: 1px solid rgba(255, 255, 255, 0.90) !important;
+    border-radius: 16px !important;
+    color: #0F141C !important;
+    box-shadow: inset 0 1px 2px rgba(18, 30, 48, 0.06);
+  }
+  .search-input::placeholder,
+  .input-field::placeholder,
+  .textarea-field::placeholder {
+    color: #596474 !important;
+  }
+
+  /* 공정표(간트 차트) */
+  .gantt-shell {
+    background: linear-gradient(155deg, rgba(252, 254, 255, 0.76) 0%, rgba(238, 244, 252, 0.60) 100%) !important;
+    border: var(--glass-border) !important;
+    border-radius: 28px !important;
+    box-shadow: var(--glass-rim);
+    overflow: hidden;
+  }
+  .gantt-left {
+    background: #ECF1F7 !important;
+    border-right: 1px solid rgba(20, 34, 54, 0.12) !important;
+  }
+  .gantt-left-head,
+  .gantt-months,
+  .gantt-dates {
+    background: #E4EBF3 !important;
+    color: #0F141C !important;
+  }
+  .gantt-month-label { color: #141B26 !important; }
+  .gantt-day { color: #343E4D !important; }
+  .gantt-day.is-today b {
+    background: #1C2634 !important;
+    color: #FFFFFF !important;
+  }
+  .gantt-left-row {
+    background: #F7FAFD !important;
+    color: #0F141C !important;
+  }
+  .gantt-bg-day.wknd { background: rgba(20, 40, 68, 0.05) !important; }
+  .gantt-bg-day.today { background: rgba(30, 60, 100, 0.10) !important; }
+  .gantt-seg {
+    border-radius: 999px !important;
+    box-shadow: 0 2px 6px rgba(18, 30, 48, 0.14);
+  }
+  .gantt-add-mini {
+    background: rgba(252, 254, 255, 0.90) !important;
+    border: 1px solid rgba(20, 34, 54, 0.08) !important;
+    border-radius: 999px !important;
+    color: #141B26 !important;
+  }
+
+  /* 달력 · 드래그 달력 */
+  .cal-cell,
+  .drag-cal {
+    background: linear-gradient(155deg, rgba(252, 254, 255, 0.68) 0%, rgba(238, 244, 252, 0.46) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.82) !important;
+    border-radius: 16px !important;
+    color: #0F141C !important;
+  }
+  .cal-cell.today,
+  .drag-cal-day.is-today {
+    background: rgba(255, 255, 255, 0.96) !important;
+    color: #0F141C !important;
+    box-shadow: 0 3px 10px rgba(18, 30, 48, 0.09);
+  }
+  .drag-cal-day.selected,
+  .drag-cal-day.in-range {
+    background: rgba(26, 36, 52, 0.88) !important;
+    color: #FFFFFF !important;
+  }
+
+  /* 하단·팝업 시트 */
+  .sheet-backdrop {
+    background: rgba(16, 24, 36, 0.34) !important;
+  }
+  .sheet {
+    background: linear-gradient(160deg, rgba(250, 253, 255, 0.74) 0%, rgba(230, 238, 248, 0.58) 100%) !important;
+    border: 1.4px solid rgba(255, 255, 255, 0.90) !important;
+    border-radius: 34px 34px 0 0 !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+      inset 1px 0 0 rgba(242, 248, 255, 0.56),
+      0 -12px 36px rgba(16, 26, 42, 0.16) !important;
+    color: #0F141C !important;
+  }
+  .close-btn {
+    background: rgba(252, 254, 255, 0.88) !important;
+    color: #0F141C !important;
+    border: 1px solid rgba(255, 255, 255, 0.96) !important;
+    border-radius: 999px !important;
+  }
+
+  /* 내비 버튼 */
+  .map-navi-btn.kakao { border-radius: 999px !important; color: #191919 !important; }
+  .map-navi-btn.naver { border-radius: 999px !important; color: #FFFFFF !important; }
+  .map-navi-btn.tmap-white {
+    background: rgba(255, 255, 255, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.98) !important;
+    color: #0F141C !important;
+    border-radius: 999px !important;
+  }
+
+  /* 현장 정보 수정 빨간 버튼 */
+  #openEditSiteBtn {
+    background: rgba(255, 255, 255, 0.88) !important;
+    color: #DC2626 !important;
+    border: 1px solid #DC2626 !important;
+    border-radius: 999px !important;
+  }
+
+  /* 토스트 알림 */
+  .toast {
+    background: rgba(24, 34, 48, 0.92) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.32) !important;
+    border-radius: 999px !important;
+  }
