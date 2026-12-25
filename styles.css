@@ -2205,323 +2205,347 @@
   }
 
 
-  /* ===== 아이폰 스타일 은은한 아이스 블루 유리(글라스) 테마 — 그라데이션 테두리 + 글로우 (스크롤 경량 유지) ===== */
+  /* ===== 완전 무채색(흰색~검은색) 글라스 테마 — 로고 제외 · 버튼 상태 · 창 오픈 시 뒷배경 잠금 및 강블러 ===== */
   :root,
   :root:has(body) {
-    --ground: #C4CED9;
-    --card: rgba(246, 250, 255, 0.56);
-    --fill: rgba(244, 248, 254, 0.58);
-    --fill-strong: rgba(248, 251, 255, 0.78);
-    --text: #0F141C;
-    --quiet: #3A4350;
-    --faint: #596474;
-    --key: rgba(252, 254, 255, 0.94);
-    --on-key: #0F141C;
-    --radius-card: 28px;
+    --ground: #E2E2E2;
+    --card: rgba(255, 255, 255, 0.78);
+    --fill: rgba(246, 246, 246, 0.80);
+    --fill-strong: rgba(255, 255, 255, 0.96);
+    --text: #000000;
+    --quiet: #404040;
+    --faint: #666666;
+    --key: #FFFFFF;
+    --on-key: #000000;
+    --radius-card: 24px;
     --radius-part: 18px;
-    --shadow-sheet: 0 20px 50px rgba(20, 32, 50, 0.22);
+    --shadow-sheet: 0 20px 54px rgba(0, 0, 0, 0.28);
+    --good: #262626;
+    --good-bg: #E5E5E5;
+    --warn: #404040;
+    --warn-bg: #EBEBEB;
+    --info: #1F1F1F;
+    --info-bg: #E5E5E5;
+    --bad: #171717;
+    --bad-bg: #E0E0E0;
 
-    /* 그라데이션 유리 테두리 + 부드러운 글로우 토큰 */
-    --glass-border: 1.5px solid transparent;
-    --glass-border-grad: linear-gradient(
+    --mono-border-grad: linear-gradient(
       135deg,
       rgba(255, 255, 255, 1) 0%,
-      rgba(164, 206, 248, 0.72) 32%,
-      rgba(255, 255, 255, 0.26) 54%,
-      rgba(176, 214, 252, 0.78) 78%,
+      rgba(180, 180, 180, 0.70) 35%,
+      rgba(255, 255, 255, 0.28) 56%,
+      rgba(165, 165, 165, 0.75) 80%,
       rgba(255, 255, 255, 0.98) 100%
     );
-    --glass-border-grad-soft: linear-gradient(
+    --mono-border-grad-soft: linear-gradient(
       135deg,
       rgba(255, 255, 255, 0.96) 0%,
-      rgba(176, 212, 248, 0.58) 38%,
-      rgba(255, 255, 255, 0.30) 62%,
-      rgba(190, 222, 252, 0.68) 100%
+      rgba(190, 190, 190, 0.56) 40%,
+      rgba(255, 255, 255, 0.34) 64%,
+      rgba(190, 190, 190, 0.62) 100%
     );
-    --glass-fill: linear-gradient(145deg, rgba(252, 254, 255, 0.76) 0%, rgba(235, 243, 252, 0.56) 52%, rgba(246, 251, 255, 0.66) 100%);
-    --glass-fill-strong: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(236, 243, 252, 0.88) 100%);
-    --glass-rim:
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-      inset 0 -1px 2px rgba(158, 198, 242, 0.28),
-      0 0 14px rgba(182, 216, 252, 0.48),
-      0 0 4px rgba(255, 255, 255, 0.68),
-      0 10px 26px rgba(22, 34, 52, 0.11);
-    --glass-rim-sm:
-      inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 0 10px rgba(182, 216, 252, 0.40),
-      0 0 3px rgba(255, 255, 255, 0.58),
-      0 4px 12px rgba(18, 30, 48, 0.08);
+    --mono-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 240, 240, 0.74) 100%);
+    --mono-fill-strong: linear-gradient(180deg, #FFFFFF 0%, #F5F5F5 100%);
+    --mono-border: 1.5px solid transparent;
+    --mono-rim:
+      inset 0 1.5px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.04),
+      0 0 14px rgba(255, 255, 255, 0.65),
+      0 6px 20px rgba(0, 0, 0, 0.10);
+    --mono-rim-sm:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 0 8px rgba(255, 255, 255, 0.50),
+      0 3px 10px rgba(0, 0, 0, 0.08);
   }
 
-  /* 다크 모드 폰에서도 은은한 아이스 블루 유리 느낌 그대로 표시 */
+  /* 다크 모드 폰에서도 동일한 무채색 유지 */
   @media (prefers-color-scheme: dark) {
     :root {
-      --ground: #C4CED9 !important;
-      --card: rgba(246, 250, 255, 0.56) !important;
-      --fill: rgba(244, 248, 254, 0.58) !important;
-      --fill-strong: rgba(248, 251, 255, 0.78) !important;
-      --text: #0F141C !important;
-      --quiet: #3A4350 !important;
-      --faint: #596474 !important;
-      --key: rgba(252, 254, 255, 0.94) !important;
-      --on-key: #0F141C !important;
-      --ok: #15803D !important;
-      --ok-bg: rgba(220, 252, 231, 0.90) !important;
-      --warn: #B45309 !important;
-      --warn-bg: rgba(254, 243, 199, 0.92) !important;
-      --info: #1D4ED8 !important;
-      --info-bg: rgba(219, 234, 254, 0.92) !important;
-      --bad: #B91C1C !important;
-      --bad-bg: rgba(254, 226, 226, 0.92) !important;
+      --ground: #E2E2E2 !important;
+      --card: rgba(255, 255, 255, 0.78) !important;
+      --fill: rgba(246, 246, 246, 0.80) !important;
+      --fill-strong: rgba(255, 255, 255, 0.96) !important;
+      --text: #000000 !important;
+      --quiet: #404040 !important;
+      --faint: #666666 !important;
+      --key: #FFFFFF !important;
+      --on-key: #000000 !important;
+      --good: #262626 !important;
+      --good-bg: #E5E5E5 !important;
+      --warn: #404040 !important;
+      --warn-bg: #EBEBEB !important;
+      --info: #1F1F1F !important;
+      --info-bg: #E5E5E5 !important;
+      --bad: #171717 !important;
+      --bad-bg: #E0E0E0 !important;
     }
   }
 
-  /* 배경: 아주 약한 푸른빛이 도는 실버-블루 그라데이션 */
+  /* 배경: 순수 무채색(화이트~그레이) 그라데이션 */
   html, body {
     min-height: 100%;
     background:
-      radial-gradient(circle at 14% 10%, rgba(250, 253, 255, 0.92) 0%, transparent 42%),
-      radial-gradient(circle at 88% 20%, rgba(108, 128, 152, 0.54) 0%, transparent 46%),
-      radial-gradient(circle at 18% 68%, rgba(98, 118, 142, 0.44) 0%, transparent 50%),
-      radial-gradient(circle at 82% 86%, rgba(220, 232, 245, 0.78) 0%, transparent 48%),
-      linear-gradient(155deg, #D8E0EA 0%, #B2C0D0 48%, #CCD6E2 100%) !important;
-    color: var(--text) !important;
+      radial-gradient(circle at 14% 10%, rgba(255, 255, 255, 0.96) 0%, transparent 44%),
+      radial-gradient(circle at 86% 22%, rgba(120, 120, 120, 0.36) 0%, transparent 46%),
+      radial-gradient(circle at 20% 72%, rgba(105, 105, 105, 0.28) 0%, transparent 50%),
+      radial-gradient(circle at 82% 86%, rgba(235, 235, 235, 0.86) 0%, transparent 48%),
+      linear-gradient(155deg, #F0F0F0 0%, #CFCFCF 48%, #E4E4E4 100%) !important;
+    color: #000000 !important;
   }
 
-  /* 상단 바 */
-  .topbar .brand h1 { color: #0F141C !important; }
-  .topbar .brand p { color: #3A4350 !important; }
-  .brand img {
-    border-radius: 14px;
-    border: 1.5px solid transparent;
-    background-image: linear-gradient(#fff, #fff), var(--glass-border-grad);
-    background-origin: border-box;
-    background-clip: padding-box, border-box;
-    box-shadow: 0 0 12px rgba(182, 216, 252, 0.44), 0 5px 14px rgba(18, 30, 48, 0.14);
-  }
+  /* 상단 바 — 로고 이미지 자체 색상은 변경하지 않음 */
+  .topbar .brand h1 { color: #000000 !important; }
+  .topbar .brand p { color: #404040 !important; }
   .brand-plus-badge {
-    border-color: rgba(255, 255, 255, 0.96) !important;
-    background: rgba(24, 34, 48, 0.86) !important;
+    border-color: #FFFFFF !important;
+    background: #1A1A1A !important;
     color: #FFFFFF !important;
-  }
-
-  /* 상단 주요 버튼 */
-  .icon-btn {
-    background: var(--glass-fill-strong), var(--glass-border-grad) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    border: 1.5px solid transparent !important;
-    box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 1),
-      0 0 12px rgba(182, 216, 252, 0.46),
-      0 6px 16px rgba(18, 30, 48, 0.12) !important;
-  }
-  .claim-btn {
-    background: var(--glass-fill), var(--glass-border-grad) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    border: var(--glass-border) !important;
-    box-shadow: var(--glass-rim-sm) !important;
   }
 
   /* 계정 바 */
   .auth-account-bar {
-    background: var(--glass-fill), var(--glass-border-grad) !important;
+    background: var(--mono-fill), var(--mono-border-grad) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
-    border: var(--glass-border) !important;
-    border-radius: 26px !important;
-    box-shadow: var(--glass-rim) !important;
+    border: var(--mono-border) !important;
+    border-radius: 22px !important;
+    box-shadow: var(--mono-rim) !important;
+    color: #000000 !important;
   }
-  .auth-account-name { color: #0F141C !important; }
-  .auth-account-role { color: #3A4350 !important; }
-  .auth-account-btns button {
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(238, 244, 252, 0.72) 100%),
-      var(--glass-border-grad-soft) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    border: 1.3px solid transparent !important;
-    border-radius: 999px !important;
-    box-shadow: var(--glass-rim-sm) !important;
-  }
-  #openTradeMgrBtn,
-  #openMemberMgrBtn {
-    color: #0F141C !important;
-  }
+  .auth-account-name { color: #000000 !important; }
+  .auth-account-role { color: #4A4A4A !important; }
 
-  /* 메인 히어로 카드 (스모크드 슬레이트-블루 글라스 + 그라데이션 광택 테두리 + 글로우) */
+  /* 메인 히어로 카드 (블랙-차콜 무채색 글라스) */
   .hero {
     background:
-      linear-gradient(145deg, rgba(32, 42, 58, 0.90) 0%, rgba(58, 72, 94, 0.78) 54%, rgba(26, 36, 50, 0.90) 100%),
-      linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(152, 200, 250, 0.56) 35%, rgba(255, 255, 255, 0.14) 56%, rgba(166, 210, 252, 0.58) 82%, rgba(255, 255, 255, 0.82) 100%) !important;
+      linear-gradient(145deg, rgba(22, 22, 22, 0.94) 0%, rgba(56, 56, 56, 0.86) 54%, rgba(18, 18, 18, 0.94) 100%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(180, 180, 180, 0.45) 45%, rgba(255, 255, 255, 0.78) 100%) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     border: 1.5px solid transparent !important;
-    border-radius: 30px !important;
+    border-radius: 26px !important;
     box-shadow:
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.44),
-      inset 0 -1px 2px rgba(150, 198, 248, 0.18),
-      0 0 18px rgba(140, 188, 244, 0.36),
-      0 0 4px rgba(255, 255, 255, 0.32),
-      0 14px 32px rgba(16, 26, 42, 0.20) !important;
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+      0 0 16px rgba(255, 255, 255, 0.24),
+      0 14px 32px rgba(0, 0, 0, 0.22) !important;
     color: #FFFFFF !important;
   }
   .hero .stat-tile {
     background:
-      linear-gradient(160deg, rgba(56, 72, 96, 0.66) 0%, rgba(36, 48, 66, 0.54) 100%),
-      linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(152, 200, 250, 0.28) 52%, rgba(255, 255, 255, 0.44) 100%) !important;
+      linear-gradient(160deg, rgba(64, 64, 64, 0.68) 0%, rgba(36, 36, 36, 0.60) 100%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.56) 0%, rgba(160, 160, 160, 0.28) 55%, rgba(255, 255, 255, 0.40) 100%) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     border: 1.2px solid transparent !important;
-    border-radius: 20px !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      0 0 10px rgba(148, 198, 250, 0.22) !important;
+    border-radius: 18px !important;
   }
-  .hero-label { color: rgba(238, 245, 255, 0.88) !important; }
+  .hero-label { color: #E5E5E5 !important; }
   .hero-num { color: #FFFFFF !important; }
 
-  /* 일반 카드·패널 — 그라데이션 테두리 + 은은한 아이스 블루 글로우 */
+  /* 일반 카드 · 패널 */
   .card,
   .site-item,
   .claim-item,
   .member-card,
   .auth-card,
   .map-hero {
-    background: var(--glass-fill), var(--glass-border-grad) !important;
+    background: var(--mono-fill), var(--mono-border-grad) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
-    border: var(--glass-border) !important;
+    border: var(--mono-border) !important;
     border-radius: 24px !important;
-    box-shadow: var(--glass-rim) !important;
+    box-shadow: var(--mono-rim) !important;
+    color: #000000 !important;
+  }
+  .site-item,
+  .claim-item,
+  .member-card {
+    border-radius: 20px !important;
   }
   .map-hero {
     padding: 14px 16px !important;
   }
-  /* 기존에 여백이 없던 안내문·특이사항·단계 목록 상자 보정 */
+  .card-title, .site-name, .claim-who, .member-card-name { color: #000000 !important; }
+  .site-sub, .site-meta, .claim-meta, .member-card-meta { color: #4A4A4A !important; }
+
+  /* 안내 문구 · 특이사항 · 단계 목록 (안쪽 여백 확보) */
   .note-box {
     background:
-      linear-gradient(155deg, rgba(252, 254, 255, 0.72) 0%, rgba(236, 244, 252, 0.56) 100%),
-      var(--glass-border-grad-soft) !important;
+      linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 242, 242, 0.78) 100%),
+      var(--mono-border-grad-soft) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     border: 1.2px solid transparent !important;
     border-radius: 16px !important;
     padding: 11px 14px !important;
-    box-shadow: var(--glass-rim-sm) !important;
-    color: #3B4452 !important;
+    box-shadow: var(--mono-rim-sm) !important;
+    color: #333333 !important;
     word-break: keep-all;
   }
   .map-special-wrap {
-    background: var(--glass-fill), var(--glass-border-grad-soft) !important;
+    background: var(--mono-fill), var(--mono-border-grad-soft) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     border: 1.3px solid transparent !important;
     border-radius: 20px !important;
     padding: 12px 14px !important;
-    box-shadow: var(--glass-rim-sm) !important;
+    box-shadow: var(--mono-rim-sm) !important;
     gap: 8px !important;
   }
   .step-list {
-    background: var(--glass-fill), var(--glass-border-grad-soft) !important;
+    background: var(--mono-fill), var(--mono-border-grad-soft) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     border: 1.3px solid transparent !important;
-    border-radius: 22px !important;
+    border-radius: 20px !important;
     padding: 12px !important;
-    box-shadow: var(--glass-rim-sm) !important;
+    box-shadow: var(--mono-rim-sm) !important;
   }
-  .site-item,
-  .claim-item,
-  .member-card {
-    border-radius: 22px !important;
-    background:
-      linear-gradient(155deg, rgba(252, 254, 255, 0.82) 0%, rgba(236, 244, 252, 0.62) 100%),
-      var(--glass-border-grad) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
+  .step-row {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1px solid #D4D4D4 !important;
   }
-  .card-title, .site-name, .claim-who, .member-card-name { color: #0F141C !important; }
-  .site-sub, .site-meta, .claim-meta, .member-card-meta { color: #3B4452 !important; }
+  .step-num {
+    background: #262626 !important;
+    color: #FFFFFF !important;
+  }
+
+  /* 배지 · 상태 태그 · 진행 막대 — 무채색 */
+  .badge,
+  .claim-badge,
+  .map-chip,
+  .auth-member-btn,
+  .cal-legend-item .cal-dot {
+    background: #E5E5E5 !important;
+    color: #171717 !important;
+    border-color: #737373 !important;
+  }
+  .claim-badge {
+    background: #262626 !important;
+    color: #FFFFFF !important;
+  }
+  .track {
+    background: #E0E0E0 !important;
+  }
+  .bar {
+    background: #262626 !important;
+  }
 
   /* 탭 바 · 뷰 전환 */
   .tabs, .view-switch, .auth-tabs {
     background:
-      linear-gradient(180deg, rgba(238, 245, 253, 0.56) 0%, rgba(226, 236, 248, 0.44) 100%),
-      var(--glass-border-grad) !important;
+      linear-gradient(180deg, rgba(242, 242, 242, 0.88) 0%, rgba(226, 226, 226, 0.82) 100%),
+      var(--mono-border-grad) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
-    border: var(--glass-border) !important;
+    border: var(--mono-border) !important;
     border-radius: 999px !important;
     padding: 4px !important;
-    box-shadow: var(--glass-rim-sm) !important;
-  }
-  .tab, .view-switch button, .auth-tab {
-    border-radius: 999px !important;
-    color: #242E3C !important;
-    background: transparent !important;
-  }
-  .tab.active, .view-switch button.active, .auth-tab.active {
-    background: var(--glass-fill-strong), var(--glass-border-grad) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    border: 1.2px solid transparent !important;
-    box-shadow:
-      0 0 10px rgba(182, 216, 252, 0.50),
-      0 3px 10px rgba(18, 30, 48, 0.10) !important;
+    box-shadow: var(--mono-rim-sm) !important;
   }
 
-  /* 칩 · 필터 · 상태 버튼 */
+  /* ===== 버튼 공통 규칙: 평소(흰 배경 · 검은 글씨) / 눌림·선택(회색 배경 · 흰 글씨) ===== */
+  .btn,
+  .icon-btn,
+  .claim-btn,
+  .close-btn,
   .chip,
+  .tab,
+  .view-switch button,
+  .auth-tab,
+  .status-pill-btn,
   .cal-nav button,
   .drag-cal-nav button,
-  .status-pill-btn,
-  .btn:not(.primary):not(.solid):not(.btn-del-outline):not(#deleteStepConfirmBtn):not(#memoDelConfirmBtn):not(#discardCloseBtn):not(#cancelConfirmBtn) {
-    background:
-      linear-gradient(180deg, rgba(252, 254, 255, 0.84) 0%, rgba(236, 243, 251, 0.64) 100%),
-      var(--glass-border-grad-soft) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #141B26 !important;
-    border: 1.3px solid transparent !important;
-    border-radius: 999px !important;
-    box-shadow: var(--glass-rim-sm) !important;
-  }
-  .chip.active,
-  .status-pill-btn.active,
-  .btn.primary,
-  .btn.solid,
-  .auth-submit {
-    background: var(--glass-fill-strong), var(--glass-border-grad) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    border: 1.4px solid transparent !important;
-    border-radius: 999px !important;
-    box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 1),
-      0 0 12px rgba(176, 214, 252, 0.54),
-      0 4px 12px rgba(18, 30, 48, 0.12) !important;
-  }
-  .btn-del-outline {
-    background: rgba(255, 255, 255, 0.82) !important;
-    border: 1.2px solid rgba(220, 38, 38, 0.72) !important;
-    color: #B91C1C !important;
-    border-radius: 999px !important;
-  }
+  .auth-account-btns button,
+  .auth-submit,
+  .social-btn,
+  .addr-search-btn,
+  .map-navi-btn,
+  .postcode-close-btn,
+  .gantt-add-mini,
+  .btn-del-outline,
+  #openEditSiteBtn,
+  #openTradeMgrBtn,
+  #openMemberMgrBtn,
   #deleteStepConfirmBtn,
   #memoDelConfirmBtn,
   #discardCloseBtn,
   #cancelConfirmBtn {
-    background: #DC2626 !important;
-    color: #FFFFFF !important;
-    border: 1px solid #DC2626 !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1.2px solid #BFBFBF !important;
     border-radius: 999px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+    transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease !important;
+  }
+
+  /* 탭 바 내부의 비활성 탭은 깔끔한 흰색 대신 투명 유지, 선택·누름 시 회색+흰글씨 */
+  .tab:not(.active):not(:active),
+  .view-switch button:not(.active):not(:active),
+  .auth-tab:not(.active):not(:active) {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1px solid #D4D4D4 !important;
+  }
+
+  /* 눌렸을 때(:active) 및 선택된 상태(.active / .is-active / .selected / aria-pressed) */
+  .btn:active,
+  .btn.active,
+  .btn.is-active,
+  .btn[aria-pressed="true"],
+  .icon-btn:active,
+  .claim-btn:active,
+  .close-btn:active,
+  .chip:active,
+  .chip.active,
+  .chip.is-active,
+  .chip[aria-pressed="true"],
+  .tab:active,
+  .tab.active,
+  .view-switch button:active,
+  .view-switch button.active,
+  .auth-tab:active,
+  .auth-tab.active,
+  .status-pill-btn:active,
+  .status-pill-btn.active,
+  .status-pill-btn.is-active,
+  .status-pill-btn[aria-pressed="true"],
+  .cal-nav button:active,
+  .drag-cal-nav button:active,
+  .auth-account-btns button:active,
+  .auth-account-btns button.active,
+  .auth-submit:active,
+  .social-btn:active,
+  .addr-search-btn:active,
+  .map-navi-btn:active,
+  .postcode-close-btn:active,
+  .gantt-add-mini:active,
+  .btn-del-outline:active,
+  #openEditSiteBtn:active,
+  #openTradeMgrBtn:active,
+  #openMemberMgrBtn:active,
+  #deleteStepConfirmBtn:active,
+  #memoDelConfirmBtn:active,
+  #discardCloseBtn:active,
+  #cancelConfirmBtn:active {
+    background: #595959 !important;
+    color: #FFFFFF !important;
+    border-color: #595959 !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22) !important;
+  }
+
+  /* 주요 삭제·확정 버튼도 무채색으로 구분 (진한 회색 테두리) */
+  #deleteStepConfirmBtn,
+  #memoDelConfirmBtn,
+  #discardCloseBtn,
+  #cancelConfirmBtn {
+    border: 1.5px solid #1F1F1F !important;
+    font-weight: 700 !important;
+  }
+  #openEditSiteBtn,
+  .btn-del-outline {
+    border: 1.3px solid #595959 !important;
   }
 
   /* 검색 · 입력 · 선택 칸 */
@@ -2531,155 +2555,138 @@
   .textarea-field,
   .map-special-input,
   .member-role-sel {
-    background:
-      linear-gradient(180deg, rgba(250, 253, 255, 0.86) 0%, rgba(240, 246, 253, 0.76) 100%),
-      var(--glass-border-grad-soft) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    border: 1.3px solid transparent !important;
+    background: #FFFFFF !important;
+    border: 1.2px solid #C4C4C4 !important;
     border-radius: 16px !important;
-    color: #0F141C !important;
-    box-shadow:
-      inset 0 1px 2px rgba(18, 30, 48, 0.06),
-      0 0 8px rgba(182, 216, 252, 0.30) !important;
+    color: #000000 !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05) !important;
   }
   .search-input::placeholder,
   .input-field::placeholder,
   .textarea-field::placeholder {
-    color: #596474 !important;
+    color: #737373 !important;
   }
 
-  /* 공정표(간트 차트) */
+  /* 공정표(간트 차트) — 무채색 */
   .gantt-shell {
-    background:
-      linear-gradient(155deg, rgba(252, 254, 255, 0.84) 0%, rgba(238, 244, 252, 0.70) 100%),
-      var(--glass-border-grad) !important;
+    background: var(--mono-fill), var(--mono-border-grad) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
-    border: var(--glass-border) !important;
-    border-radius: 28px !important;
-    box-shadow: var(--glass-rim) !important;
+    border: var(--mono-border) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--mono-rim) !important;
     overflow: hidden;
   }
   .gantt-left {
-    background: #ECF1F7 !important;
-    border-right: 1px solid rgba(20, 34, 54, 0.12) !important;
+    background: #F2F2F2 !important;
+    border-right: 1px solid #D4D4D4 !important;
   }
   .gantt-left-head,
   .gantt-months,
   .gantt-dates {
-    background: #E4EBF3 !important;
-    color: #0F141C !important;
+    background: #EBEBEB !important;
+    color: #000000 !important;
   }
-  .gantt-month-label { color: #141B26 !important; }
-  .gantt-day { color: #343E4D !important; }
+  .gantt-month-label { color: #000000 !important; }
+  .gantt-day { color: #404040 !important; }
   .gantt-day.is-today b {
-    background: #1C2634 !important;
+    background: #1A1A1A !important;
     color: #FFFFFF !important;
   }
   .gantt-left-row {
-    background: #F7FAFD !important;
-    color: #0F141C !important;
+    background: #FFFFFF !important;
+    color: #000000 !important;
   }
-  .gantt-bg-day.wknd { background: rgba(20, 40, 68, 0.05) !important; }
-  .gantt-bg-day.today { background: rgba(30, 60, 100, 0.10) !important; }
+  .gantt-bg-day.wknd { background: rgba(0, 0, 0, 0.04) !important; }
+  .gantt-bg-day.today { background: rgba(0, 0, 0, 0.09) !important; }
   .gantt-seg {
     border-radius: 999px !important;
-    box-shadow: 0 2px 6px rgba(18, 30, 48, 0.14);
+    filter: grayscale(1) contrast(1.06) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14) !important;
   }
-  .gantt-add-mini {
-    background: rgba(252, 254, 255, 0.90) !important;
-    border: 1px solid rgba(20, 34, 54, 0.08) !important;
-    border-radius: 999px !important;
-    color: #141B26 !important;
+  .cal-dot,
+  .trade-chip-toggle .dot,
+  .trade-mgr-item .dot,
+  .trade-mgr-color,
+  .color-dot-btn,
+  .map-frame-wrap iframe {
+    filter: grayscale(1) !important;
+  }
+  .map-addr-btn,
+  .map-meta a {
+    color: #171717 !important;
   }
 
   /* 달력 · 드래그 달력 */
   .cal-cell,
   .drag-cal {
-    background:
-      linear-gradient(155deg, rgba(252, 254, 255, 0.78) 0%, rgba(238, 244, 252, 0.60) 100%),
-      var(--glass-border-grad-soft) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    border: 1.3px solid transparent !important;
+    background: #FFFFFF !important;
+    border: 1.2px solid #D4D4D4 !important;
     border-radius: 16px !important;
-    color: #0F141C !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.88),
-      0 0 8px rgba(182, 216, 252, 0.28) !important;
+    color: #000000 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
   }
   .cal-cell.today,
   .drag-cal-day.is-today {
-    background: var(--glass-fill-strong), var(--glass-border-grad) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    box-shadow: 0 0 10px rgba(176, 214, 252, 0.50), 0 3px 10px rgba(18, 30, 48, 0.09) !important;
+    background: #E5E5E5 !important;
+    color: #000000 !important;
+    border-color: #737373 !important;
   }
+  .cal-cell:active,
   .drag-cal-day.selected,
   .drag-cal-day.in-range {
-    background: rgba(26, 36, 52, 0.88) !important;
+    background: #595959 !important;
     color: #FFFFFF !important;
   }
 
-  /* 하단·팝업 시트 */
-  .sheet-backdrop {
-    background: rgba(16, 24, 36, 0.34) !important;
+  /* ===== 창(시트·팝업) 열렸을 때: 뒤쪽 앱 이동 완전 차단 + 뒷배경이 안 보일 정도의 강한 블러 ===== */
+  html:has(.sheet-backdrop.open),
+  html:has(#postcodeOverlay.open),
+  html:has(#memberMgrSheet.open),
+  body:has(.sheet-backdrop.open),
+  body:has(#postcodeOverlay.open),
+  body:has(#memberMgrSheet.open) {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+    touch-action: none !important;
+  }
+  .sheet-backdrop,
+  #postcodeOverlay,
+  #memberMgrSheet {
+    background: rgba(18, 18, 18, 0.68) !important;
+    backdrop-filter: blur(32px) saturate(0%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(0%) !important;
+    overscroll-behavior: contain !important;
+    touch-action: none !important;
   }
   .sheet {
     background:
-      linear-gradient(160deg, rgba(250, 253, 255, 0.84) 0%, rgba(230, 239, 250, 0.72) 100%),
-      var(--glass-border-grad) !important;
+      linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 242, 242, 0.92) 100%),
+      var(--mono-border-grad) !important;
     background-origin: border-box !important;
     background-clip: padding-box, border-box !important;
     border: 1.6px solid transparent !important;
     border-bottom: 0 !important;
-    border-radius: 34px 34px 0 0 !important;
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    border-radius: 30px 30px 0 0 !important;
     box-shadow:
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-      0 -4px 20px rgba(176, 214, 252, 0.44),
-      0 -12px 36px rgba(16, 26, 42, 0.16) !important;
-    color: #0F141C !important;
-  }
-  .close-btn {
-    background: var(--glass-fill-strong), var(--glass-border-grad-soft) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    color: #0F141C !important;
-    border: 1.3px solid transparent !important;
-    border-radius: 999px !important;
-    box-shadow: var(--glass-rim-sm) !important;
-  }
-
-  /* 내비 버튼 */
-  .map-navi-btn.kakao { border-radius: 999px !important; color: #191919 !important; }
-  .map-navi-btn.naver { border-radius: 999px !important; color: #FFFFFF !important; }
-  .map-navi-btn.tmap-white {
-    background: var(--glass-fill-strong), var(--glass-border-grad-soft) !important;
-    background-origin: border-box !important;
-    background-clip: padding-box, border-box !important;
-    border: 1.3px solid transparent !important;
-    color: #0F141C !important;
-    border-radius: 999px !important;
-    box-shadow: var(--glass-rim-sm) !important;
-  }
-
-  /* 현장 정보 수정 빨간 버튼 */
-  #openEditSiteBtn {
-    background: rgba(255, 255, 255, 0.88) !important;
-    color: #DC2626 !important;
-    border: 1.2px solid #DC2626 !important;
-    border-radius: 999px !important;
+      inset 0 1.5px 1px rgba(255, 255, 255, 1),
+      0 -4px 28px rgba(255, 255, 255, 0.48),
+      0 -12px 40px rgba(0, 0, 0, 0.30) !important;
+    color: #000000 !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-y !important;
   }
 
   /* 토스트 알림 */
   .toast {
-    background: rgba(24, 34, 48, 0.92) !important;
+    background: #1A1A1A !important;
     color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.36) !important;
+    border: 1px solid rgba(255, 255, 255, 0.40) !important;
     border-radius: 999px !important;
-    box-shadow: 0 0 12px rgba(176, 214, 252, 0.32), 0 6px 20px rgba(16, 26, 42, 0.22) !important;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.25), 0 6px 20px rgba(0, 0, 0, 0.30) !important;
+  }
+
+  /* 로그인 소셜 버튼 아이콘도 로고 영역 외 무채색 */
+  .social-ico {
+    filter: grayscale(1) !important;
   }
