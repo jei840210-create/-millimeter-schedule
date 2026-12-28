@@ -2663,7 +2663,7 @@
     box-shadow: none !important;
   }
   .map-chip.pre {
-    color: #71717A !important;
+    color: #FCA5A5 !important;
   }
 
   .tab.active,
@@ -2698,6 +2698,49 @@
     outline: none !important;
     box-shadow: none !important;
     border-radius: 0 !important;
+    font-weight: 800 !important;
+  }
+  .map-chip.pre.active,
+  .map-chip.pre:active,
+  .map-chip.pre:focus,
+  .map-chip.pre:focus-visible {
+    background: none !important;
+    border: none !important;
+    color: #F87171 !important;
+    font-weight: 800 !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* 공정표 연도·달 칩 — 순수 텍스트 (안 누르면 회색 / 선택·클릭 시 흰색 굵은 글씨, 배경 알약 금지) */
+  #ganttYearChips .chip,
+  #ganttMonthChips .chip {
+    background: transparent !important;
+    color: #8E8E93 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+    min-height: 0 !important;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: color 120ms ease !important;
+  }
+  #ganttYearChips .chip.active,
+  #ganttMonthChips .chip.active,
+  #ganttYearChips .chip:active,
+  #ganttMonthChips .chip:active,
+  #ganttYearChips .chip:focus,
+  #ganttMonthChips .chip:focus,
+  #ganttYearChips .chip:focus-visible,
+  #ganttMonthChips .chip:focus-visible {
+    background: transparent !important;
+    color: #FFFFFF !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
     font-weight: 800 !important;
   }
 
@@ -2822,6 +2865,31 @@
   .gantt-day.is-today span {
     color: #FFFFFF !important;
     font-weight: 700 !important;
+  }
+  /* 공정표 날짜 색: 토요일 파랑 · 일요일/공휴일 빨강 · 당일은 원형(요일 색)에 검은 숫자 */
+  .gantt-day.is-sat,
+  .gantt-day.is-sat span,
+  .gantt-day.is-sat b {
+    color: #60A5FA !important;
+    opacity: 1 !important;
+  }
+  .gantt-day.is-sun,
+  .gantt-day.is-sun span,
+  .gantt-day.is-sun b,
+  .gantt-day.is-holiday,
+  .gantt-day.is-holiday span,
+  .gantt-day.is-holiday b {
+    color: #F87171 !important;
+    opacity: 1 !important;
+  }
+  .gantt-day.is-today.is-sat b {
+    background: #60A5FA !important;
+    color: #111111 !important;
+  }
+  .gantt-day.is-today.is-sun b,
+  .gantt-day.is-today.is-holiday b {
+    background: #F87171 !important;
+    color: #111111 !important;
   }
 
   /* 6) 뱃지·진행 바·지도 링크 */
@@ -2961,4 +3029,7 @@
     color: #FFFFFF !important;
     border: 0 !important;
     border-radius: 999px !important;
+  }
+  .map-navi-note {
+    display: none !important;
   }

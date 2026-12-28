@@ -398,10 +398,16 @@
   }
 
   function updateHero(sites) {
+    const isPreStatus = s => s.status === 'pre' || s.status === 'plan';
     const mapSites = sites
       .filter(s => s.status === 'active' || s.status === 'contracted' || s.status === 'pre' || s.status === 'plan')
       .filter(s => !(s.steps && s.steps.length > 0 && s.steps.every(st => st.status === 'done')))
-      .sort((a, b) => getSiteStartKey(a).localeCompare(getSiteStartKey(b)));
+      .sort((a, b) => {
+        const ap = isPreStatus(a) ? 1 : 0;
+        const bp = isPreStatus(b) ? 1 : 0;
+        if (ap !== bp) return ap - bp;
+        return getSiteStartKey(a).localeCompare(getSiteStartKey(b));
+      });
     const countEl = document.getElementById('mapSiteCount');
     const chipsEl = document.getElementById('mapChips');
     const frameEl = document.getElementById('siteMapFrame');
@@ -1310,6 +1316,30 @@
   let mmGanttFirstOpen = true;
   let pendingGanttScroll = null;
 
+  // 한국 공휴일 (2025~2027): 양력 공휴일 + 설날·부처님오신날·추석 연휴 + 대체공휴일·임시공휴일·선거일
+  const KR_HOLIDAYS = new Set([
+    // 2025
+    '2025-01-01', '2025-01-27', '2025-01-28', '2025-01-29', '2025-01-30',
+    '2025-03-01', '2025-03-03', '2025-05-05', '2025-05-06', '2025-06-03',
+    '2025-06-06', '2025-08-15', '2025-10-03', '2025-10-05', '2025-10-06',
+    '2025-10-07', '2025-10-08', '2025-10-09', '2025-12-25',
+    // 2026
+    '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-01',
+    '2026-03-02', '2026-05-01', '2026-05-05', '2026-05-24', '2026-05-25',
+    '2026-06-03', '2026-06-06', '2026-07-17', '2026-08-15', '2026-08-17',
+    '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-03', '2026-10-05',
+    '2026-10-09', '2026-12-25',
+    // 2027
+    '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09',
+    '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13',
+    '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16',
+    '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04',
+    '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27'
+  ]);
+  function isKoreanHoliday(key) {
+    return KR_HOLIDAYS.has(key);
+  }
+
   function expandStepDatesForSite(site, dateStr) {
     const baseYear = Number(site && site.year) || 2026;
     const raw = expandDates(dateStr, baseYear);
@@ -1404,7 +1434,7 @@
               ${monthGroups.map(g => `<div class="gantt-month-span" style="flex:0 0 ${g.count * cellW}px;width:${g.count * cellW}px"><span class="gantt-month-label">${g.count >= 4 ? g.label : g.short}</span></div>`).join('')}
             </div>
             <div class="gantt-dates">
-              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => `<div class="gantt-day ${(x.dow===0||x.dow===6)?'wknd':''} ${x.key===_tk?'is-today':''}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`).join(''); })()}
+              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => { const _hol = isKoreanHoliday(x.key); const _sat = x.dow === 6 && !_hol; const _sun = x.dow === 0; const _cls = ['gantt-day', (x.dow===0||x.dow===6)?'wknd':'', _sat?'is-sat':'', _sun?'is-sun':'', _hol?'is-holiday':'', x.key===_tk?'is-today':''].filter(Boolean).join(' '); return `<div class="${_cls}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`; }).join(''); })()}
             </div>
             <div id="ganttTracks"></div>
           </div>
@@ -1523,9 +1553,14 @@
       });
     });
 
+    const monthBtns = Array.from(card.querySelectorAll('#ganttMonthChips [data-gm]'));
+    function setActiveMonthChip(m) {
+      monthBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.gm) === m));
+    }
     card.querySelectorAll('[data-gm]').forEach(b => {
       b.addEventListener('click', () => {
         const m = Number(b.dataset.gm);
+        setActiveMonthChip(m);
         const idx = monthStartIdx[m] || 0;
         scrollEl.scrollLeft = Math.max(0, idx * cellW - 8);
         sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(scrollEl.scrollLeft));
@@ -1685,6 +1720,8 @@
       });
       emptyRow.style.display = shown === 0 ? 'block' : 'none';
       if (visCountEl) visCountEl.textContent = shown ? `현재 ${shown}곳` : '일정 없음';
+      const focusIdx = Math.min(totalDays - 1, Math.max(0, Math.floor((sl + 8) / cellW)));
+      setActiveMonthChip(days[focusIdx].m);
     }
 
     let rafId = null;
