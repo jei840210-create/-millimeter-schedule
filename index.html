@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228f">
+<link rel="stylesheet" href="styles.css?v=20261228g">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -605,7 +605,11 @@
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
       </button>
     </div>
-    <p class="note-box" id="claimsSummary">확인 대기 중인 청구가 없어요.</p>
+    <div class="claim-filter-bar" id="claimsFilterBar" role="group" aria-label="청구 지급 상태 필터">
+      <button type="button" class="claim-filter-btn active" data-claim-filter="all" aria-pressed="true">전체 보기 <span class="claim-filter-count">0</span></button>
+      <button type="button" class="claim-filter-btn" data-claim-filter="pending" aria-pressed="false">지급 대기 <span class="claim-filter-count">0</span></button>
+      <button type="button" class="claim-filter-btn" data-claim-filter="paid" aria-pressed="false">지급 완료 <span class="claim-filter-count">0</span></button>
+    </div>
     <div class="claim-list" id="claimsList"></div>
   </div>
 </div>
@@ -739,7 +743,7 @@
   </div>
 </div>
 
-<script src="app.js?v=20261228f"></script>
+<script src="app.js?v=20261228g"></script>
 <script src="backup.js?v=20261224w"></script>
 <script type="module" src="auth.js?v=20261224w"></script>
 <script>

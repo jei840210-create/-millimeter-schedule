@@ -2616,8 +2616,18 @@
     }
   ];
 
+  let claimFilter = 'all'; // 'all' | 'pending' | 'paid'
+
   function isClaimPaid(id) {
     return localStorage.getItem('bill_claim_paid:' + id) === '1';
+  }
+
+  // 되돌림(대기)도 키를 지우지 않고 '0'으로 남긴다.
+  // removeItem으로 지우면 작업공간 동기화(auth.js)의 setDoc({ kv }, { merge: true })가
+  // Firestore에서 옛 '1' 키를 지우지 못해, onSnapshot이 곧바로 '1'을 localStorage에 되살린다.
+  // 그 결과 여러 건을 '지급 대기'로 바꿔도 마지막 한 건만 남고 앞의 건이 빠지는 것처럼 보였다.
+  function setClaimPaid(id, paid) {
+    localStorage.setItem('bill_claim_paid:' + id, paid ? '1' : '0');
   }
 
   function updateClaimBadge() {
@@ -2630,19 +2640,38 @@
 
   function renderClaimsSheet() {
     const listEl = document.getElementById('claimsList');
-    const sumEl = document.getElementById('claimsSummary');
-    if (!listEl || !sumEl) return;
-    const pending = BASE_CLAIMS.filter(c => !isClaimPaid(c.id));
-    const pendingSum = pending.reduce((a, c) => a + c.amount, 0);
-    sumEl.innerHTML = pending.length
-      ? `<b>청구 대기 ${pending.length}건</b> · 합계 <b>${won(pendingSum)}</b>`
-      : '모든 비용 청구가 지급 완료되었습니다.';
+    const filterEl = document.getElementById('claimsFilterBar');
+    if (!listEl) return;
+    const paidList = BASE_CLAIMS.filter(c => isClaimPaid(c.id));
+    const pendingList = BASE_CLAIMS.filter(c => !isClaimPaid(c.id));
+    const counts = { all: BASE_CLAIMS.length, pending: pendingList.length, paid: paidList.length };
 
+    if (filterEl) {
+      filterEl.querySelectorAll('[data-claim-filter]').forEach(btn => {
+        const key = btn.dataset.claimFilter;
+        const active = key === claimFilter;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        const cnt = btn.querySelector('.claim-filter-count');
+        if (cnt) cnt.textContent = String(counts[key] ?? 0);
+      });
+    }
+
+    const items = claimFilter === 'pending' ? pendingList : claimFilter === 'paid' ? paidList : BASE_CLAIMS;
     listEl.innerHTML = '';
-    BASE_CLAIMS.forEach(c => {
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'claim-empty';
+      empty.textContent = claimFilter === 'pending' ? '지급 대기 중인 청구가 없어요.' : '지급 완료된 청구가 없어요.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    items.forEach(c => {
       const paid = isClaimPaid(c.id);
       const item = document.createElement('div');
       item.className = 'claim-item' + (paid ? ' paid' : '');
+      item.dataset.claimId = c.id;
       item.innerHTML = `
         <div class="claim-top">
           <span class="claim-who">${esc(c.worker)} · ${esc(c.trade)}</span>
@@ -2656,10 +2685,10 @@
       `;
       item.querySelector('button').addEventListener('click', () => {
         if (paid) {
-          localStorage.removeItem('bill_claim_paid:' + c.id);
-          showToast(`${c.worker} 청구를 '대기'로 되돌렸어요.`);
+          setClaimPaid(c.id, false);
+          showToast(`${c.worker} 청구를 '지급 대기'로 되돌렸어요.`);
         } else {
-          localStorage.setItem('bill_claim_paid:' + c.id, '1');
+          setClaimPaid(c.id, true);
           showToast(`${c.worker} ${won(c.amount)} 지급 완료 처리했어요.`);
         }
         updateClaimBadge();
@@ -2670,7 +2699,17 @@
   }
 
   const claimsSheet = document.getElementById('claimsSheet');
+  const claimsFilterBar = document.getElementById('claimsFilterBar');
+  if (claimsFilterBar) {
+    claimsFilterBar.addEventListener('click', e => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-claim-filter]') : null;
+      if (!btn) return;
+      claimFilter = btn.dataset.claimFilter || 'all';
+      renderClaimsSheet();
+    });
+  }
   document.getElementById('openClaimsBtn').addEventListener('click', () => {
+    claimFilter = 'all';
     renderClaimsSheet();
     claimsSheet.classList.add('open');
   });
