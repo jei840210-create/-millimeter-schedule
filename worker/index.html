@@ -1,21 +1,48 @@
 <!doctype html>
-<html lang="ko" data-wide>
+<html lang="ko" data-wide data-theme="black">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>작업자 일정·청구</title>
+<meta name="theme-color" content="#141414">
+<script>
+/* 첫 화면 깜빡임 방지: 저장된 화면 테마(mm_theme)를 그리기 전에 먼저 적용 (기본값 black) */
+(function () {
+  var t = 'black';
+  try {
+    if (localStorage.getItem('mm_theme') === 'white') t = 'white';
+  } catch (e) {}
+  document.documentElement.setAttribute('data-theme', t);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'white' ? '#F2F2F7' : '#141414');
+})();
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261224">
+<link rel="stylesheet" href="styles.css?v=20261228w1">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
+  <defs>
+    <symbol id="glyph-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></symbol>
+  </defs>
+</svg>
 <div class="wrap">
   <header class="topbar">
-    <img src="ci-logo.png" alt="밀리미터제이케이 로고" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex:0 0 42px;">
-    <div>
-      <h1>작업자 일정·청구</h1>
-      <p>진영전기님 전용 화면 · 밀리미터제이케이</p>
+    <div class="brand">
+      <img src="ci-logo.png" alt="밀리미터제이케이 로고">
+      <div>
+        <h1>작업자 일정·청구</h1>
+        <p>진영전기님 전용 화면 · 밀리미터제이케이</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="openThemeSheetBtn" aria-label="화면 테마 설정" title="화면 테마">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M19.16 9.95 L21.76 10.37 A9.9 9.9 0 0 1 21.76 13.63 L19.16 14.05 A7.45 7.45 0 0 1 18.52 15.61 L20.06 17.75 A9.9 9.9 0 0 1 17.75 20.06 L15.61 18.52 A7.45 7.45 0 0 1 14.05 19.16 L13.63 21.76 A9.9 9.9 0 0 1 10.37 21.76 L9.95 19.16 A7.45 7.45 0 0 1 8.39 18.52 L6.25 20.06 A9.9 9.9 0 0 1 3.94 17.75 L5.48 15.61 A7.45 7.45 0 0 1 4.84 14.05 L2.24 13.63 A9.9 9.9 0 0 1 2.24 10.37 L4.84 9.95 A7.45 7.45 0 0 1 5.48 8.39 L3.94 6.25 A9.9 9.9 0 0 1 6.25 3.94 L8.39 5.48 A7.45 7.45 0 0 1 9.95 4.84 L10.37 2.24 A9.9 9.9 0 0 1 13.63 2.24 L14.05 4.84 A7.45 7.45 0 0 1 15.61 5.48 L17.75 3.94 A9.9 9.9 0 0 1 20.06 6.25 L18.52 8.39 A7.45 7.45 0 0 1 19.16 9.95 Z M8.7 12A3.3 3.3 0 1 0 15.3 12A3.3 3.3 0 1 0 8.7 12Z"></path>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -102,9 +129,177 @@
   </div>
 </div>
 
+<!-- 화면 테마 선택 창 (메인 앱과 같은 mm_theme 키로 기기에 저장) -->
+<div id="themeSheet" role="dialog" aria-modal="true" aria-labelledby="themeSheetTitle">
+  <div class="auth-card">
+    <h3 id="themeSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">화면 테마</h3>
+    <p style="margin:0 0 14px;font-size:12px;color:var(--t-quiet-68);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
+    <div class="theme-choice-grid" role="group" aria-label="화면 테마 선택">
+      <button type="button" class="theme-choice-btn" data-theme-choice="black" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-black" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="theme-choice-title">블랙</span>
+      </button>
+      <button type="button" class="theme-choice-btn" data-theme-choice="white" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-white" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="theme-choice-title">화이트</span>
+      </button>
+    </div>
+    <div class="theme-sheet-actions">
+      <button type="button" id="themeSheetCloseBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261224"></script>
-<script type="module" src="sync.js?v=20261224b"></script>
+<script src="app.js?v=20261228w1"></script>
+<script type="module" src="sync.js?v=20261228w1"></script>
+<script>
+/* 공용 모달 배경 스크롤 잠금 (비용 청구 창 · 화면 테마 창 공통)
+   창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
+   열려 있는 창이 모두 닫혔을 때만 저장해 둔 scrollY 위치로 되돌린다. */
+(function () {
+  const MODAL_IDS = ['claimSheet', 'themeSheet'];
+  const MODAL_CLOSERS = {};
+  let modalBgLocked = false;
+  let modalBgSavedY = 0;
+
+  function isModalOpen(id) {
+    const el = document.getElementById(id);
+    return !!(el && el.classList.contains('open'));
+  }
+  function anyModalOpen() {
+    return MODAL_IDS.some(isModalOpen);
+  }
+  function lockModalBg() {
+    if (modalBgLocked) return; // 이미 잠겨 있으면 저장 위치를 덮어쓰지 않음(중복 열기 대비)
+    modalBgSavedY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    document.body.style.top = (-modalBgSavedY) + 'px';
+    document.documentElement.classList.add('modal-bg-lock');
+    document.body.classList.add('modal-bg-lock');
+    modalBgLocked = true;
+  }
+  function unlockModalBg() {
+    if (!modalBgLocked) return;
+    const restoreY = modalBgSavedY;
+    modalBgLocked = false;
+    modalBgSavedY = 0;
+    document.documentElement.classList.remove('modal-bg-lock');
+    document.body.classList.remove('modal-bg-lock');
+    document.body.style.top = '';
+    window.scrollTo(0, restoreY);
+    requestAnimationFrame(() => {
+      if (!modalBgLocked) window.scrollTo(0, restoreY);
+    });
+  }
+  function syncModalBgLock() {
+    if (anyModalOpen()) lockModalBg();
+    else unlockModalBg();
+  }
+  window.lockModalBg = lockModalBg;
+  window.unlockModalBg = unlockModalBg;
+  window.syncModalBgLock = syncModalBgLock;
+  window.MM_MODAL_IDS = MODAL_IDS;
+  window.MM_SYNC_MODAL_LOCK = syncModalBgLock;
+  window.MM_LOCK_MODAL_BG = lockModalBg;
+  window.MM_UNLOCK_MODAL_BG = unlockModalBg;
+  window.MM_REGISTER_MODAL_CLOSER = (id, fn) => { MODAL_CLOSERS[id] = fn; };
+  window.MM_CLOSE_ALL_MODALS = function () {
+    MODAL_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || !el.classList.contains('open')) return;
+      if (typeof MODAL_CLOSERS[id] === 'function') MODAL_CLOSERS[id]();
+      else el.classList.remove('open');
+    });
+    syncModalBgLock();
+  };
+
+  // 2개 모달 공통: 카드 바깥(어두운 배경)을 손가락으로 끌면 배경이 움직이지 않도록 차단.
+  // 카드 안쪽은 그대로 스크롤·클릭 가능하다.
+  MODAL_IDS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchmove', (e) => {
+      const card = el.querySelector('.auth-card, .sheet');
+      if (card && e.target && card.contains(e.target)) return;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+  });
+
+  // ESC 키: 열려 있는 모달 중 가장 위에 뜬 창 하나만 닫고, 모두 닫혔으면 배경 잠금 해제
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    const topFirst = ['themeSheet', 'claimSheet'];
+    const openId = topFirst.find(isModalOpen);
+    if (!openId) return;
+    e.preventDefault();
+    if (typeof MODAL_CLOSERS[openId] === 'function') MODAL_CLOSERS[openId]();
+    else document.getElementById(openId).classList.remove('open');
+    syncModalBgLock();
+  });
+})();
+</script>
+<script>
+/* 화면 테마(블랙 / 화이트) 전환: 저장 키 localStorage 'mm_theme' (메인 앱과 같은 키·같은 값) */
+(function () {
+  const THEME_KEY = 'mm_theme';
+  const META_COLOR = { black: '#141414', white: '#F2F2F7' };
+  const root = document.documentElement;
+  const sheet = document.getElementById('themeSheet');
+  const gear = document.getElementById('openThemeSheetBtn');
+
+  function normalize(v) {
+    return v === 'white' ? 'white' : 'black';
+  }
+  function readSaved() {
+    try { return normalize(localStorage.getItem(THEME_KEY)); } catch (e) { return 'black'; }
+  }
+  function applyTheme(theme, save) {
+    theme = normalize(theme);
+    root.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', META_COLOR[theme]);
+    document.querySelectorAll('#themeSheet [data-theme-choice]').forEach((b) => {
+      const on = b.getAttribute('data-theme-choice') === theme;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (save) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    }
+    window.MM_CURRENT_THEME = theme;
+  }
+  function openThemeSheet() {
+    if (!sheet) return;
+    sheet.classList.add('open');
+    if (window.MM_LOCK_MODAL_BG) window.MM_LOCK_MODAL_BG();
+  }
+  function closeThemeSheet() {
+    if (sheet) sheet.classList.remove('open');
+    if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+  }
+  if (window.MM_REGISTER_MODAL_CLOSER) window.MM_REGISTER_MODAL_CLOSER('themeSheet', closeThemeSheet);
+
+  if (gear) {
+    gear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openThemeSheet();
+    });
+  }
+  if (sheet) {
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet) closeThemeSheet();
+    });
+    const closeBtn = document.getElementById('themeSheetCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', closeThemeSheet);
+    sheet.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-theme-choice'), true));
+    });
+  }
+
+  // 처음 열 때: 저장된 테마가 있으면 복원, 없으면 기본값 black
+  applyTheme(readSaved(), false);
+})();
+</script>
 </body>
 </html>

@@ -15,6 +15,30 @@
   };
   const MY_TRADES = new Set(['전기', '전기조명']);
 
+  // 한국 공휴일 (2025~2027): 메인 앱 KR_HOLIDAYS와 동일한 목록
+  const KR_HOLIDAYS = new Set([
+    // 2025
+    '2025-01-01', '2025-01-27', '2025-01-28', '2025-01-29', '2025-01-30',
+    '2025-03-01', '2025-03-03', '2025-05-05', '2025-05-06', '2025-06-03',
+    '2025-06-06', '2025-08-15', '2025-10-03', '2025-10-05', '2025-10-06',
+    '2025-10-07', '2025-10-08', '2025-10-09', '2025-12-25',
+    // 2026
+    '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-01',
+    '2026-03-02', '2026-05-01', '2026-05-05', '2026-05-24', '2026-05-25',
+    '2026-06-03', '2026-06-06', '2026-07-17', '2026-08-15', '2026-08-17',
+    '2026-09-24', '2026-09-25', '2026-09-26', '2026-10-03', '2026-10-05',
+    '2026-10-09', '2026-12-25',
+    // 2027
+    '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09',
+    '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13',
+    '2027-06-06', '2027-07-17', '2027-07-19', '2027-08-15', '2027-08-16',
+    '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04',
+    '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27'
+  ]);
+  function isKoreanHoliday(key) {
+    return KR_HOLIDAYS.has(key);
+  }
+
   function make20DaySteps(startMonth, startDay, statuses) {
     const spans = [
       ['철거', 2], ['전기', 2], ['목공', 4], ['금속', 2],
@@ -450,6 +474,10 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
       });
       emptyRow.style.display = shown === 0 ? 'block' : 'none';
       if (visCountEl) visCountEl.textContent = shown ? `현재 ${shown}곳` : '일정 없음';
+      // 지금 보이는 달에 맞춰 월 칩(순수 텍스트)의 선택 상태를 갱신
+      const firstIdx = Math.max(0, Math.floor((sl + 8) / cellW));
+      const curMonth = new Date(2026, 0, 1 + firstIdx).getMonth() + 1;
+      card.querySelectorAll('[data-gm]').forEach(b => b.classList.toggle('active', Number(b.dataset.gm) === curMonth));
     }
 
     card.querySelectorAll('[data-gm]').forEach(b => {
@@ -541,7 +569,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     const cellW = 34;
     const dows = ['일','월','화','수','목','금','토'];
     const { days, dayIndex, monthStartIdx, totalDays } = buildYearDays(2026);
-    const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
+    const gridBg = `linear-gradient(to right, var(--t-gantt-grid) 1px, transparent 1px)`;
 
     const jobById = {};
     jobs.forEach(j => { jobById[j.id] = j; });
@@ -566,7 +594,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
           <div class="gantt-inner" style="width:${totalDays * cellW}px">
             ${buildMonthGroupsHtml(days, cellW)}
             <div class="gantt-dates">
-              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => `<div class="gantt-day ${(x.dow===0||x.dow===6)?'wknd':''} ${x.key===_tk?'is-today':''}"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`).join(''); })()}
+              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => { const _hol = isKoreanHoliday(x.key); const _sat = x.dow === 6 && !_hol; const _sun = x.dow === 0; const _cls = ['gantt-day', (x.dow===0||x.dow===6)?'wknd':'', _sat?'is-sat':'', _sun?'is-sun':'', _hol?'is-holiday':'', x.key===_tk?'is-today':''].filter(Boolean).join(' '); return `<div class="${_cls}"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`; }).join(''); })()}
             </div>
             <div id="wgTracks"></div>
           </div>
@@ -707,7 +735,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     const cellW = 34;
     const dows = ['일','월','화','수','목','금','토'];
     const { days, dayIndex, monthStartIdx, totalDays } = buildYearDays(2026);
-    const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
+    const gridBg = `linear-gradient(to right, var(--t-gantt-grid) 1px, transparent 1px)`;
 
     const contractBySite = {};
     ALL_SITE_SCHEDULES.forEach(s => { contractBySite[s.name] = s.contractStatus; });
@@ -738,7 +766,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
           <div class="gantt-inner" style="width:${totalDays * cellW}px">
             ${buildMonthGroupsHtml(days, cellW)}
             <div class="gantt-dates">
-              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => `<div class="gantt-day ${(x.dow===0||x.dow===6)?'wknd':''} ${x.key===_tk?'is-today':''}"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`).join(''); })()}
+              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => { const _hol = isKoreanHoliday(x.key); const _sat = x.dow === 6 && !_hol; const _sun = x.dow === 0; const _cls = ['gantt-day', (x.dow===0||x.dow===6)?'wknd':'', _sat?'is-sat':'', _sun?'is-sun':'', _hol?'is-holiday':'', x.key===_tk?'is-today':''].filter(Boolean).join(' '); return `<div class="${_cls}"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`; }).join(''); })()}
             </div>
             <div id="myTracks"></div>
           </div>
@@ -897,6 +925,9 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
   }
 
   const claimSheet = document.getElementById('claimSheet');
+  function syncModalBgLock() {
+    if (typeof window.MM_SYNC_MODAL_LOCK === 'function') window.MM_SYNC_MODAL_LOCK();
+  }
   function openClaim(j) {
     claimingJob = j;
     document.getElementById('claimTitle').textContent = `${j.site} · ${j.trade}`;
@@ -904,9 +935,14 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     document.getElementById('clAmount').value = j.claimAmount || (Number(j.days)||0)*(Number(j.rate)||0);
     document.getElementById('clNote').value = j.claimNote || '';
     claimSheet.classList.add('open');
+    syncModalBgLock();
   }
-  document.getElementById('closeClaim').addEventListener('click', () => claimSheet.classList.remove('open'));
-  claimSheet.addEventListener('click', e => { if (e.target === claimSheet) claimSheet.classList.remove('open'); });
+  function closeClaimSheet() {
+    claimSheet.classList.remove('open');
+    syncModalBgLock();
+  }
+  document.getElementById('closeClaim').addEventListener('click', closeClaimSheet);
+  claimSheet.addEventListener('click', e => { if (e.target === claimSheet) closeClaimSheet(); });
   document.getElementById('submitClaim').addEventListener('click', () => {
     if (!claimingJob) return;
     saveJobPatch(claimingJob.id, {
@@ -915,7 +951,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
       claimNote: document.getElementById('clNote').value.trim(),
       bill: 'billed'
     });
-    claimSheet.classList.remove('open');
+    closeClaimSheet();
     showToast('비용 청구 요청을 보냈어요.');
     render();
   });
