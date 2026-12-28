@@ -1120,6 +1120,14 @@ body.modal-bg-lock {
 
 /* ===== 화이트 테마 전용 보정 (변수만으로 표현되지 않는 부분) ===== */
 html[data-theme="white"] .gantt-seg.status-done { color: #FFFFFF; }
+/* 연한 회색 서브카드(.job-box #F2F2F7) 안의 기본 버튼·배지는 흰 알약으로 대비 */
+html[data-theme="white"] .job-box .btn:not(.primary):not(.active-state) {
+  background: #FFFFFF;
+}
+html[data-theme="white"] .job-box .badge:not(.confirm):not(.done):not(.billed):not(.paid) {
+  background: #FFFFFF;
+  border-color: transparent;
+}
 
 /* ===== 화면 테마 선택 창 (메인 앱 #themeSheet와 같은 무테두리 중앙 모달) ===== */
 #themeSheet {
