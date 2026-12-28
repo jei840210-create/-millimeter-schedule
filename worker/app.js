@@ -11,7 +11,11 @@
     '도장': '#7C3AED',
     '전기조명': '#0284C7',
     '가구': '#059669',
-    '마감': '#DB2777'
+    '마감': '#DB2777',
+    'AS': '#DC2626',
+    '방수': '#0D9488',
+    '청소': '#65A30D',
+    '에어컨': '#4F46E5'
   };
   const MY_TRADES = new Set(['전기', '전기조명']);
 
@@ -242,21 +246,16 @@
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  function getJobs() {
-    return BASE_JOBS.map(j => {
-      const raw = localStorage.getItem('wjob:' + j.id);
-      return raw ? { ...j, ...JSON.parse(raw) } : { ...j };
-    });
-  }
   function saveJobPatch(id, patch) {
     const raw = localStorage.getItem('wjob:' + id);
     const prev = raw ? JSON.parse(raw) : {};
     localStorage.setItem('wjob:' + id, JSON.stringify({ ...prev, ...patch }));
   }
 
+  // "12/26", "12/28~12/29", "12/30~01/02", "1/2~1/3" 같은 날짜를 YYYY-MM-DD 목록으로 펼친다 (메인 앱과 동일 규칙)
   function expandDates(dateStr, baseYear) {
     if (!dateStr || dateStr === '미정') return [];
-    const parts = String(dateStr).split('~').map(x => x.trim());
+    const parts = String(dateStr).trim().split('~').map(x => x.trim());
     const parse = (t, fm) => {
       if (/^\d{1,2}\/\d{1,2}$/.test(t)) { const [m,d] = t.split('/').map(Number); return { m, d }; }
       if (/^\d{1,2}$/.test(t) && fm) return { m: fm, d: Number(t) };
@@ -265,13 +264,15 @@
     const st = parse(parts[0], null);
     if (!st) return [];
     const ed = parts[1] ? parse(parts[1], st.m) : st;
-    const d1 = new Date(baseYear, st.m - 1, st.d);
-    const y2 = ed.m < st.m ? baseYear + 1 : baseYear;
+    if (!ed) return [];
+    const y1 = Number(baseYear) || 2026;
+    const d1 = new Date(y1, st.m - 1, st.d);
+    const y2 = ed.m < st.m ? y1 + 1 : y1;
     const d2 = new Date(y2, ed.m - 1, ed.d);
     const out = [];
     const cur = new Date(d1);
     let g = 0;
-    while (cur <= d2 && g < 35) {
+    while (cur <= d2 && g < 45) {
       out.push(`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`);
       cur.setDate(cur.getDate() + 1);
       g++;
@@ -287,79 +288,457 @@
     '우지커피 파주점': { lat: 37.725602, lng: 126.767163, address: '경기 파주시 운정역길 368 (운정역)' },
     '우지커피 천안점': { lat: 36.813585, lng: 127.141690, address: '충남 천안시 (천안 CGV 일대)' }
   };
+  // 메인 앱의 기본 현장 id (동기화된 sitemeta:·step:·specialnote: 값을 찾을 때 사용)
+  const SITE_MAIN_ID = {
+    '우지커피 일산점': 'wooji-ilsan-2611',
+    '우지커피 백석점': 'wooji-baekseok-2611',
+    '우지커피 정발점': 'wooji-jeongbal-2611',
+    '우지커피 탄현점': 'wooji-tanhyeon-2611',
+    '우지커피 파주점': 'wooji-paju-2611',
+    '우지커피 천안점': 'c-1798005469335'
+  };
+  const MAIN_DEFAULT_COORDS = {
+    'wooji-ilsan-2611': { address: '경기 고양시 일산동구 중앙로 지하 1180 (마두역)', lat: 37.652241, lng: 126.777611 },
+    'wooji-baekseok-2611': { address: '경기 고양시 일산동구 중앙로 지하 1042 (백석역)', lat: 37.642962, lng: 126.788132 },
+    'wooji-jeongbal-2611': { address: '경기 고양시 일산동구 중앙로 지하 1270 (정발산역)', lat: 37.659481, lng: 126.773406 },
+    'wooji-tanhyeon-2611': { address: '경기 고양시 일산서구 경의로 856 (탄현역)', lat: 37.693989, lng: 126.761078 },
+    'wooji-paju-2611': { address: '경기 파주시 운정역길 368 (운정역)', lat: 37.725602, lng: 126.767163 },
+    'c-1798005469335': { address: '충남 천안시 (천안 CGV 일대)', lat: 36.813585, lng: 127.141690 }
+  };
+  const WORKER_APP_URL = 'https://jei840210-create.github.io/-millimeter-schedule/worker/';
   let selectedMapSiteName = null;
+  let ganttYear = (() => {
+    try { const y = Number(sessionStorage.getItem('wk_gantt_year')); return y || new Date().getFullYear(); }
+    catch (_) { return new Date().getFullYear(); }
+  })();
   function buildOsmUrl(lat, lng) { const d = 0.012; return `https://www.openstreetmap.org/export/embed.html?bbox=${(lng-d).toFixed(6)}%2C${(lat-d).toFixed(6)}%2C${(lng+d).toFixed(6)}%2C${(lat+d).toFixed(6)}&layer=mapnik&marker=${lat.toFixed(6)}%2C${lng.toFixed(6)}`; }
-let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?bbox=126.765611%2C37.640241%2C126.789611%2C37.664241&layer=mapnik&marker=37.652241%2C126.777611';
+  let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?bbox=126.765611%2C37.640241%2C126.789611%2C37.664241&layer=mapnik&marker=37.652241%2C126.777611';
 
-  function scheduleStartKey(s) {
-    const m = String(s.period || '').match(/(\d{1,2})\/(\d{1,2})/);
-    const mm = m ? String(m[1]).padStart(2, '0') : '99';
-    const dd = m ? String(m[2]).padStart(2, '0') : '99';
-    return `${s.year || 2026}-${mm}-${dd}`;
+  // ── 동기화된 공정(settings/trades)과 메인 앱 현장 데이터 읽기 ──
+  function readJson(key, fallback) {
+    try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); }
+    catch (_) { return fallback; }
+  }
+  function getCustomTrades() {
+    let list = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : readJson('custom_trades', []);
+    if (!Array.isArray(list)) list = [];
+    // 공정 관리에서 삭제한 추가 공정은 items에서 빠지므로 여기 목록이 곧 현재 추가 공정이다
+    return list.filter(t => t && typeof t.name === 'string' && t.name);
+  }
+  function getDeletedTradeSet() {
+    let list = Array.isArray(window.MM_DELETED_TRADES) ? window.MM_DELETED_TRADES : readJson('deleted_trades', []);
+    if (!Array.isArray(list)) list = [];
+    return new Set(list.filter(n => typeof n === 'string' && n));
+  }
+  function tradeColor(name) {
+    if (TRADE_COLOR[name]) return TRADE_COLOR[name];
+    const custom = getCustomTrades().find(t => t.name === name);
+    return (custom && custom.color) || '#64748B';
+  }
+  // 범례에 보여 줄 공정 목록: 삭제한 기본 공정은 빼고, 추가한 공정은 더한다.
+  // (삭제한 기본 공정 이름으로 이미 잡혀 있는 현장 공정 막대는 색·이름 그대로 안전하게 표시된다)
+  function getVisibleTrades() {
+    const deleted = getDeletedTradeSet();
+    const seen = new Set();
+    const out = [];
+    [...DEFAULT_TRADES, 'AS', '방수', '청소', '에어컨'].forEach(name => {
+      if (deleted.has(name) || seen.has(name)) return;
+      seen.add(name);
+      out.push({ name, color: tradeColor(name) });
+    });
+    getCustomTrades().forEach(t => {
+      if (seen.has(t.name)) return;
+      seen.add(t.name);
+      out.push({ name: t.name, color: t.color || '#64748B' });
+    });
+    return out;
   }
 
-  function updateHero(jobs) {
+  function parsePeriodToDates(period, fallbackYear) {
+    const fy = Number(fallbackYear) || new Date().getFullYear();
+    const s = String(period || '').trim();
+    const m = s.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\s*~\s*(?:(\d{4})[.\-\/])?(\d{1,2})[.\-\/](\d{1,2})/);
+    if (m) {
+      const y1 = m[1], m1 = String(m[2]).padStart(2, '0'), d1 = String(m[3]).padStart(2, '0');
+      const y2 = m[4] || y1, m2 = String(m[5]).padStart(2, '0'), d2 = String(m[6]).padStart(2, '0');
+      return { start: `${y1}-${m1}-${d1}`, end: `${y2}-${m2}-${d2}` };
+    }
+    const m2 = s.match(/(\d{1,2})[.\-\/](\d{1,2})\s*~\s*(\d{1,2})[.\-\/](\d{1,2})/);
+    if (m2) {
+      const sm = Number(m2[1]), em = Number(m2[3]);
+      const ey = em < sm ? fy + 1 : fy;
+      return {
+        start: `${fy}-${String(m2[1]).padStart(2, '0')}-${String(m2[2]).padStart(2, '0')}`,
+        end: `${ey}-${String(m2[3]).padStart(2, '0')}-${String(m2[4]).padStart(2, '0')}`
+      };
+    }
+    const single = s.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+    if (single) {
+      const d = `${single[1]}-${String(single[2]).padStart(2, '0')}-${String(single[3]).padStart(2, '0')}`;
+      return { start: d, end: d };
+    }
+    return { start: '', end: '' };
+  }
+
+  // 해를 넘기는 현장(예: 2026.12.15~2027.01.03)에서 1월 공정은 다음 해로 계산한다 (메인 앱 expandStepDatesForSite와 동일)
+  function expandStepDatesForSite(site, dateStr) {
+    const baseYear = Number(site && site.year) || 2026;
+    const raw = expandDates(dateStr, baseYear);
+    if (!raw.length) return raw;
+    const p = String((site && site.period) || '');
+    const mCross = p.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\s*~\s*(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+    if (mCross && Number(mCross[4]) > Number(mCross[1])) {
+      const startMonth = Number(mCross[2]);
+      const stepMonth = Number(raw[0].slice(5, 7));
+      if (stepMonth < startMonth) {
+        return expandDates(dateStr, Number(mCross[4]));
+      }
+    }
+    return raw;
+  }
+
+  function getSchedulePeriodText(s) {
+    const p = parsePeriodToDates(s.period, s.year);
+    if (p.start && p.end) {
+      const a = p.start.split('-').map(Number);
+      const b = p.end.split('-').map(Number);
+      return `${a[1]}/${a[2]}~${b[1]}/${b[2]}`;
+    }
+    return s.period || '';
+  }
+
+  function scheduleStartKey(s) {
+    const p = parsePeriodToDates(s.period, s.year);
+    if (p.start) return p.start;
+    for (const st of (s.steps || [])) {
+      const ds = expandStepDatesForSite(s, st.date);
+      if (ds.length) return ds[0];
+    }
+    return `${s.year || 9999}-12-31`;
+  }
+  function getScheduleYearRange(s) {
+    const p = parsePeriodToDates(s.period, s.year);
+    let y1 = p.start ? Number(p.start.slice(0, 4)) : (Number(s.year) || null);
+    let y2 = p.end ? Number(p.end.slice(0, 4)) : y1;
+    (s.steps || []).forEach(st => {
+      const ds = expandStepDatesForSite(s, st.date);
+      if (!ds.length) return;
+      const a = Number(ds[0].slice(0, 4));
+      const b = Number(ds[ds.length - 1].slice(0, 4));
+      if (y1 === null || a < y1) y1 = a;
+      if (y2 === null || b > y2) y2 = b;
+    });
+    return { y1, y2 };
+  }
+
+  function cloneSchedule(base) {
+    return {
+      ...base,
+      steps: (base.steps || []).map(st => ({ ...st })),
+      jobMap: base.jobMap ? { ...base.jobMap } : null
+    };
+  }
+
+  // 메인 앱과 같은 규칙으로 기본 공정 단계 + localStorage 덮어쓰기(step:·deletedsteps:·customsteps:)를 합친다
+  function mergeMainSteps(id, baseSteps) {
+    const delRaw = readJson('deletedsteps:' + id, []);
+    const delSet = new Set(Array.isArray(delRaw) ? delRaw : []);
+    const out = [];
+    (baseSteps || []).forEach((st, idx) => {
+      if (!st || delSet.has(idx)) return;
+      const ov = readJson(`step:${id}:${idx}`, null);
+      out.push(ov && typeof ov === 'object' ? { ...st, ...ov } : { ...st });
+    });
+    const cs = readJson('customsteps:' + id, []);
+    if (Array.isArray(cs)) {
+      cs.forEach((c, i) => {
+        if (!c || !c.trade) return;
+        out.push({ ...c, _cid: c.cid || ('c' + i) });
+      });
+    }
+    return out;
+  }
+
+  function applySiteFields(s, merged, id) {
+    if (merged.name) s.name = String(merged.name);
+    if (merged.shortName !== undefined) s.shortName = String(merged.shortName || '');
+    if (merged.period) s.period = String(merged.period);
+    if (merged.year) s.year = Number(merged.year) || s.year;
+    if (merged.address !== undefined) s.address = String(merged.address || '');
+    if (typeof merged.lat === 'number' && !isNaN(merged.lat)) s.lat = merged.lat;
+    if (typeof merged.lng === 'number' && !isNaN(merged.lng)) s.lng = merged.lng;
+    if (merged.status) {
+      s.mainStatus = merged.status;
+      s.contractStatus = (merged.status === 'pre' || merged.status === 'plan') ? 'pre' : (merged.status === 'past' ? 'past' : 'active');
+    }
+  }
+
+  // 단계마다 '내 공정' 일감 id를 붙인다. 기본 현장은 기존 jobMap(j-...), 동기화로 새로 생긴 현장·단계는 sync:id:태그 일감을 만든다.
+  function assignJobIds(s) {
+    const used = new Set();
+    (s.steps || []).forEach((st, idx) => {
+      delete st.jobId;
+      delete st._syncJob;
+      if (!MY_TRADES.has(st.trade)) return;
+      const mapped = s.jobMap && s.jobMap[st.trade];
+      if (mapped && !used.has(mapped)) { st.jobId = mapped; used.add(mapped); return; }
+      if (s._mainId) {
+        const tag = st._cid || idx;
+        st.jobId = `sync:${s._mainId}:${tag}`;
+        st._syncJob = true;
+      }
+    });
+  }
+
+  function makeScheduleFromMainSite(id, merged) {
+    const startIso = parsePeriodToDates(merged.period, merged.year).start;
+    const year = startIso ? Number(startIso.slice(0, 4)) : (Number(merged.year) || new Date().getFullYear());
+    const def = MAIN_DEFAULT_COORDS[id] || null;
+    const s = {
+      mainId: id, _mainId: id, _baseName: null,
+      name: String(merged.name),
+      shortName: merged.shortName || '',
+      contractStatus: 'active',
+      period: merged.period || '',
+      year,
+      steps: mergeMainSteps(id, Array.isArray(merged.steps) ? merged.steps : []),
+      jobMap: null,
+      address: merged.address || (def ? def.address : ''),
+      lat: (typeof merged.lat === 'number' && !isNaN(merged.lat)) ? merged.lat : (def ? def.lat : null),
+      lng: (typeof merged.lng === 'number' && !isNaN(merged.lng)) ? merged.lng : (def ? def.lng : null)
+    };
+    applySiteFields(s, merged, id);
+    return s;
+  }
+
+  // 작업자 앱이 보여 줄 현장 일정 목록: 기본 6개 현장(메인 앱의 최신 수정·동기화값 덮어쓰기) + 동기화로 추가된 새 현장
+  function getSchedules() {
+    const list = [];
+    const byId = {};
+    const byName = {};
+    ALL_SITE_SCHEDULES.forEach(base => {
+      const id = base.mainId || SITE_MAIN_ID[base.name] || null;
+      if (id && localStorage.getItem('canceled:' + id) === '1') return;
+      const s = cloneSchedule(base);
+      s._mainId = id;
+      s._baseName = base.name;
+      if (id) {
+        const meta = readJson('sitemeta:' + id, null);
+        if (meta && typeof meta === 'object') applySiteFields(s, meta, id);
+        s.steps = mergeMainSteps(id, base.steps);
+      }
+      assignJobIds(s);
+      list.push(s);
+      if (id) byId[id] = s;
+      byName[s.name] = s;
+      byName[base.name] = s;
+    });
+    const ids = readJson('custom_site_ids', []);
+    if (Array.isArray(ids)) {
+      ids.forEach(id => {
+        if (!id || localStorage.getItem('canceled:' + id) === '1') return;
+        const raw = readJson('site:' + id, null);
+        if (!raw || !raw.name) return;
+        const meta = readJson('sitemeta:' + id, null);
+        const merged = (meta && typeof meta === 'object') ? { ...raw, ...meta } : { ...raw };
+        if (!merged.name) merged.name = raw.name;
+        const existing = byId[id] || byName[merged.name] || byName[raw.name];
+        if (existing) {
+          applySiteFields(existing, merged, id);
+          if (Array.isArray(merged.steps)) existing.steps = mergeMainSteps(id, merged.steps);
+          else existing.steps = mergeMainSteps(id, existing.steps);
+          existing._mainId = existing._mainId || id;
+          assignJobIds(existing);
+          byId[id] = existing;
+          byName[existing.name] = existing;
+          return;
+        }
+        const s = makeScheduleFromMainSite(id, merged);
+        assignJobIds(s);
+        list.push(s);
+        byId[id] = s;
+        byName[s.name] = s;
+      });
+    }
+    return list;
+  }
+
+  function getJobs(schedules) {
+    const nameByBase = {};
+    const stepByJobId = {};
+    schedules.forEach(s => {
+      if (s._baseName) nameByBase[s._baseName] = s.name;
+      (s.steps || []).forEach(st => { if (st.jobId) stepByJobId[st.jobId] = { st, s }; });
+    });
+    const out = BASE_JOBS.map(j => {
+      const siteName = nameByBase[j.site] || j.site;
+      const base = { ...j, site: siteName };
+      const linked = stepByJobId[j.id];
+      if (linked) {
+        const ds = expandStepDatesForSite(linked.s, linked.st.date);
+        if (linked.st.date) base.date = linked.st.date;
+        if (linked.st.trade) base.trade = linked.st.trade;
+        if (ds.length) { base.days = ds.length; base.dateKeys = ds; }
+      }
+      const raw = localStorage.getItem('wjob:' + j.id);
+      let patch = null;
+      try { patch = raw ? JSON.parse(raw) : null; } catch (_) { patch = null; }
+      return patch ? { ...base, ...patch } : base;
+    });
+    schedules.forEach(s => {
+      (s.steps || []).forEach(st => {
+        if (!st._syncJob || !st.jobId) return;
+        const ds = expandStepDatesForSite(s, st.date);
+        const base = {
+          id: st.jobId,
+          site: s.name,
+          trade: st.trade,
+          year: s.year,
+          date: st.date || '미정',
+          dateKeys: ds,
+          days: ds.length || Number(st.days) || 1,
+          rate: Number(st.rate) || 300000,
+          status: st.status || 'wait',
+          bill: 'unbilled',
+          memo: st.memo || '',
+          past: s.contractStatus === 'past' || s.mainStatus === 'past'
+        };
+        const raw = localStorage.getItem('wjob:' + st.jobId);
+        let patch = null;
+        try { patch = raw ? JSON.parse(raw) : null; } catch (_) { patch = null; }
+        out.push(patch ? { ...base, ...patch } : base);
+      });
+    });
+    return out;
+  }
+
+  function getScheduleGeo(s) {
+    const def = SITE_GEO[s.name] || (s._mainId ? MAIN_DEFAULT_COORDS[s._mainId] : null) || null;
+    const lat = (typeof s.lat === 'number' && !isNaN(s.lat)) ? s.lat : (def ? def.lat : null);
+    const lng = (typeof s.lng === 'number' && !isNaN(s.lng)) ? s.lng : (def ? def.lng : null);
+    const address = s.address || (def ? def.address : '') || '';
+    return { lat, lng, address };
+  }
+
+  function getSiteShortName(s) {
+    return s.shortName || s.name.replace('우지커피 ', '').replace('우지 ', '');
+  }
+
+  function updateHero(jobs, schedules) {
     const mySiteNames = new Set(jobs.map(j => j.site));
-    const mapSites = ALL_SITE_SCHEDULES
-      .filter(s => mySiteNames.has(s.name) && SITE_GEO[s.name])
-      .sort((a, b) => scheduleStartKey(a).localeCompare(scheduleStartKey(b)));
+    const mapSites = schedules
+      .filter(s => mySiteNames.has(s.name) && s.contractStatus !== 'past')
+      .map(s => ({ s, geo: getScheduleGeo(s) }))
+      .filter(x => x.geo.lat !== null || x.geo.address)
+      .sort((a, b) => {
+        // 계약 전 현장은 항상 맨 뒤로
+        const ap = a.s.contractStatus === 'pre' ? 1 : 0;
+        const bp = b.s.contractStatus === 'pre' ? 1 : 0;
+        if (ap !== bp) return ap - bp;
+        return scheduleStartKey(a.s).localeCompare(scheduleStartKey(b.s));
+      });
 
     const countEl = document.getElementById('workerMapCount');
     const frameEl = document.getElementById('workerMapFrame');
     const chipsEl = document.getElementById('workerMapChips');
     const capEl = document.getElementById('workerMapCaption');
+    const carBtn = document.getElementById('workerMapCarNaviBtn');
     const naviRow = document.getElementById('workerMapNaviRow');
     const kakaoLink = document.getElementById('workerNaviKakao');
     const naverLink = document.getElementById('workerNaviNaver');
+    const tmapAppLink = document.getElementById('workerNaviTmapApp');
     const tmapBtn = document.getElementById('workerNaviTmapBtn');
     const tmapInput = document.getElementById('workerNaviTmapInput');
     const specWrap = document.getElementById('workerMapSpecialWrap');
     const specBox = document.getElementById('workerMapSpecialBox');
     if (!countEl || !frameEl || !chipsEl || !capEl) return;
 
+    function closeNaviRow() {
+      if (naviRow) naviRow.style.display = 'none';
+      if (tmapInput) tmapInput.style.display = 'none';
+    }
+
     countEl.textContent = mapSites.length + '곳';
     if (!mapSites.length) {
       chipsEl.innerHTML = '';
       capEl.textContent = '배정된 현장이 없어요.';
-      if (naviRow) naviRow.style.display = 'none';
+      capEl.onclick = null;
+      closeNaviRow();
+      if (carBtn) carBtn.style.display = 'none';
       if (specWrap) specWrap.style.display = 'none';
       return;
     }
     if (specWrap) specWrap.style.display = 'flex';
-    if (!selectedMapSiteName || !mapSites.some(s => s.name === selectedMapSiteName)) {
-      selectedMapSiteName = mapSites[0].name;
+
+    if (!selectedMapSiteName || !mapSites.some(x => x.s.name === selectedMapSiteName)) {
+      selectedMapSiteName = mapSites[0].s.name;
     }
-    const cur = mapSites.find(s => s.name === selectedMapSiteName) || mapSites[0];
-    const geo = SITE_GEO[cur.name];
-    const nextSrc = buildOsmUrl(geo.lat, geo.lng);
-    if (nextSrc !== lastRenderedWorkerMapSrc) {
-      frameEl.src = nextSrc;
-      lastRenderedWorkerMapSrc = nextSrc;
-    }
-    capEl.textContent = `${cur.name}${cur.contractStatus === 'pre' ? ' (계약 전)' : ''} · ${geo.address}`;
-    if (naviRow) {
-      naviRow.style.display = 'none';
-      naviRow.querySelectorAll('[data-worker-navi-site]').forEach(el => {
-        el.style.display = el.getAttribute('data-worker-navi-site') === cur.name ? 'inline-flex' : 'none';
-      });
-      capEl.onclick = () => {
-        if (tmapInput) {
-          tmapInput.value = geo.address || cur.name;
-          tmapInput.style.display = tmapInput.style.display === 'block' ? 'none' : 'block';
-        }
-      };
-      if (tmapBtn && tmapInput) {
-        tmapInput.value = geo.address || cur.name;
-        tmapBtn.onclick = () => {
-          tmapInput.style.display = 'block';
-          tmapInput.focus();
-          tmapInput.select();
-          showToast('주소를 길게 눌러 복사한 뒤 티맵에 붙여 넣으세요.');
-        };
+    const curEntry = mapSites.find(x => x.s.name === selectedMapSiteName) || mapSites[0];
+    const cur = curEntry.s;
+    const geo = curEntry.geo;
+    const isPre = cur.contractStatus === 'pre';
+    const shortName = getSiteShortName(cur);
+
+    if (geo.lat !== null && geo.lng !== null) {
+      const nextSrc = buildOsmUrl(geo.lat, geo.lng);
+      if (nextSrc !== lastRenderedWorkerMapSrc) {
+        frameEl.src = nextSrc;
+        lastRenderedWorkerMapSrc = nextSrc;
       }
     }
+
+    capEl.textContent = `${shortName}${isPre ? ' (계약 전)' : ''} · ${geo.address || (geo.lat !== null ? '대략 위치 표시' : '주소가 아직 없어요')}`;
+
+    // 내비 버튼은 고정 HTML이 아니라 지금 고른 현장의 좌표·이름·주소로 매번 새로 만든다
+    // (동기화로 새로 생긴 현장도 바로 동작)
+    const encName = encodeURIComponent(cur.name);
+    const appNameEnc = encodeURIComponent(WORKER_APP_URL);
+    let hasNavi = false;
+    if (geo.lat !== null && geo.lng !== null) {
+      const latS = geo.lat.toFixed(6);
+      const lngS = geo.lng.toFixed(6);
+      if (kakaoLink) { kakaoLink.href = `kakaomap://route?ep=${latS},${lngS}&by=car`; kakaoLink.style.display = ''; }
+      if (naverLink) { naverLink.href = `nmap://navigation?dlat=${latS}&dlng=${lngS}&dname=${encName}&appname=${appNameEnc}`; naverLink.style.display = ''; }
+      if (tmapAppLink) { tmapAppLink.href = `tmap://route?goalname=${encName}&goalx=${lngS}&goaly=${latS}`; tmapAppLink.style.display = ''; }
+      hasNavi = true;
+    } else if (geo.address) {
+      const encAddr = encodeURIComponent(geo.address);
+      if (kakaoLink) { kakaoLink.href = `kakaomap://search?q=${encAddr}`; kakaoLink.style.display = ''; }
+      if (naverLink) { naverLink.href = `nmap://search?query=${encAddr}&appname=${appNameEnc}`; naverLink.style.display = ''; }
+      if (tmapAppLink) tmapAppLink.style.display = 'none';
+      hasNavi = true;
+    } else {
+      if (kakaoLink) kakaoLink.style.display = 'none';
+      if (naverLink) naverLink.style.display = 'none';
+      if (tmapAppLink) tmapAppLink.style.display = 'none';
+    }
+    closeNaviRow();
+    if (carBtn) carBtn.style.display = hasNavi ? '' : 'none';
+    if (tmapBtn && tmapInput) {
+      tmapInput.value = geo.address || cur.name;
+      tmapBtn.style.display = hasNavi ? '' : 'none';
+      tmapBtn.onclick = () => {
+        tmapInput.style.display = 'block';
+        tmapInput.focus();
+        tmapInput.select();
+        showToast('주소를 길게 눌러 복사한 뒤 티맵에 붙여 넣으세요.');
+      };
+    }
+    if (naviRow) {
+      capEl.onclick = () => {
+        if (!hasNavi) return;
+        const isOpen = naviRow.style.display !== 'none';
+        naviRow.style.display = isOpen ? 'none' : 'flex';
+        if (isOpen && tmapInput) tmapInput.style.display = 'none';
+      };
+      if (carBtn) carBtn.onclick = () => { capEl.click(); };
+    } else {
+      capEl.onclick = null;
+    }
+
     if (specBox) {
-      const savedSpec = (localStorage.getItem('specialnote:' + cur.name) || '').trim();
+      const byId = cur._mainId ? localStorage.getItem('specialnote:' + cur._mainId) : null;
+      const savedSpec = ((byId !== null ? byId : localStorage.getItem('specialnote:' + cur.name)) || '').trim();
       if (savedSpec) {
         specBox.textContent = savedSpec;
         specBox.classList.remove('empty');
@@ -369,16 +748,16 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
       }
     }
 
-    chipsEl.innerHTML = mapSites.map(s => {
-      const short = s.name.replace('우지커피 ', '').replace('우지 ', '');
-      const isPre = s.contractStatus === 'pre';
+    chipsEl.innerHTML = mapSites.map(({ s }) => {
+      const short = getSiteShortName(s);
+      const pre = s.contractStatus === 'pre';
       const active = s.name === cur.name;
-      return `<button class="map-site-chip ${isPre ? 'is-pre' : ''} ${active ? 'active' : ''}" data-ms="${esc(s.name)}" type="button">${esc(short)}${isPre ? ' (전)' : ''}</button>`;
+      return `<button class="map-site-chip ${pre ? 'is-pre' : ''} ${active ? 'active' : ''}" data-ms="${esc(s.name)}" type="button">${esc(short)}${pre ? ' (전)' : ''}</button>`;
     }).join('');
     chipsEl.querySelectorAll('[data-ms]').forEach(btn => {
       btn.addEventListener('click', () => {
         selectedMapSiteName = btn.dataset.ms;
-        updateHero(jobs);
+        updateHero(jobs, schedules);
       });
     });
   }
@@ -453,7 +832,93 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     return { days, dayIndex, monthStartIdx, totalDays };
   }
 
-  function wireDynamicGanttScroll(card, scrollEl, rowItems, monthStartIdx, cellW, storageKey, visCountEl, dayIndex) {
+  // 연도 칩 목록: 지금 연도(12월이면 내년도 자동) + 현장 기간·공정 날짜가 걸친 모든 해
+  function getGanttYears(schedules, jobs) {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const set = new Set([curY]);
+    if (now.getMonth() === 11) set.add(curY + 1);
+    (schedules || []).forEach(s => {
+      const r = getScheduleYearRange(s);
+      if (r.y1) set.add(r.y1);
+      if (r.y2) set.add(r.y2);
+    });
+    (jobs || []).forEach(j => {
+      const keys = (Array.isArray(j.dateKeys) && j.dateKeys.length) ? j.dateKeys : expandDates(j.date, j.year);
+      keys.forEach(k => { const y = Number(String(k).slice(0, 4)); if (y) set.add(y); });
+    });
+    return [...set].sort((a, b) => b - a);
+  }
+
+  function pickGanttYear(years) {
+    const curY = new Date().getFullYear();
+    if (years.includes(ganttYear)) return ganttYear;
+    ganttYear = years.includes(curY) ? curY : years[0];
+    return ganttYear;
+  }
+
+  function buildYearChipsHtml(years) {
+    return `<div class="chips" style="padding:0 6px 2px;" aria-label="공정표 연도 선택">
+      ${years.map(y => `<button class="chip ${y===ganttYear?'active':''}" data-gy="${y}" type="button">${y}년</button>`).join('')}
+    </div>`;
+  }
+  function wireYearChips(card) {
+    card.querySelectorAll('[data-gy]').forEach(b => {
+      b.addEventListener('click', () => {
+        ganttYear = Number(b.dataset.gy);
+        try { sessionStorage.setItem('wk_gantt_year', String(ganttYear)); } catch (_) {}
+        render();
+      });
+    });
+  }
+
+  // 같은 현장에서 겹치는 공정을 사선 대신 위아래 층(lane)으로 쌓는다 (메인 앱과 같은 계산)
+  function stackLanes(placed) {
+    placed.sort((a, b) => a.i0 - b.i0 || a.i1 - b.i1);
+    const laneEnds = [];
+    placed.forEach(p => {
+      let lane = laneEnds.findIndex(endIdx => p.i0 > endIdx);
+      if (lane === -1) {
+        lane = laneEnds.length;
+        laneEnds.push(p.i1);
+      } else {
+        laneEnds[lane] = p.i1;
+      }
+      p.lane = lane;
+    });
+    return laneEnds.length;
+  }
+
+  // 막대 글씨 크기·두 글자 약칭: 메인 앱 renderGantt과 동일 규칙
+  function decorateSegLabel(seg, tradeName, barW) {
+    const shortTrade = tradeName === '전기조명' ? '조명' : tradeName;
+    const barLabel = (barW < 52 && shortTrade.length > 2) ? shortTrade.slice(0, 2) : shortTrade;
+    const availW = Math.max(12, barW - 6);
+    let textW = 0;
+    for (const ch of barLabel) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
+    seg.textContent = barLabel;
+    const oneLineSize = availW / Math.max(textW, 1);
+    if (oneLineSize >= 12) {
+      seg.style.fontSize = '12px';
+    } else if (oneLineSize >= 8.5) {
+      seg.style.fontSize = `${Math.floor(oneLineSize * 10) / 10}px`;
+      seg.style.letterSpacing = '-0.04em';
+    } else if (shortTrade.length >= 3) {
+      const twoLineSize = Math.max(7.5, Math.min(10.5, Math.floor((availW / Math.ceil(textW / 2)) * 10) / 10));
+      seg.style.fontSize = `${twoLineSize}px`;
+      seg.style.letterSpacing = '-0.04em';
+      seg.style.whiteSpace = 'normal';
+      seg.style.lineHeight = '1.08';
+      seg.style.textAlign = 'center';
+      seg.style.wordBreak = 'break-all';
+    } else {
+      seg.style.fontSize = `${Math.max(7, Math.floor(oneLineSize * 10) / 10)}px`;
+      seg.style.letterSpacing = '-0.06em';
+    }
+    return { shortTrade, barLabel };
+  }
+
+  function wireDynamicGanttScroll(card, scrollEl, rowItems, monthStartIdx, cellW, storageKey, visCountEl, dayIndex, days) {
     const emptyRow = document.createElement('div');
     emptyRow.style.cssText = 'display:none;padding:18px 12px;font-size:13px;color:var(--quiet);';
     emptyRow.textContent = '이 기간에는 잡힌 공사가 없어요. 위쪽 월 버튼으로 이동해 보세요.';
@@ -475,8 +940,8 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
       emptyRow.style.display = shown === 0 ? 'block' : 'none';
       if (visCountEl) visCountEl.textContent = shown ? `현재 ${shown}곳` : '일정 없음';
       // 지금 보이는 달에 맞춰 월 칩(순수 텍스트)의 선택 상태를 갱신
-      const firstIdx = Math.max(0, Math.floor((sl + 8) / cellW));
-      const curMonth = new Date(2026, 0, 1 + firstIdx).getMonth() + 1;
+      const firstIdx = Math.min(days.length - 1, Math.max(0, Math.floor((sl + 8) / cellW)));
+      const curMonth = days[firstIdx] ? days[firstIdx].m : 1;
       card.querySelectorAll('[data-gm]').forEach(b => b.classList.toggle('active', Number(b.dataset.gm) === curMonth));
     }
 
@@ -542,7 +1007,11 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     const now = new Date();
     const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
     const todayIdx = (dayIndex && dayIndex[todayKey] !== undefined) ? dayIndex[todayKey] : undefined;
-    const fallbackIdx = todayIdx !== undefined ? Math.max(0, todayIdx - 1) : (monthStartIdx[now.getMonth()+1] || 0);
+    const latestMin = rowItems.length ? Math.min(...rowItems.map(r => r.minIdx)) : 0;
+    const isCurYear = !!(days && days.length && days[0].y === now.getFullYear());
+    const fallbackIdx = todayIdx !== undefined
+      ? Math.max(0, todayIdx - 1)
+      : (isCurYear ? (monthStartIdx[now.getMonth() + 1] ?? latestMin) : latestMin);
     const firstFlagKey = '_wkInit_' + storageKey;
     const isFresh = !window[firstFlagKey];
     window[firstFlagKey] = true;
@@ -565,14 +1034,17 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     }
   }
 
-  function renderWorkerGantt(jobs) {
+  function renderWorkerGantt(jobs, schedules) {
     const cellW = 34;
     const dows = ['일','월','화','수','목','금','토'];
-    const { days, dayIndex, monthStartIdx, totalDays } = buildYearDays(2026);
+    const years = getGanttYears(schedules, jobs);
+    pickGanttYear(years);
+    const { days, dayIndex, monthStartIdx, totalDays } = buildYearDays(ganttYear);
     const gridBg = `linear-gradient(to right, var(--t-gantt-grid) 1px, transparent 1px)`;
 
     const jobById = {};
     jobs.forEach(j => { jobById[j.id] = j; });
+    const legendTrades = getVisibleTrades();
 
     const card = document.createElement('div');
     card.className = 'card';
@@ -582,6 +1054,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
         <h2>현장별 공정표</h2>
         <span id="wgVisCount" style="font-size:12px;color:var(--quiet);font-weight:600;">좌우로 밀어 보기</span>
       </div>
+      ${buildYearChipsHtml(years)}
       <div class="chips" style="padding:0 6px 2px;" aria-label="월 바로 이동">
         ${Array.from({length: 12}, (_, i) => i + 1).map(m => `<button class="chip" data-gm="${m}" type="button">${m}월</button>`).join('')}
       </div>
@@ -604,24 +1077,25 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
         <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:2px dashed #2563EB;"></span>계약 전(테두리)</span>
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
-        ${DEFAULT_TRADES.map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t]}"></span>${t}</span>`).join('')}
+        ${legendTrades.map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('')}
       </div>
-      <p class="note-box"><b>2026년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 내 공정이 걸린 현장만</b> 왼쪽에 뜹니다. <b>계약 전</b> 현장은 점선 테두리로 보여요. 본인 공정(전기·전기조명) 칸만 눌러 상태를 바꿀 수 있습니다.</p>
+      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 내 공정이 걸린 현장만</b> 왼쪽에 뜹니다. <b>계약 전</b> 현장은 점선 테두리로 보여요. 본인 공정(전기·전기조명) 칸만 눌러 상태를 바꿀 수 있습니다.</p>
     `;
+    wireYearChips(card);
+
     const scrollEl = card.querySelector('.gantt-scroll');
     const leftEl = card.querySelector('#wgLeft');
     const tracksEl = card.querySelector('#wgTracks');
     const rowItems = [];
-    const mySiteNames = new Set(jobs.map(j => j.site));
-    const visibleSchedules = ALL_SITE_SCHEDULES.filter(s =>
-      mySiteNames.has(s.name) && s.steps.some(st => MY_TRADES.has(st.trade) && s.jobMap && s.jobMap[st.trade] && jobById[s.jobMap[st.trade]])
+    const visibleSchedules = schedules.filter(s =>
+      (s.steps || []).some(st => MY_TRADES.has(st.trade) && st.jobId && jobById[st.jobId])
     );
     visibleSchedules.forEach(s => {
       const isPreSite = s.contractStatus === 'pre';
-      const short = s.name.replace('우지커피 ', '').replace('우지 ', '');
+      const short = getSiteShortName(s);
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
-      lr.innerHTML = `<span>${esc(short)}</span><span class="gp">${isPreSite ? '계약 전' : esc(s.period)}</span>`;
+      lr.innerHTML = `<span>${esc(short)}</span><span class="gp">${isPreSite ? '계약 전' : esc(getSchedulePeriodText(s))}</span>`;
       leftEl.appendChild(lr);
 
       const tr = document.createElement('div');
@@ -632,31 +1106,33 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
 
       const placed = [];
       let minIdx = 99999, maxIdx = -1;
-      s.steps.forEach(st => {
-        const ds = expandDates(st.date, s.year);
-        if (!ds.length) return;
-        const i0 = dayIndex[ds[0]];
-        const i1 = dayIndex[ds[ds.length - 1]];
-        if (i0 === undefined || i1 === undefined) return;
+      (s.steps || []).forEach((st, idx) => {
+        const all = expandStepDatesForSite(s, st.date);
+        if (!all.length) return;
+        const inYear = all.filter(k => dayIndex[k] !== undefined);
+        if (!inYear.length) return;
+        const i0 = dayIndex[inYear[0]];
+        const i1 = dayIndex[inYear[inYear.length - 1]];
+        if (i0 === undefined || i1 === undefined || i1 < i0) return;
         if (i0 < minIdx) minIdx = i0;
         if (i1 > maxIdx) maxIdx = i1;
-        placed.push({ st, i0, i1, ovLeft: 0, ovRight: 0 });
+        placed.push({ st, idx, i0, i1 });
       });
-      for (let k = 0; k < placed.length - 1; k++) {
-        const a = placed[k];
-        const b = placed[k + 1];
-        if (b.i0 <= a.i1) {
-          const ovDays = Math.min(a.i1, b.i1) - b.i0 + 1;
-          const ovPx = ovDays * cellW;
-          a.ovRight = Math.max(a.ovRight, ovPx);
-          b.ovLeft = Math.max(b.ovLeft, ovPx);
-        }
-      }
-      placed.forEach(({ st, i0, i1, ovLeft, ovRight }) => {
+      const laneCount = Math.max(1, stackLanes(placed));
+      const laneH = 28;
+      const laneGap = 4;
+      const rowPad = 6;
+      // 공정을 더 넣을 빈 줄 1줄을 항상 남긴다 (메인 앱과 동일)
+      const totalLanes = laneCount + 1;
+      const dynRowH = Math.max(66, rowPad * 2 + totalLanes * laneH + (totalLanes - 1) * laneGap);
+      tr.style.height = dynRowH + 'px';
+      lr.style.height = dynRowH + 'px';
+
+      placed.forEach(({ st, i0, i1, lane }) => {
         const isMine = MY_TRADES.has(st.trade);
-        const linkedJob = isMine && s.jobMap[st.trade] ? jobById[s.jobMap[st.trade]] : null;
+        const linkedJob = isMine && st.jobId ? jobById[st.jobId] : null;
         const status = linkedJob ? linkedJob.status : st.status;
-        const segColor = TRADE_COLOR[st.trade] || '#64748B';
+        const segColor = st.color || tradeColor(st.trade);
         const seg = document.createElement('button');
         const classes = ['gantt-seg'];
         if (isPreSite) classes.push('status-pre');
@@ -667,59 +1143,26 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
         seg.type = 'button';
         const barW = (i1 - i0 + 1) * cellW - 1;
         seg.style.left = (i0 * cellW + 0.5) + 'px';
+        seg.style.top = (rowPad + lane * (laneH + laneGap)) + 'px';
+        seg.style.height = laneH + 'px';
         seg.style.width = barW + 'px';
-        if (ovLeft > 0 || ovRight > 0) {
-          const pBotRight = ovRight > 0 ? `calc(100% - ${ovRight}px)` : '100%';
-          const pTopLeft = ovLeft > 0 ? `${ovLeft}px` : '0%';
-          seg.style.clipPath = `polygon(${pTopLeft} 0%, 100% 0%, ${pBotRight} 100%, 0% 100%)`;
-          if (ovLeft > 0) {
-            seg.style.borderTopLeftRadius = '0';
-            seg.style.borderBottomLeftRadius = '0';
-            seg.style.paddingLeft = `${Math.round(ovLeft * 0.52) + 4}px`;
-          }
-          if (ovRight > 0) {
-            seg.style.borderTopRightRadius = '0';
-            seg.style.borderBottomRightRadius = '0';
-            seg.style.paddingRight = `${Math.round(ovRight * 0.52) + 4}px`;
-          }
-          seg.style.zIndex = ovLeft > 0 ? '3' : '2';
-        }
         seg.style.setProperty('--seg-color', segColor);
         seg.style.background = isPreSite ? 'transparent' : segColor;
-        const shortTrade = st.trade === '전기조명' ? '조명' : st.trade;
-        const padL = ovLeft > 0 ? Math.round(ovLeft * 0.52) + 4 : 3;
-        const padR = ovRight > 0 ? Math.round(ovRight * 0.52) + 4 : 3;
-        const availW = Math.max(12, barW - padL - padR);
-        let textW = 0;
-        for (const ch of shortTrade) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
-        seg.textContent = shortTrade;
-        const oneLineSize = availW / Math.max(textW, 1);
-        if (oneLineSize >= 12) {
-          seg.style.fontSize = '12px';
-        } else if (oneLineSize >= 8.5) {
-          seg.style.fontSize = `${Math.floor(oneLineSize * 10) / 10}px`;
-          seg.style.letterSpacing = '-0.04em';
-        } else if (shortTrade.length >= 3) {
-          const twoLineSize = Math.max(7.5, Math.min(10.5, Math.floor((availW / Math.ceil(textW / 2)) * 10) / 10));
-          seg.style.fontSize = `${twoLineSize}px`;
-          seg.style.letterSpacing = '-0.04em';
-          seg.style.whiteSpace = 'normal';
-          seg.style.lineHeight = '1.08';
-          seg.style.textAlign = 'center';
-          seg.style.wordBreak = 'break-all';
-        } else {
-          seg.style.fontSize = `${Math.max(7, Math.floor(oneLineSize * 10) / 10)}px`;
-          seg.style.letterSpacing = '-0.06em';
-        }
+        decorateSegLabel(seg, st.trade, barW);
+        const statusLabel = STATUS_LABEL[status] || status || '';
+        const fullText = `${s.name} · ${st.trade} (${st.date || '미정'}) · ${isPreSite ? '계약 전' : statusLabel}`;
+        seg.title = fullText;
+        seg.setAttribute('aria-label', fullText);
+        seg.dataset.full = fullText;
         if (linkedJob) {
           seg.addEventListener('click', () => {
             const next = status === 'wait' ? 'confirm' : (status === 'confirm' ? 'ready' : (status === 'ready' ? 'done' : 'wait'));
             saveJobPatch(linkedJob.id, { status: next });
-            showToast(`${short} ${st.trade} → '${STATUS_LABEL[next]}'`);
+            showToast(`${st.trade} (${st.date || '미정'}) → '${STATUS_LABEL[next]}'`);
             render();
           });
         } else {
-          seg.addEventListener('click', () => showToast(`${short} ${st.trade} (${st.date}) · ${STATUS_LABEL[status]}`));
+          seg.addEventListener('click', () => showToast(fullText));
         }
         tr.appendChild(seg);
       });
@@ -727,23 +1170,33 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
       if (minIdx <= maxIdx) rowItems.push({ minIdx, maxIdx, leftEl: lr, trackEl: tr });
       else { lr.remove(); tr.remove(); }
     });
-    wireDynamicGanttScroll(card, scrollEl, rowItems, monthStartIdx, cellW, 'wk_gantt_scroll_all', card.querySelector('#wgVisCount'), dayIndex);
+    wireDynamicGanttScroll(card, scrollEl, rowItems, monthStartIdx, cellW, 'wk_gantt_scroll_all_' + ganttYear, card.querySelector('#wgVisCount'), dayIndex, days);
     return card;
   }
 
-  function renderMineOnlyGantt(jobs) {
+  function renderMineOnlyGantt(jobs, schedules) {
     const cellW = 34;
     const dows = ['일','월','화','수','목','금','토'];
-    const { days, dayIndex, monthStartIdx, totalDays } = buildYearDays(2026);
+    const years = getGanttYears(schedules, jobs);
+    pickGanttYear(years);
+    const { days, dayIndex, monthStartIdx, totalDays } = buildYearDays(ganttYear);
     const gridBg = `linear-gradient(to right, var(--t-gantt-grid) 1px, transparent 1px)`;
 
     const contractBySite = {};
-    ALL_SITE_SCHEDULES.forEach(s => { contractBySite[s.name] = s.contractStatus; });
+    const orderBySite = {};
+    schedules.forEach((s, i) => { contractBySite[s.name] = s.contractStatus; orderBySite[s.name] = i; });
 
     const bySite = {};
+    const siteOrder = [];
     jobs.forEach(j => {
-      if (!bySite[j.site]) bySite[j.site] = [];
+      if (!bySite[j.site]) { bySite[j.site] = []; siteOrder.push(j.site); }
       bySite[j.site].push(j);
+    });
+    siteOrder.sort((a, b) => {
+      const ap = contractBySite[a] === 'pre' ? 1 : 0;
+      const bp = contractBySite[b] === 'pre' ? 1 : 0;
+      if (ap !== bp) return ap - bp;
+      return (orderBySite[a] ?? 999) - (orderBySite[b] ?? 999);
     });
 
     const card = document.createElement('div');
@@ -754,6 +1207,7 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
         <h2>내 공정만 보기 (전기·전기조명)</h2>
         <span id="myVisCount" style="font-size:12px;color:var(--quiet);font-weight:600;">좌우로 밀어 보기</span>
       </div>
+      ${buildYearChipsHtml(years)}
       <div class="chips" style="padding:0 6px 2px;" aria-label="월 바로 이동">
         ${Array.from({length: 12}, (_, i) => i + 1).map(m => `<button class="chip" data-gm="${m}" type="button">${m}월</button>`).join('')}
       </div>
@@ -779,19 +1233,36 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
         <span class="cal-legend-item"><span class="cal-dot" style="--dot-color:#2563EB"></span>전기</span>
         <span class="cal-legend-item"><span class="cal-dot" style="--dot-color:#0284C7"></span>전기조명</span>
       </div>
-      <p class="note-box">본인 공정만 쏙 골라 보여 줍니다. 막대 칸을 누르면 바로 상태가 바뀌어요.</p>
+      <p class="note-box"><b>${ganttYear}년</b> 내 공정만 쏙 골라 보여 줍니다. 막대 칸을 누르면 바로 상태가 바뀌어요.</p>
     `;
+    wireYearChips(card);
 
     const scrollEl = card.querySelector('.gantt-scroll');
     const leftEl = card.querySelector('#myLeft');
     const tracksEl = card.querySelector('#myTracks');
     const rowItems = [];
-    Object.entries(bySite).forEach(([siteName, list]) => {
+    siteOrder.forEach(siteName => {
+      const list = bySite[siteName];
       const isPreSite = contractBySite[siteName] === 'pre';
       const short = siteName.replace('우지커피 ', '').replace('우지 ', '');
+      const placed = [];
+      let minIdx = 99999, maxIdx = -1;
+      list.forEach(j => {
+        const keys = (Array.isArray(j.dateKeys) && j.dateKeys.length) ? j.dateKeys : expandDates(j.date, j.year);
+        const inYear = keys.filter(k => dayIndex[k] !== undefined);
+        if (!inYear.length) return;
+        const i0 = dayIndex[inYear[0]];
+        const i1 = dayIndex[inYear[inYear.length - 1]];
+        if (i0 === undefined || i1 === undefined || i1 < i0) return;
+        if (i0 < minIdx) minIdx = i0;
+        if (i1 > maxIdx) maxIdx = i1;
+        placed.push({ j, i0, i1 });
+      });
+      if (!placed.length) return;
+
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
-      lr.innerHTML = `<span>${esc(short)}</span><span class="gp">${isPreSite ? '계약 전' : list.length + '건'}</span>`;
+      lr.innerHTML = `<span>${esc(short)}</span><span class="gp">${isPreSite ? '계약 전' : placed.length + '건'}</span>`;
       leftEl.appendChild(lr);
 
       const tr = document.createElement('div');
@@ -799,66 +1270,51 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
       tr.style.backgroundImage = gridBg;
       tr.style.backgroundSize = `${cellW}px 100%`;
       tr.style.backgroundRepeat = 'repeat-x';
-      let minIdx = 99999, maxIdx = -1;
-      list.forEach(j => {
-        const ds = expandDates(j.date, j.year);
-        if (!ds.length) return;
-        const i0 = dayIndex[ds[0]];
-        const i1 = dayIndex[ds[ds.length - 1]];
-        if (i0 === undefined || i1 === undefined) return;
-        if (i0 < minIdx) minIdx = i0;
-        if (i1 > maxIdx) maxIdx = i1;
-        const segColor = TRADE_COLOR[j.trade] || '#2563EB';
+
+      const laneCount = Math.max(1, stackLanes(placed));
+      const laneH = 28;
+      const laneGap = 4;
+      const rowPad = 6;
+      const totalLanes = laneCount + 1;
+      const dynRowH = Math.max(66, rowPad * 2 + totalLanes * laneH + (totalLanes - 1) * laneGap);
+      tr.style.height = dynRowH + 'px';
+      lr.style.height = dynRowH + 'px';
+
+      placed.forEach(({ j, i0, i1, lane }) => {
+        const segColor = j.color || tradeColor(j.trade);
         const seg = document.createElement('button');
         const cls = isPreSite ? 'status-pre' : (j.status === 'ready' ? 'status-ready' : (j.status === 'done' ? 'status-done' : ''));
         seg.className = `gantt-seg ${cls}`;
         seg.type = 'button';
         const barW = (i1 - i0 + 1) * cellW - 1;
         seg.style.left = (i0 * cellW + 0.5) + 'px';
+        seg.style.top = (rowPad + lane * (laneH + laneGap)) + 'px';
+        seg.style.height = laneH + 'px';
         seg.style.width = barW + 'px';
         seg.style.setProperty('--seg-color', segColor);
         seg.style.background = isPreSite ? 'transparent' : segColor;
-        const shortTrade = j.trade === '전기조명' ? '조명' : j.trade;
-        const availW = Math.max(12, barW - 6);
-        let textW = 0;
-        for (const ch of shortTrade) textW += ch.charCodeAt(0) > 127 ? 1 : 0.6;
-        seg.textContent = shortTrade;
-        const oneLineSize = availW / Math.max(textW, 1);
-        if (oneLineSize >= 12) {
-          seg.style.fontSize = '12px';
-        } else if (oneLineSize >= 8.5) {
-          seg.style.fontSize = `${Math.floor(oneLineSize * 10) / 10}px`;
-          seg.style.letterSpacing = '-0.04em';
-        } else if (shortTrade.length >= 3) {
-          const twoLineSize = Math.max(7.5, Math.min(10.5, Math.floor((availW / Math.ceil(textW / 2)) * 10) / 10));
-          seg.style.fontSize = `${twoLineSize}px`;
-          seg.style.letterSpacing = '-0.04em';
-          seg.style.whiteSpace = 'normal';
-          seg.style.lineHeight = '1.08';
-          seg.style.textAlign = 'center';
-          seg.style.wordBreak = 'break-all';
-        } else {
-          seg.style.fontSize = `${Math.max(7, Math.floor(oneLineSize * 10) / 10)}px`;
-          seg.style.letterSpacing = '-0.06em';
-        }
+        decorateSegLabel(seg, j.trade, barW);
+        const fullText = `${short} ${j.trade} (${j.date || '미정'}) · ${isPreSite ? '계약 전' : (STATUS_LABEL[j.status] || j.status || '')}`;
+        seg.title = fullText;
+        seg.setAttribute('aria-label', fullText);
+        seg.dataset.full = fullText;
         seg.addEventListener('click', () => {
           const next = j.status === 'wait' ? 'confirm' : (j.status === 'confirm' ? 'ready' : (j.status === 'ready' ? 'done' : 'wait'));
           saveJobPatch(j.id, { status: next });
-          showToast(`${short} ${j.trade} → '${STATUS_LABEL[next]}'`);
+          showToast(`${j.trade} (${j.date || '미정'}) → '${STATUS_LABEL[next]}'`);
           render();
         });
         tr.appendChild(seg);
       });
       tracksEl.appendChild(tr);
-      if (minIdx <= maxIdx) rowItems.push({ minIdx, maxIdx, leftEl: lr, trackEl: tr });
-      else { lr.remove(); tr.remove(); }
+      rowItems.push({ minIdx, maxIdx, leftEl: lr, trackEl: tr });
     });
-    wireDynamicGanttScroll(card, scrollEl, rowItems, monthStartIdx, cellW, 'wk_gantt_scroll_mine', card.querySelector('#myVisCount'), dayIndex);
+    wireDynamicGanttScroll(card, scrollEl, rowItems, monthStartIdx, cellW, 'wk_gantt_scroll_mine_' + ganttYear, card.querySelector('#myVisCount'), dayIndex, days);
     return card;
   }
 
-  function renderMineTab(jobs) {
-    appEl.appendChild(renderMineOnlyGantt(jobs));
+  function renderMineTab(jobs, schedules) {
+    appEl.appendChild(renderMineOnlyGantt(jobs, schedules));
     const upCard = document.createElement('div');
     upCard.className = 'card';
     upCard.innerHTML = '<h2 class="card-title">내 공정 확인 · 준비</h2>';
@@ -866,8 +1322,8 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
     appEl.appendChild(upCard);
   }
 
-  function renderGanttTab(jobs) {
-    appEl.appendChild(renderWorkerGantt(jobs));
+  function renderGanttTab(jobs, schedules) {
+    appEl.appendChild(renderWorkerGantt(jobs, schedules));
     const upCard = document.createElement('div');
     upCard.className = 'card';
     upCard.innerHTML = '<h2 class="card-title">내 공정 확인 · 준비</h2>';
@@ -913,12 +1369,13 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
 
   function render() {
     const prevScroll = appEl.querySelector('.gantt-scroll')?.scrollLeft || 0;
-    const jobs = getJobs();
-    updateHero(jobs);
+    const schedules = getSchedules();
+    const jobs = getJobs(schedules);
+    updateHero(jobs, schedules);
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
     appEl.innerHTML = '';
-    if (activeTab === 'gantt') renderGanttTab(jobs);
-    else if (activeTab === 'mine') renderMineTab(jobs);
+    if (activeTab === 'gantt') renderGanttTab(jobs, schedules);
+    else if (activeTab === 'mine') renderMineTab(jobs, schedules);
     else renderBill(jobs);
     const nextScroll = appEl.querySelector('.gantt-scroll');
     if (nextScroll && prevScroll > 0) nextScroll.scrollLeft = prevScroll;
@@ -958,6 +1415,12 @@ let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?
 
   document.querySelectorAll('.tab').forEach(t => {
     t.addEventListener('click', () => { activeTab = t.dataset.tab; render(); });
+  });
+
+  // sync.js가 설정/동기화 데이터를 반영하면 화면을 다시 그린다
+  window.MM_WORKER_TOAST = showToast;
+  window.addEventListener('storage', () => {
+    try { render(); } catch (_) {}
   });
 
   render();

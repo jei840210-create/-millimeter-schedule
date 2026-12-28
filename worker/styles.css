@@ -67,6 +67,7 @@
   --t-chip-active-fg: #111111;
   --t-chip-active-border: #FFFFFF;
   --t-pre: #FCA5A5;
+  --t-pre-red: #FCA5A5;
   --t-pre-strong: #F87171;
   --t-pre-border: rgba(252, 165, 165, 0.55);
   --t-pre-bg: rgba(252, 165, 165, 0.12);
@@ -196,6 +197,7 @@
   --t-chip-active-fg: #111111;
   --t-chip-active-border: #FFFFFF;
   --t-pre: #DC2626;
+  --t-pre-red: #DC2626;
   --t-pre-strong: #DC2626;
   --t-pre-border: transparent;
   --t-pre-bg: rgba(220, 38, 38, 0.08);
@@ -317,6 +319,7 @@ button, input, textarea { font: inherit; }
   gap: 10px;
   min-width: 0;
 }
+.topbar .brand > div { min-width: 0; }
 .topbar img {
   width: 42px;
   height: 42px;
@@ -331,17 +334,62 @@ button, input, textarea { font: inherit; }
   letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--t-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .topbar p {
   margin: 3px 0 0;
   font-size: 12px;
   color: var(--t-quiet-68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex: 0 0 auto;
+}
+/* 상단바 로그인/연결 상태 버튼 (초대 링크 없이도 로그인 확인) */
+.worker-login-btn {
+  height: 34px;
+  max-width: 118px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t-subcard);
+  color: var(--t-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, transform 90ms ease;
+}
+.worker-login-btn .dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 999px;
+  background: var(--t-muted);
+}
+.worker-login-btn .label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.worker-login-btn.is-on .dot { background: #22C55E; }
+.worker-login-btn:active {
+  background: var(--t-soft-btn);
+  transform: scale(0.96);
 }
 .icon-btn {
   position: relative;
@@ -490,11 +538,21 @@ button, input, textarea { font: inherit; }
   color: var(--t-text-active);
   font-weight: 800;
 }
-.map-site-chip.is-pre { color: var(--t-pre); }
+.map-site-chip.is-pre { color: var(--t-pre-red); }
 .map-site-chip.is-pre.active { color: var(--t-pre-strong); font-weight: 800; }
 
+/* 주소 줄 + 오른쪽 끝 자동차+ 내비 버튼 (메인 앱 .map-meta·.map-car-navi-btn과 동일) */
+.map-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--t-quiet-68);
+}
 .map-addr-btn {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: var(--t-text);
@@ -513,6 +571,45 @@ button, input, textarea { font: inherit; }
   -webkit-tap-highlight-color: transparent;
 }
 .map-addr-btn:active { opacity: 0.7; }
+.map-car-navi-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--t-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 0;
+}
+.map-car-navi-btn::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%) scale(0.92);
+  border-radius: 999px;
+  background: transparent;
+  z-index: -1;
+  transition: background 110ms ease, transform 110ms ease;
+  pointer-events: none;
+}
+.map-car-navi-btn svg { width: 22px; height: 22px; display: block; }
+.map-car-navi-btn:active { background: transparent; }
+.map-car-navi-btn:active::before {
+  background: var(--t-press);
+  transform: translate(-50%, -50%) scale(1);
+}
+html[data-theme="white"] #workerMapCarNaviBtn [fill="#141414"] { fill: #FFFFFF; }
 
 .map-navi-row {
   display: flex;
@@ -545,6 +642,7 @@ button, input, textarea { font: inherit; }
 }
 .map-navi-btn.kakao { background: #FEE500; color: #191919; }
 .map-navi-btn.naver { background: #03C75A; color: #FFFFFF; }
+.map-navi-btn.tmap-white { background: #FFFFFF; color: #111827; }
 .map-navi-btn.tmap-copy { background: var(--t-soft-btn); color: var(--t-text); }
 .map-navi-note { display: none; }
 .map-navi-copybox {
@@ -701,7 +799,7 @@ button, input, textarea { font: inherit; }
   box-shadow: none;
 }
 .gantt-left {
-  flex: 0 0 64px;
+  flex: 0 0 58px;
   background: var(--t-gantt-bg);
   display: flex;
   flex-direction: column;
@@ -731,7 +829,7 @@ button, input, textarea { font: inherit; }
   background: var(--t-gantt-bg);
 }
 .gantt-left-head {
-  height: 66px;
+  height: 68px;
   padding: 0 8px;
   display: flex;
   align-items: center;
@@ -741,7 +839,7 @@ button, input, textarea { font: inherit; }
   background: var(--t-gantt-bg);
 }
 .gantt-left-row {
-  height: 58px;
+  height: 62px;
   padding: 4px 6px;
   display: flex;
   flex-direction: column;
@@ -749,6 +847,7 @@ button, input, textarea { font: inherit; }
   gap: 2px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -773,7 +872,7 @@ button, input, textarea { font: inherit; }
 .gantt-inner { position: relative; display: flex; flex-direction: column; }
 .gantt-dates {
   display: flex;
-  height: 42px;
+  height: 44px;
   background: var(--t-gantt-bg);
 }
 .gantt-day {
@@ -841,7 +940,7 @@ button, input, textarea { font: inherit; }
 
 .gantt-track {
   position: relative;
-  height: 58px;
+  height: 62px;
   display: flex;
   align-items: center;
   background-color: var(--t-gantt-row);
@@ -849,8 +948,8 @@ button, input, textarea { font: inherit; }
 }
 .gantt-seg {
   position: absolute;
-  top: 9px;
-  height: 40px;
+  top: 0;
+  height: 28px;
   border-radius: 8px;
   border: 0;
   padding: 0 4px;
@@ -1249,3 +1348,81 @@ html[data-theme="white"] .job-box .badge:not(.confirm):not(.done):not(.billed):n
   -webkit-tap-highlight-color: transparent;
 }
 #themeSheet #themeSheetCloseBtn:active { background: var(--t-soft-btn); }
+
+/* ===== 시공팀 로그인 창 (#workerLoginSheet) — 화면 테마 창과 같은 무테두리 중앙 모달 ===== */
+#workerLoginSheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10070;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--t-backdrop);
+  overscroll-behavior: contain;
+}
+#workerLoginSheet.open { display: flex; }
+#workerLoginSheet .auth-card {
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--t-modal);
+  color: var(--t-text);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--t-modal-shadow);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#workerLoginSheet #workerLoginTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--t-text);
+}
+#workerLoginSheet .login-desc {
+  margin: -4px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t-quiet-68);
+}
+#workerLoginSheet .login-msg {
+  margin: 0;
+  min-height: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--t-quiet-68);
+}
+#workerLoginSheet .login-msg.err { color: var(--bad); }
+#workerLoginSheet .login-msg.ok { color: var(--t-text); }
+#workerLoginSheet .login-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+#workerLoginSheet .login-actions button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, transform 90ms ease;
+}
+#workerLoginSheet .login-actions button:active { transform: scale(0.97); }
+#workerLoginSheet #workerLoginCloseBtn { background: var(--t-subcard); color: var(--t-text); }
+#workerLoginSheet #workerLoginCloseBtn:active { background: var(--t-soft-btn); }
+#workerLoginSheet #workerLoginSubmitBtn { background: var(--t-inv-active-bg); color: var(--t-inv-active-fg); }
+#workerLoginSheet #workerLoginSubmitBtn:disabled { opacity: 0.6; }

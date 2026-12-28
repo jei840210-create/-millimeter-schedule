@@ -20,7 +20,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228w1">
+<link rel="stylesheet" href="styles.css?v=20261228w2">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -38,6 +38,10 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button type="button" class="worker-login-btn" id="workerLoginBtn" aria-label="로그인" title="이메일로 로그인">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="label" id="workerLoginLabel">로그인</span>
+      </button>
       <button type="button" class="icon-btn" id="openThemeSheetBtn" aria-label="화면 테마 설정" title="화면 테마">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" clip-rule="evenodd" d="M19.16 9.95 L21.76 10.37 A9.9 9.9 0 0 1 21.76 13.63 L19.16 14.05 A7.45 7.45 0 0 1 18.52 15.61 L20.06 17.75 A9.9 9.9 0 0 1 17.75 20.06 L15.61 18.52 A7.45 7.45 0 0 1 14.05 19.16 L13.63 21.76 A9.9 9.9 0 0 1 10.37 21.76 L9.95 19.16 A7.45 7.45 0 0 1 8.39 18.52 L6.25 20.06 A9.9 9.9 0 0 1 3.94 17.75 L5.48 15.61 A7.45 7.45 0 0 1 4.84 14.05 L2.24 13.63 A9.9 9.9 0 0 1 2.24 10.37 L4.84 9.95 A7.45 7.45 0 0 1 5.48 8.39 L3.94 6.25 A9.9 9.9 0 0 1 6.25 3.94 L8.39 5.48 A7.45 7.45 0 0 1 9.95 4.84 L10.37 2.24 A9.9 9.9 0 0 1 13.63 2.24 L14.05 4.84 A7.45 7.45 0 0 1 15.61 5.48 L17.75 3.94 A9.9 9.9 0 0 1 20.06 6.25 L18.52 8.39 A7.45 7.45 0 0 1 19.16 9.95 Z M8.7 12A3.3 3.3 0 1 0 15.3 12A3.3 3.3 0 1 0 8.7 12Z"></path>
@@ -53,35 +57,26 @@
     </div>
     <iframe class="map-box" id="workerMapFrame" title="현장 지도" src="https://www.openstreetmap.org/export/embed.html?bbox=126.765611%2C37.640241%2C126.789611%2C37.664241&layer=mapnik&marker=37.652241%2C126.777611"></iframe>
     <div class="map-site-bar" id="workerMapChips"></div>
-    <button class="map-addr-btn" id="workerMapCaption" type="button"></button>
+    <div class="map-meta">
+      <button class="map-addr-btn" id="workerMapCaption" type="button"></button>
+      <button type="button" class="map-car-navi-btn" id="workerMapCarNaviBtn" aria-label="내비 연결 열기" title="내비 연결">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+          <path d="M4.9 10.4l1.5-3.6c.3-.7 1-1.2 1.8-1.2h4.6c.8 0 1.5.5 1.8 1.2l1.5 3.6c1.2.3 2 1.4 2 2.6v3c0 .6-.5 1.1-1.1 1.1h-1.3c-.6 0-1.1-.5-1.1-1.1v-.8H6.4v.8c0 .6-.5 1.1-1.1 1.1H4c-.6 0-1.1-.5-1.1-1.1v-3c0-1.2.8-2.3 2-2.6z"></path>
+          <path d="M8 9.7h4.9l-1-2.3a.7.7 0 0 0-.6-.4H9.6a.7.7 0 0 0-.6.4l-1 2.3z" fill="#141414"></path>
+          <circle cx="7" cy="13.7" r="1.05" fill="#141414"></circle>
+          <circle cx="13.1" cy="13.7" r="1.05" fill="#141414"></circle>
+          <line x1="19.4" y1="3.2" x2="19.4" y2="8.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="16.8" y1="5.8" x2="22" y2="5.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+        </svg>
+      </button>
+    </div>
     <div class="map-navi-row" id="workerMapNaviRow" style="display:none;">
-      <span class="static-navi-pair" data-worker-navi-site="우지커피 일산점" style="display:none;gap:6px;">
-        <a class="map-navi-btn kakao" href="https://map.kakao.com/link/to/%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90,37.652241,126.777611" target="_blank" rel="noopener">카카오맵·내비</a>
-        <a class="map-navi-btn naver" href="https://map.naver.com/p/directions/-/126.777611,37.652241,%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90,,/-/car" target="_blank" rel="noopener">네이버 지도</a>
-      </span>
-      <span class="static-navi-pair" data-worker-navi-site="우지커피 백석점" style="display:none;gap:6px;">
-        <a class="map-navi-btn kakao" href="https://map.kakao.com/link/to/%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EB%B0%B1%EC%84%9D%EC%A0%90,37.642962,126.788132" target="_blank" rel="noopener">카카오맵·내비</a>
-        <a class="map-navi-btn naver" href="https://map.naver.com/p/directions/-/126.788132,37.642962,%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EB%B0%B1%EC%84%9D%EC%A0%90,,/-/car" target="_blank" rel="noopener">네이버 지도</a>
-      </span>
-      <span class="static-navi-pair" data-worker-navi-site="우지커피 정발점" style="display:none;gap:6px;">
-        <a class="map-navi-btn kakao" href="https://map.kakao.com/link/to/%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%A0%95%EB%B0%9C%EC%A0%90,37.659481,126.773406" target="_blank" rel="noopener">카카오맵·내비</a>
-        <a class="map-navi-btn naver" href="https://map.naver.com/p/directions/-/126.773406,37.659481,%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%A0%95%EB%B0%9C%EC%A0%90,,/-/car" target="_blank" rel="noopener">네이버 지도</a>
-      </span>
-      <span class="static-navi-pair" data-worker-navi-site="우지커피 탄현점" style="display:none;gap:6px;">
-        <a class="map-navi-btn kakao" href="https://map.kakao.com/link/to/%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%ED%83%84%ED%98%84%EC%A0%90,37.693989,126.761078" target="_blank" rel="noopener">카카오맵·내비</a>
-        <a class="map-navi-btn naver" href="https://map.naver.com/p/directions/-/126.761078,37.693989,%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%ED%83%84%ED%98%84%EC%A0%90,,/-/car" target="_blank" rel="noopener">네이버 지도</a>
-      </span>
-      <span class="static-navi-pair" data-worker-navi-site="우지커피 파주점" style="display:none;gap:6px;">
-        <a class="map-navi-btn kakao" href="https://map.kakao.com/link/to/%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%ED%8C%8C%EC%A3%BC%EC%A0%90,37.725602,126.767163" target="_blank" rel="noopener">카카오맵·내비</a>
-        <a class="map-navi-btn naver" href="https://map.naver.com/p/directions/-/126.767163,37.725602,%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%ED%8C%8C%EC%A3%BC%EC%A0%90,,/-/car" target="_blank" rel="noopener">네이버 지도</a>
-      </span>
-      <span class="static-navi-pair" data-worker-navi-site="우지커피 천안점" style="display:none;gap:6px;">
-        <a class="map-navi-btn kakao" href="https://map.kakao.com/link/to/%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%B2%9C%EC%95%88%EC%A0%90,36.813585,127.141690" target="_blank" rel="noopener">카카오맵·내비</a>
-        <a class="map-navi-btn naver" href="https://map.naver.com/p/directions/-/127.141690,36.813585,%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%B2%9C%EC%95%88%EC%A0%90,,/-/car" target="_blank" rel="noopener">네이버 지도</a>
-      </span>
-      <button class="map-navi-btn tmap-copy" id="workerNaviTmapBtn" type="button">티맵 주소 복사</button>
+      <a class="map-navi-btn kakao" id="workerNaviKakao" href="#">카카오맵·내비</a>
+      <a class="map-navi-btn naver" id="workerNaviNaver" href="#">네이버 지도</a>
+      <a class="map-navi-btn tmap-white" id="workerNaviTmapApp" href="#">티맵</a>
+      <button class="map-navi-btn tmap-copy" id="workerNaviTmapBtn" type="button">주소 복사</button>
       <input class="map-navi-copybox" id="workerNaviTmapInput" type="text" readonly style="display:none;">
-      <p class="map-navi-note">카카오맵·네이버 지도는 바로 열리고, 티맵은 주소 복사로 붙여 넣어 주세요.</p>
+      <p class="map-navi-note">휴대폰에 깔린 카카오맵·네이버 지도·티맵 앱이 바로 열려요. 안 열리면 주소 복사를 눌러 붙여 넣어 주세요.</p>
     </div>
     <div class="map-special-wrap" id="workerMapSpecialWrap">
       <span class="map-special-label">특이사항 (사장님 전달사항)</span>
@@ -150,16 +145,37 @@
   </div>
 </div>
 
+<!-- 시공팀 로그인 창 (초대 없이도 이메일·비밀번호로 로그인해 사장님 일정표와 연결 확인) -->
+<div id="workerLoginSheet" role="dialog" aria-modal="true" aria-labelledby="workerLoginTitle">
+  <div class="auth-card">
+    <h3 id="workerLoginTitle">로그인</h3>
+    <p class="login-desc">이메일과 비밀번호로 로그인하면 사장님 일정표와 실시간으로 연결돼요.</p>
+    <div class="field">
+      <label for="workerLoginEmail">이메일</label>
+      <input class="input-field" id="workerLoginEmail" type="email" inputmode="email" autocomplete="username" placeholder="example@email.com">
+    </div>
+    <div class="field">
+      <label for="workerLoginPw">비밀번호</label>
+      <input class="input-field" id="workerLoginPw" type="password" autocomplete="current-password" placeholder="비밀번호">
+    </div>
+    <p class="login-msg" id="workerLoginMsg" role="status"></p>
+    <div class="login-actions">
+      <button type="button" id="workerLoginCloseBtn">닫기</button>
+      <button type="button" id="workerLoginSubmitBtn">로그인</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261228w1"></script>
-<script type="module" src="sync.js?v=20261228w1"></script>
+<script src="app.js?v=20261228w2"></script>
+<script type="module" src="sync.js?v=20261228w2"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (비용 청구 창 · 화면 테마 창 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
    열려 있는 창이 모두 닫혔을 때만 저장해 둔 scrollY 위치로 되돌린다. */
 (function () {
-  const MODAL_IDS = ['claimSheet', 'themeSheet'];
+  const MODAL_IDS = ['claimSheet', 'themeSheet', 'workerLoginSheet'];
   const MODAL_CLOSERS = {};
   let modalBgLocked = false;
   let modalBgSavedY = 0;
@@ -229,7 +245,7 @@
   // ESC 키: 열려 있는 모달 중 가장 위에 뜬 창 하나만 닫고, 모두 닫혔으면 배경 잠금 해제
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
-    const topFirst = ['themeSheet', 'claimSheet'];
+    const topFirst = ['workerLoginSheet', 'themeSheet', 'claimSheet'];
     const openId = topFirst.find(isModalOpen);
     if (!openId) return;
     e.preventDefault();
