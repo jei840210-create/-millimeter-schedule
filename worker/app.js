@@ -74,8 +74,7 @@
     { name: '우지커피 백석점', contractStatus: 'active', period: '11/4~11/23', year: 2026, steps: make20DaySteps(11, 4, ['done','done','done','done','done','ready','confirm','wait','wait']), jobMap: { '전기': 'j-baekseok-elec', '전기조명': 'j-baekseok-light' } },
     { name: '우지커피 정발점', contractStatus: 'active', period: '11/7~11/26', year: 2026, steps: make20DaySteps(11, 7, ['done','done','done','ready','confirm','wait','wait','wait','wait']), jobMap: { '전기': 'j-jeongbal-elec', '전기조명': 'j-jeongbal-light' } },
     { name: '우지커피 탄현점', contractStatus: 'active', period: '11/10~11/29', year: 2026, steps: make20DaySteps(11, 10, ['done','done','ready','confirm','wait','wait','wait','wait','wait']), jobMap: { '전기': 'j-tanhyeon-elec', '전기조명': 'j-tanhyeon-light' } },
-    { name: '우지커피 파주점', contractStatus: 'active', period: '11/15~12/4', year: 2026, steps: make20DaySteps(11, 15, ['done','ready','confirm','wait','wait','wait','wait','wait','wait']), jobMap: { '전기': 'j-paju-elec', '전기조명': 'j-paju-light' } },
-    { name: '우지커피 천안점', contractStatus: 'pre', period: '12/5~12/24', year: 2026, steps: make20DaySteps(12, 5, ['wait','wait','wait','wait','wait','wait','wait','wait','wait']), jobMap: { '전기': 'j-cheonan-elec', '전기조명': 'j-cheonan-light' } }
+    { name: '우지커피 파주점', contractStatus: 'active', period: '11/15~12/4', year: 2026, steps: make20DaySteps(11, 15, ['done','ready','confirm','wait','wait','wait','wait','wait','wait']), jobMap: { '전기': 'j-paju-elec', '전기조명': 'j-paju-light' } }
   ];
 
   const BASE_JOBS = [
@@ -208,32 +207,6 @@
       bill: 'unbilled',
       memo: '일정 가능하시면 확인 눌러 주세요',
       past: false
-    },
-    {
-      id: 'j-cheonan-elec',
-      site: '우지커피 천안점',
-      trade: '전기',
-      year: 2026,
-      date: '12/7~12/8',
-      days: 2,
-      rate: 300000,
-      status: 'wait',
-      bill: 'unbilled',
-      memo: '계약 전 예정 일정 (테두리 표시)',
-      past: false
-    },
-    {
-      id: 'j-cheonan-light',
-      site: '우지커피 천안점',
-      trade: '전기조명',
-      year: 2026,
-      date: '12/20',
-      days: 1,
-      rate: 300000,
-      status: 'wait',
-      bill: 'unbilled',
-      memo: '계약 전 예정 일정 (테두리 표시)',
-      past: false
     }
   ];
 
@@ -315,8 +288,7 @@
     '우지커피 백석점': { lat: 37.642962, lng: 126.788132, address: '경기 고양시 일산동구 중앙로 지하 1042 (백석역)' },
     '우지커피 정발점': { lat: 37.659481, lng: 126.773406, address: '경기 고양시 일산동구 중앙로 지하 1270 (정발산역)' },
     '우지커피 탄현점': { lat: 37.693989, lng: 126.761078, address: '경기 고양시 일산서구 경의로 856 (탄현역)' },
-    '우지커피 파주점': { lat: 37.725602, lng: 126.767163, address: '경기 파주시 운정역길 368 (운정역)' },
-    '우지커피 천안점': { lat: 36.813585, lng: 127.141690, address: '충남 천안시 (천안 CGV 일대)' }
+    '우지커피 파주점': { lat: 37.725602, lng: 126.767163, address: '경기 파주시 운정역길 368 (운정역)' }
   };
   // 메인 앱의 기본 현장 id (동기화된 sitemeta:·step:·specialnote: 값을 찾을 때 사용)
   const SITE_MAIN_ID = {
@@ -324,8 +296,7 @@
     '우지커피 백석점': 'wooji-baekseok-2611',
     '우지커피 정발점': 'wooji-jeongbal-2611',
     '우지커피 탄현점': 'wooji-tanhyeon-2611',
-    '우지커피 파주점': 'wooji-paju-2611',
-    '우지커피 천안점': 'c-1798005469335'
+    '우지커피 파주점': 'wooji-paju-2611'
   };
   const MAIN_DEFAULT_COORDS = {
     'wooji-ilsan-2611': { address: '경기 고양시 일산동구 중앙로 지하 1180 (마두역)', lat: 37.652241, lng: 126.777611 },
@@ -333,6 +304,7 @@
     'wooji-jeongbal-2611': { address: '경기 고양시 일산동구 중앙로 지하 1270 (정발산역)', lat: 37.659481, lng: 126.773406 },
     'wooji-tanhyeon-2611': { address: '경기 고양시 일산서구 경의로 856 (탄현역)', lat: 37.693989, lng: 126.761078 },
     'wooji-paju-2611': { address: '경기 파주시 운정역길 368 (운정역)', lat: 37.725602, lng: 126.767163 },
+    // 메인 앱 DEFAULT_COORDS와 동일한 좌표 조회 전용 항목. 실제로 이 id의 현장이 동기화 데이터(custom_site_ids·site:)에 있을 때만 쓰이며, 목록에는 나타나지 않는다.
     'c-1798005469335': { address: '충남 천안시 (천안 CGV 일대)', lat: 36.813585, lng: 127.141690 }
   };
   const WORKER_APP_URL = 'https://jei840210-create.github.io/-millimeter-schedule/worker/';
@@ -541,7 +513,7 @@
     return s;
   }
 
-  // 작업자 앱이 보여 줄 현장 일정 목록: 기본 6개 현장(메인 앱의 최신 수정·동기화값 덮어쓰기) + 동기화로 추가된 새 현장
+  // 작업자 앱이 보여 줄 현장 일정 목록: 기본 5개 현장(메인 앱의 최신 수정·동기화값 덮어쓰기) + 동기화로 추가된 새 현장
   function getSchedules() {
     const list = [];
     const byId = {};
