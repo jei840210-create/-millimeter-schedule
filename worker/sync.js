@@ -31,8 +31,9 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const INVITE_KEY = 'mm_worker_pending_invite';
+// worker_claim: (시공팀이 보낸 비용 청구) · bill_claim_paid: (사장님 지급 상태)를 메인 앱과 함께 동기화한다.
 const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
-  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile|worker_|claim)/.test(k);
+  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile|worker_claim|worker_|claim)/.test(k);
 
 const origSetItem = localStorage.setItem.bind(localStorage);
 
@@ -185,9 +186,28 @@ function updateWorkerBrandSub() {
   const list = Array.isArray(arr) ? arr.filter(n => typeof n === 'string' && n) : [];
   brandSubEl.textContent = list.length ? ('내 공정 : ' + list.join(', ')) : '내 공정 : 미설정';
 }
+// app.js(청구 저장)가 현재 로그인한 시공팀의 이름·입금 계좌·uid를 읽을 수 있게 공개한다.
+function publishWorkerProfile() {
+  const u = authState.user;
+  const p = authState.profile || {};
+  if (!u) { window.MM_WORKER_PROFILE = null; return; }
+  const name = authState.name || p.name || '';
+  window.MM_WORKER_PROFILE = {
+    uid: u.uid,
+    workerUid: u.uid,
+    name: name,
+    workerName: name,
+    email: u.email || p.email || '',
+    company: p.company || '',
+    bankAccount: p.bankAccount || '',
+    role: authState.role || 'worker',
+    trades: Array.isArray(authState.trades) ? authState.trades.slice() : []
+  };
+}
 function applyWorkerTrades() {
   const list = Array.isArray(authState.trades) ? authState.trades.filter(n => typeof n === 'string' && n) : [];
   window.MM_WORKER_TRADES = (authState.user && list.length) ? list.slice() : null;
+  publishWorkerProfile();
   updateWorkerBrandSub();
   try { window.dispatchEvent(new Event('storage')); } catch (_) {}
 }

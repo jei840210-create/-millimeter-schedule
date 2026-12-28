@@ -34,7 +34,7 @@ const ROLE_LABEL = { owner: '관리자', staff: '직원', worker: '시공팀' };
 const selectedSignupTrades = new Set();
 const INVITE_KEY = 'mm_pending_invite';
 const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
-  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile):/.test(k);
+  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile):/.test(k);
 let pendingInvite = null;
 let unsubWorkspace = null;
 let syncApplyingRemote = false;
@@ -104,8 +104,13 @@ function startWorkspaceSync(ownerId) {
     } finally {
       syncApplyingRemote = false;
     }
-    if (changed && typeof window.MM_REFRESH_TRADES === 'function') {
-      window.MM_REFRESH_TRADES();
+    if (changed) {
+      // 시공팀 앱에서 올라온 청구(worker_claim:)·지급 상태(bill_claim_paid:) 등 원격 변경을
+      // 메인 앱의 청구 배지·열린 청구 창이 바로 반영하도록 storage 이벤트로 알린다.
+      try { window.dispatchEvent(new Event('storage')); } catch (_) {}
+      if (typeof window.MM_REFRESH_TRADES === 'function') {
+        window.MM_REFRESH_TRADES();
+      }
     }
   }, () => {});
 }

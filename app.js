@@ -2635,10 +2635,53 @@
   let claimTradeFilter = ''; // '' = 전체 공정, 그 외에는 공정명
   let claimTradeOpen = false; // 공정 선택 줄 펼침 여부
 
+  // ── 시공팀(작업자) 앱에서 보낸 실제 청구('worker_claim:<claimId>') 읽기 ──
+  // worker/sync.js · auth.js가 workspaces/{ownerId}/data/main의 kv로 함께 동기화하는
+  // localStorage 값을 모두 모아 메인 앱 청구 카드와 같은 모양으로 돌려준다.
+  function getWorkerClaims() {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf('worker_claim:') !== 0) continue;
+      let p = null;
+      try { p = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { p = null; }
+      if (!p || typeof p !== 'object') continue;
+      const id = String(p.id || k.slice('worker_claim:'.length));
+      out.push({
+        id,
+        worker: String(p.workerName || p.worker || '시공팀'),
+        workerUid: String(p.workerUid || ''),
+        site: String(p.site || ''),
+        trade: String(p.trade || ''),
+        jobId: String(p.jobId || ''),
+        workDate: String(p.workDate || (p.days ? (p.days + '일') : '')),
+        requestedAt: String(p.requestedAt || ''),
+        requestedIso: String(p.requestedIso || ''),
+        amount: Number(p.amount) || 0,
+        memo: String(p.note || p.memo || ''),
+        bankAccount: String(p.bankAccount || ''),
+        days: Number(p.days) || 0,
+        fromWorker: true
+      });
+    }
+    // 최신 요청이 맨 위: requestedIso 내림차순(없으면 requestedAt로 비교)
+    out.sort((a, b) => {
+      const ta = Date.parse(a.requestedIso) || Date.parse(String(a.requestedAt || '').replace(/\./g, '-')) || 0;
+      const tb = Date.parse(b.requestedIso) || Date.parse(String(b.requestedAt || '').replace(/\./g, '-')) || 0;
+      return tb - ta;
+    });
+    return out;
+  }
+
+  // 청구 목록 전체 = 실제 시공팀 청구(최신순) + 기존 예시 BASE_CLAIMS
+  function getAllClaims() {
+    return [...getWorkerClaims(), ...BASE_CLAIMS];
+  }
+
   // 청구 목록 전체(지급 완료·대기 구분 없이)에 실제로 존재하는 공정만 추린다 (중복 제거 · 건수 많은 순, 같으면 기본 공정 순서)
   function getClaimTrades() {
     const count = new Map();
-    BASE_CLAIMS.forEach(c => {
+    getAllClaims().forEach(c => {
       const t = (c.trade || '').trim();
       if (!t) return;
       count.set(t, (count.get(t) || 0) + 1);
@@ -2665,7 +2708,7 @@
   }
 
   function updateClaimBadge() {
-    const pending = BASE_CLAIMS.filter(c => !isClaimPaid(c.id)).length;
+    const pending = getAllClaims().filter(c => !isClaimPaid(c.id)).length;
     const badge = document.getElementById('claimBadge');
     if (!badge) return;
     badge.textContent = String(pending);
@@ -2678,9 +2721,10 @@
     const tradeEl = document.getElementById('claimsTradeBar');
     const tradeToggle = document.getElementById('claimsTradeToggle');
     if (!listEl) return;
-    const paidList = BASE_CLAIMS.filter(c => isClaimPaid(c.id));
-    const pendingList = BASE_CLAIMS.filter(c => !isClaimPaid(c.id));
-    const counts = { all: BASE_CLAIMS.length, pending: pendingList.length, paid: paidList.length };
+    const allClaims = getAllClaims();
+    const paidList = allClaims.filter(c => isClaimPaid(c.id));
+    const pendingList = allClaims.filter(c => !isClaimPaid(c.id));
+    const counts = { all: allClaims.length, pending: pendingList.length, paid: paidList.length };
 
     // 공정 선택 줄: 청구에 있는 공정들만 (완료·대기 상관없이, 점 3개 버튼으로 여닫음)
     const trades = getClaimTrades();
@@ -2718,7 +2762,7 @@
 
     // 공정이 선택되어 있으면 상태와 무관하게 그 공정의 완료·대기 청구를 모두 보여 주고,
     // 아니면 선택된 상태 필터(전체·완료·대기)의 모든 공정 청구를 보여 준다.
-    const items = BASE_CLAIMS.filter(c => {
+    const items = allClaims.filter(c => {
       if (tradeSelected) return (c.trade || '').trim() === claimTradeFilter;
       const paid = isClaimPaid(c.id);
       if (claimFilter === 'pending' && paid) return false;
@@ -2746,7 +2790,7 @@
           <span class="claim-who">${esc(c.worker)} · ${esc(c.trade)}</span>
           <span class="claim-amt">${won(c.amount)}</span>
         </div>
-        <div class="claim-meta">${esc(c.site)} · 작업일 ${esc(c.workDate)}<br>요청일 ${esc(c.requestedAt)}</div>
+        <div class="claim-meta">${esc(c.site)} · 작업일 ${esc(c.workDate || '-')}<br>요청일 ${esc(c.requestedAt)}${c.bankAccount ? `<br>입금 계좌: ${esc(c.bankAccount)}` : ''}</div>
         <div class="claim-detail-row">
           <div class="claim-meta">${c.memo ? esc(c.memo) : ''}</div>
           <button class="claim-pay-toggle ${paid ? 'paid' : 'pending'}" type="button" aria-pressed="${paid ? 'true' : 'false'}" aria-label="${esc(c.worker)} 청구 지급 상태 바꾸기">${paid ? '지급 완료' : '지급 대기'}</button>
@@ -2812,6 +2856,14 @@
   });
   document.getElementById('closeClaimsSheet').addEventListener('click', () => claimsSheet.classList.remove('open'));
   claimsSheet.addEventListener('click', e => { if (e.target === claimsSheet) claimsSheet.classList.remove('open'); });
+  // 다른 탭·Firestore 스냅샷(시공팀 앱에서 올라온 청구·지급 상태)이 반영되면
+  // 청구 배지와 열려 있는 청구 창을 즉시 다시 그린다.
+  window.addEventListener('storage', () => {
+    try {
+      updateClaimBadge();
+      if (claimsSheet && claimsSheet.classList.contains('open')) renderClaimsSheet();
+    } catch (_) {}
+  });
   // Gantt "비고" memo sheet
   const GANTT_MEMOS_KEY = 'gantt_memos';
   const MEMO_DEFAULT_COLORS = { '비고': '#059669', '정인용': '#2563EB', '김기열': '#D97706', '장세미': '#7C3AED', '박상협': '#0891B2' };

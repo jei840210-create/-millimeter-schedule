@@ -261,6 +261,27 @@
     localStorage.setItem('wjob:' + id, JSON.stringify({ ...prev, ...patch }));
   }
 
+  // ── 메인 앱(사장님)과 실시간으로 주고받는 비용 청구 키 ──
+  // worker_claim:<claimId> : 이 작업자가 보낸 청구 내용(JSON). 메인 앱 getAllClaims()가 읽는다.
+  // bill_claim_paid:<claimId> : 사장님이 지급 완료를 누르면 '1', 지급 대기로 되돌리면 '0'.
+  function makeClaimId(jobId) {
+    const safe = String(jobId || 'job').replace(/[^A-Za-z0-9_-]/g, '_');
+    return 'wc_' + safe;
+  }
+  function getClaimState(j) {
+    const claimId = makeClaimId(j.id);
+    const hasClaim = !!localStorage.getItem('worker_claim:' + claimId);
+    const paid = localStorage.getItem('bill_claim_paid:' + claimId) === '1';
+    return { claimId, hasClaim, paid };
+  }
+  function localIsoNow() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    const off = -d.getTimezoneOffset();
+    const sign = off >= 0 ? '+' : '-';
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${sign}${p(Math.floor(Math.abs(off) / 60))}:${p(Math.abs(off) % 60)}`;
+  }
+
   // "12/26", "12/28~12/29", "12/30~01/02", "1/2~1/3" 같은 날짜를 YYYY-MM-DD 목록으로 펼친다 (메인 앱과 동일 규칙)
   function expandDates(dateStr, baseYear) {
     if (!dateStr || dateStr === '미정') return [];
@@ -773,6 +794,14 @@
 
   function renderJobCard(j, allowClaim) {
     const amt = Number(j.claimAmount) || (Number(j.days)||0)*(Number(j.rate)||0);
+    const cs = getClaimState(j);
+    // 비용 청구 탭에서는 사장님이 지급 완료('1')했는지, 청구만 올라가 대기 중인지 배지로 보여 준다.
+    const claimBadgeText = cs.paid ? '지급 완료' : '청구 중 (지급 대기)';
+    const claimBadgeCls = cs.paid ? 'paid' : 'billed';
+    const badgeCls = allowClaim ? (cs.hasClaim ? claimBadgeCls : j.bill) : j.status;
+    const badgeText = allowClaim ? (cs.hasClaim ? claimBadgeText : BILL_LABEL[j.bill]) : STATUS_LABEL[j.status];
+    const showClaimBtn = allowClaim && !cs.paid && j.bill !== 'paid';
+    const claimBtnLabel = (cs.hasClaim || j.bill === 'billed') ? '청구 내역 수정' : '비용 청구하기';
     const box = document.createElement('div');
     box.className = 'job-box';
     box.innerHTML = `
@@ -781,11 +810,12 @@
           <p class="job-name">${esc(j.site)} · ${esc(j.trade)}</p>
           <p class="job-sub">${esc(j.date)} · ${j.days}일 · ${won(amt)}</p>
         </div>
-        <span class="badge ${allowClaim ? j.bill : j.status}">${allowClaim ? BILL_LABEL[j.bill] : STATUS_LABEL[j.status]}</span>
+        <span class="badge ${badgeCls}">${badgeText}</span>
       </div>
+      ${(!allowClaim && cs.hasClaim) ? `<p class="claim-state-line"><span class="badge ${claimBadgeCls}">${claimBadgeText}</span></p>` : ''}
       ${j.claimNote ? `<p class="note-box">청구 메모: ${esc(j.claimNote)}</p>` : (j.memo ? `<p class="note-box">${esc(j.memo)}</p>` : '')}
       ${allowClaim
-        ? (j.bill === 'paid' ? '' : `<button class="btn ${j.bill==='billed'?'':'primary'}" data-claim="1" type="button">${j.bill==='billed'?'청구 내역 수정':'비용 청구하기'}</button>`)
+        ? (showClaimBtn ? `<button class="btn ${j.bill==='billed'||cs.hasClaim?'':'primary'}" data-claim="1" type="button">${claimBtnLabel}</button>` : '')
         : `<div class="btn-row">
             <button class="btn ${j.status==='confirm'?'active-state':''}" data-st="confirm" type="button">확인</button>
             <button class="btn ${j.status==='ready'?'active-state':''}" data-st="ready" type="button">준비 완료</button>
@@ -793,7 +823,7 @@
           </div>`
       }
     `;
-    if (allowClaim && j.bill !== 'paid') {
+    if (showClaimBtn) {
       box.querySelector('[data-claim]').addEventListener('click', () => openClaim(j));
     }
     if (!allowClaim) {
@@ -1341,9 +1371,13 @@
   }
 
   function renderBill(jobs) {
-    const unbilled = jobs.filter(j => j.bill === 'unbilled' && !j.past)
+    const unbilled = jobs.filter(j => j.bill === 'unbilled' && !j.past && !getClaimState(j).hasClaim)
       .reduce((a, j) => a + (Number(j.claimAmount) || (Number(j.days)||0)*(Number(j.rate)||0)), 0);
-    const billed = jobs.filter(j => j.bill === 'billed')
+    const billed = jobs.filter(j => {
+      const cs = getClaimState(j);
+      if (cs.paid) return false;
+      return j.bill === 'billed' || cs.hasClaim;
+    })
       .reduce((a, j) => a + (Number(j.claimAmount) || (Number(j.days)||0)*(Number(j.rate)||0)), 0);
 
     const sumCard = document.createElement('div');
@@ -1412,12 +1446,39 @@
   claimSheet.addEventListener('click', e => { if (e.target === claimSheet) closeClaimSheet(); });
   document.getElementById('submitClaim').addEventListener('click', () => {
     if (!claimingJob) return;
-    saveJobPatch(claimingJob.id, {
-      days: Number(document.getElementById('clDays').value) || 0,
-      claimAmount: Number(document.getElementById('clAmount').value) || 0,
-      claimNote: document.getElementById('clNote').value.trim(),
+    const j = claimingJob;
+    const days = Number(document.getElementById('clDays').value) || 0;
+    const amount = Number(document.getElementById('clAmount').value) || 0;
+    const note = document.getElementById('clNote').value.trim();
+    saveJobPatch(j.id, {
+      days,
+      claimAmount: amount,
+      claimNote: note,
       bill: 'billed'
     });
+    // 메인 앱(사장님)으로 바로 올라가는 실제 청구 요청 (worker/sync.js가 Firestore kv로 동기화)
+    const claimId = makeClaimId(j.id);
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const requestedAt = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
+    const prof = window.MM_WORKER_PROFILE || {};
+    const payload = {
+      id: claimId,
+      jobId: j.id,
+      site: j.site,
+      trade: j.trade,
+      workerName: String(prof.workerName || prof.name || '').trim(),
+      workerUid: String(prof.workerUid || prof.uid || '').trim(),
+      bankAccount: String(prof.bankAccount || '').trim(),
+      days,
+      amount,
+      note,
+      requestedAt,
+      requestedIso: localIsoNow(),
+      workDate: j.date || ''
+    };
+    // 같은 일감을 다시 청구하면 같은 키를 덮어써 최신 금액·메모로 갱신된다.
+    localStorage.setItem('worker_claim:' + claimId, JSON.stringify(payload));
     closeClaimSheet();
     showToast('비용 청구 요청을 보냈어요.');
     render();

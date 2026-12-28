@@ -1,6 +1,6 @@
 (() => {
   const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
-    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile):/.test(k);
+    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile):/.test(k);
   const snapshot = () => Object.fromEntries(
     Object.keys(localStorage).filter(isAppKey).map(k => [k, localStorage.getItem(k)]));
   const write = data => {

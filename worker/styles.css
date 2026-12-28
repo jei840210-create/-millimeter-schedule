@@ -1038,6 +1038,8 @@ html[data-theme="white"] #workerMapCarNaviBtn [fill="#141414"] { fill: #FFFFFF; 
   color: var(--t-badge-active-fg);
   border-color: var(--t-badge-active-border);
 }
+/* 내 공정 카드에 함께 보여 주는 청구 상태 줄 (청구 중 (지급 대기) · 지급 완료) */
+.claim-state-line { margin: 0; display: flex; }
 
 /* ===== 버튼 ===== */
 .btn-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
