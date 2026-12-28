@@ -3631,3 +3631,36 @@
   #tradeMgrSheet #tradeMgrAddBtn:disabled {
     opacity: 0.5;
   }
+
+  /* ===== 2026-12-28: 공정 관리 창 배경 스크롤 잠금 ===== */
+  /* 창이 열린 동안 html·body를 고정 (top 값은 admin.js가 -scrollY로 설정) */
+  html.trade-mgr-lock,
+  body.trade-mgr-lock {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+  body.trade-mgr-lock {
+    position: fixed !important;
+    left: 0;
+    right: 0;
+    width: 100%;
+    overflow: hidden !important;
+  }
+  /* 창 자체(백드롭)는 스크롤이 배경으로 번지지 않게 */
+  #tradeMgrSheet {
+    overscroll-behavior: contain;
+  }
+  /* 시트 카드는 화면보다 길어지면 카드 안에서만 부드럽게 스크롤 */
+  #tradeMgrSheet .auth-card {
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  /* 내부 공정 목록도 끝에서 배경으로 스크롤이 번지지 않게 */
+  #tradeMgrSheet .trade-mgr-list {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }

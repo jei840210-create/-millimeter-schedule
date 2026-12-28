@@ -335,24 +335,78 @@ export function initAdmin({ db, selectedSignupTrades }) {
     });
   }
 
-  if (openTradeMgrBtn && tradeMgrSheet) {
-    openTradeMgrBtn.addEventListener('click', () => {
-      renderTradeMgrColors();
-      renderTradeMgrList();
-      tradeMgrMsg.className = 'auth-msg';
-      tradeMgrMsg.textContent = '';
-      tradeMgrNameInput.value = '';
-      tradeMgrSheet.classList.add('open');
+  // ===== 공정 관리 창 배경 스크롤 잠금 =====
+  // 창을 연 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
+  // 닫을 때 저장해 둔 scrollY 위치로 되돌린다.
+  let tradeMgrSavedScrollY = 0;
+  let tradeMgrScrollLocked = false;
+
+  function lockBackgroundForTradeMgr() {
+    if (tradeMgrScrollLocked) return; // 이미 잠겨 있으면 저장 위치를 덮어쓰지 않음(중복 열기 대비)
+    tradeMgrSavedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    document.body.style.top = (-tradeMgrSavedScrollY) + 'px';
+    document.documentElement.classList.add('trade-mgr-lock');
+    document.body.classList.add('trade-mgr-lock');
+    tradeMgrScrollLocked = true;
+  }
+
+  function unlockBackgroundForTradeMgr() {
+    if (!tradeMgrScrollLocked) return;
+    const restoreY = tradeMgrSavedScrollY;
+    tradeMgrScrollLocked = false;
+    tradeMgrSavedScrollY = 0;
+    document.documentElement.classList.remove('trade-mgr-lock');
+    document.body.classList.remove('trade-mgr-lock');
+    document.body.style.top = '';
+    window.scrollTo(0, restoreY);
+    requestAnimationFrame(() => {
+      if (!tradeMgrScrollLocked) window.scrollTo(0, restoreY);
     });
   }
+
+  function openTradeMgrSheet() {
+    if (!tradeMgrSheet) return;
+    const alreadyOpen = tradeMgrSheet.classList.contains('open');
+    renderTradeMgrColors();
+    renderTradeMgrList();
+    tradeMgrMsg.className = 'auth-msg';
+    tradeMgrMsg.textContent = '';
+    tradeMgrNameInput.value = '';
+    if (!alreadyOpen) lockBackgroundForTradeMgr();
+    tradeMgrSheet.classList.add('open');
+  }
+
+  function closeTradeMgrSheet() {
+    if (!tradeMgrSheet) return;
+    const wasOpen = tradeMgrSheet.classList.contains('open');
+    tradeMgrSheet.classList.remove('open');
+    if (wasOpen) unlockBackgroundForTradeMgr();
+  }
+
+  if (openTradeMgrBtn && tradeMgrSheet) {
+    openTradeMgrBtn.addEventListener('click', () => openTradeMgrSheet());
+  }
   if (tradeMgrCloseBtn && tradeMgrSheet) {
-    tradeMgrCloseBtn.addEventListener('click', () => tradeMgrSheet.classList.remove('open'));
+    tradeMgrCloseBtn.addEventListener('click', () => closeTradeMgrSheet());
   }
   if (tradeMgrSheet) {
     tradeMgrSheet.addEventListener('click', (e) => {
-      if (e.target === tradeMgrSheet) tradeMgrSheet.classList.remove('open');
+      if (e.target === tradeMgrSheet) closeTradeMgrSheet();
     });
+    // 시트 카드 바깥(어두운 배경)을 손가락으로 끌면 배경이 움직이지 않도록 차단.
+    // 카드 안쪽(공정 목록·입력칸·버튼)은 그대로 스크롤·클릭 가능하다.
+    tradeMgrSheet.addEventListener('touchmove', (e) => {
+      const card = tradeMgrSheet.querySelector('.auth-card');
+      if (card && e.target && card.contains(e.target)) return;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
   }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tradeMgrSheet && tradeMgrSheet.classList.contains('open')) {
+      e.preventDefault();
+      closeTradeMgrSheet();
+    }
+  });
   if (tradeMgrAddBtn) {
     tradeMgrAddBtn.addEventListener('click', async () => {
       const name = tradeMgrNameInput.value.trim();
@@ -657,7 +711,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
       if (!user) {
         if (topBrandArea) topBrandArea.classList.remove('is-owner');
         if (brandSheet) brandSheet.classList.remove('open');
-        if (tradeMgrSheet) tradeMgrSheet.classList.remove('open');
+        closeTradeMgrSheet();
         if (inviteSheet) inviteSheet.classList.remove('open');
         if (memberMgrSheet) memberMgrSheet.classList.remove('open');
         return;
