@@ -374,28 +374,48 @@
     display: block;
   }
   .map-car-navi-btn {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    z-index: 5;
-    width: 40px;
-    height: 40px;
+    position: relative;
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border-radius: 999px;
     border: 0;
-    background: rgba(20, 20, 20, 0.88);
+    background: transparent;
     color: #FFFFFF;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    box-shadow: none;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 110ms ease, transform 90ms ease;
+    z-index: 0;
   }
-  .map-car-navi-btn svg { display: block; }
+  .map-car-navi-btn::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 28px;
+    height: 28px;
+    transform: translate(-50%, -50%) scale(0.92);
+    border-radius: 999px;
+    background: transparent;
+    z-index: -1;
+    transition: background 110ms ease, transform 110ms ease;
+    pointer-events: none;
+  }
+  .map-car-navi-btn svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
   .map-car-navi-btn:active {
+    background: transparent;
+  }
+  .map-car-navi-btn:active::before {
     background: #3F3F46;
+    transform: translate(-50%, -50%) scale(1);
   }
   .map-meta {
     display: flex;
@@ -3094,5 +3114,9 @@
     border-radius: 999px !important;
   }
   .map-navi-note {
+    display: none !important;
+  }
+  /* 현장별 공정표 아래 범례 줄 숨김 */
+  .cal-legend {
     display: none !important;
   }

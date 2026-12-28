@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228d">
+<link rel="stylesheet" href="styles.css?v=20261228e">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -365,6 +365,10 @@
     <div class="map-chips" id="mapChips" role="tablist" aria-label="지도 현장 선택"></div>
     <div class="map-frame-wrap">
       <iframe id="siteMapFrame" title="현장 위치 지도" src="https://www.openstreetmap.org/export/embed.html?bbox=126.769611,37.647241,126.785611,37.657241&amp;layer=mapnik&amp;marker=37.652241,126.777611"></iframe>
+    </div>
+    <div class="map-meta">
+      <button class="map-addr-btn" id="mapAddrText" type="button">현장을 선택해 주세요</button>
+      <a id="mapOpenLink" href="https://map.kakao.com/link/to/%EC%9D%BC%EC%82%B0%EC%A0%90,37.652241,126.777611" target="_blank" rel="noopener">길찾기</a>
       <button type="button" class="map-car-navi-btn" id="mapCarNaviBtn" aria-label="내비 연결 열기" title="내비 연결">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
           <path d="M4.9 10.4l1.5-3.6c.3-.7 1-1.2 1.8-1.2h4.6c.8 0 1.5.5 1.8 1.2l1.5 3.6c1.2.3 2 1.4 2 2.6v3c0 .6-.5 1.1-1.1 1.1h-1.3c-.6 0-1.1-.5-1.1-1.1v-.8H6.4v.8c0 .6-.5 1.1-1.1 1.1H4c-.6 0-1.1-.5-1.1-1.1v-3c0-1.2.8-2.3 2-2.6z"></path>
@@ -375,10 +379,6 @@
           <line x1="16.8" y1="5.8" x2="22" y2="5.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
         </svg>
       </button>
-    </div>
-    <div class="map-meta">
-      <button class="map-addr-btn" id="mapAddrText" type="button">현장을 선택해 주세요</button>
-      <a id="mapOpenLink" href="https://map.kakao.com/link/to/%EC%9D%BC%EC%82%B0%EC%A0%90,37.652241,126.777611" target="_blank" rel="noopener">길찾기</a>
     </div>
     <div class="map-navi-row" id="mapNaviRow" style="display:none;">
       <a class="map-navi-btn kakao" id="naviKakaoLink" href="kakaomap://route?ep=37.652241,126.777611&by=car">카카오내비</a>
