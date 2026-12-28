@@ -2616,6 +2616,8 @@
     }
   ];
 
+  // 상태 필터(전체·완료·대기)와 공정 필터(⋯)는 서로 독립적으로 동작한다.
+  // 공정이 선택되면 상태 필터는 무시되고 그 공정의 완료·대기 청구가 모두 보인다.
   let claimFilter = 'all'; // 'all' | 'pending' | 'paid'
   let claimTradeFilter = ''; // '' = 전체 공정, 그 외에는 공정명
   let claimTradeOpen = false; // 공정 선택 줄 펼침 여부
@@ -2667,10 +2669,16 @@
     const pendingList = BASE_CLAIMS.filter(c => !isClaimPaid(c.id));
     const counts = { all: BASE_CLAIMS.length, pending: pendingList.length, paid: paidList.length };
 
+    // 공정 선택 줄: 청구에 있는 공정들만 (완료·대기 상관없이, 점 3개 버튼으로 여닫음)
+    const trades = getClaimTrades();
+    if (claimTradeFilter && !trades.includes(claimTradeFilter)) claimTradeFilter = '';
+    const tradeSelected = !!claimTradeFilter;
+
     if (filterEl) {
       filterEl.querySelectorAll('[data-claim-filter]').forEach(btn => {
         const key = btn.dataset.claimFilter;
-        const active = key === claimFilter;
+        // 공정 필터가 켜져 있으면 상태 필터(전체·완료·대기)는 모두 비활성(회색)으로 보여 준다
+        const active = !tradeSelected && key === claimFilter;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         const cnt = btn.querySelector('.claim-filter-count');
@@ -2678,10 +2686,7 @@
       });
     }
 
-    // 공정 선택 줄: 청구에 있는 공정들만 (완료·대기 상관없이, 점 3개 버튼으로 여닫음)
     // '전체 공정' 버튼은 두지 않는다. 선택한 공정을 다시 누르면 해제되어 전체 공정이 보인다.
-    const trades = getClaimTrades();
-    if (claimTradeFilter && !trades.includes(claimTradeFilter)) claimTradeFilter = '';
     if (tradeEl) {
       const opts = trades.map(t => ({ value: t, label: t }));
       tradeEl.innerHTML = opts.map(o => {
@@ -2692,26 +2697,27 @@
       tradeEl.setAttribute('aria-hidden', claimTradeOpen ? 'false' : 'true');
     }
     if (tradeToggle) {
-      const on = claimTradeOpen || !!claimTradeFilter;
+      const on = claimTradeOpen || tradeSelected;
       tradeToggle.classList.toggle('active', on);
       tradeToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
       tradeToggle.setAttribute('aria-expanded', claimTradeOpen ? 'true' : 'false');
     }
 
+    // 공정이 선택되어 있으면 상태와 무관하게 그 공정의 완료·대기 청구를 모두 보여 주고,
+    // 아니면 선택된 상태 필터(전체·완료·대기)의 모든 공정 청구를 보여 준다.
     const items = BASE_CLAIMS.filter(c => {
+      if (tradeSelected) return (c.trade || '').trim() === claimTradeFilter;
       const paid = isClaimPaid(c.id);
       if (claimFilter === 'pending' && paid) return false;
       if (claimFilter === 'paid' && !paid) return false;
-      if (claimTradeFilter && (c.trade || '').trim() !== claimTradeFilter) return false;
       return true;
     });
     listEl.innerHTML = '';
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'claim-empty';
-      const statusWord = claimFilter === 'pending' ? '지급 대기 ' : claimFilter === 'paid' ? '지급 완료 ' : '';
-      empty.textContent = claimTradeFilter
-        ? `'${claimTradeFilter}' 공정의 ${statusWord}청구가 없어요.`
+      empty.textContent = tradeSelected
+        ? `'${claimTradeFilter}' 공정의 청구가 없어요.`
         : claimFilter === 'pending' ? '지급 대기 중인 청구가 없어요.' : claimFilter === 'paid' ? '지급 완료된 청구가 없어요.' : '청구 내역이 없어요.';
       listEl.appendChild(empty);
       return;
@@ -2756,7 +2762,10 @@
     claimsFilterBar.addEventListener('click', e => {
       const btn = e.target && e.target.closest ? e.target.closest('[data-claim-filter]') : null;
       if (!btn) return;
+      // 상태 필터를 누르면 공정 필터를 해제하고 해당 상태의 모든 공정 청구를 보여 준다
       claimFilter = btn.dataset.claimFilter || 'all';
+      claimTradeFilter = '';
+      claimTradeOpen = false;
       renderClaimsSheet();
     });
   }
@@ -2771,8 +2780,13 @@
       const btn = e.target && e.target.closest ? e.target.closest('[data-claim-trade]') : null;
       if (!btn) return;
       const val = btn.dataset.claimTrade || '';
-      // 선택한 공정을 다시 누르면 공정 필터 해제
-      claimTradeFilter = claimTradeFilter === val ? '' : val;
+      // 이미 선택된 공정을 다시 누르면 해제되어 전체(전체 상태)로 복귀한다
+      if (claimTradeFilter === val) {
+        claimTradeFilter = '';
+        claimFilter = 'all';
+      } else {
+        claimTradeFilter = val;
+      }
       renderClaimsSheet();
     });
   }
