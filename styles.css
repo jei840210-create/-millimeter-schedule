@@ -3623,9 +3623,26 @@
     border: 0 !important;
     border-radius: 24px !important;
     box-shadow: var(--t-modal-shadow) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important; /* 내부 청구 목록만 스크롤되도록 고정 */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  /* 청구 창 헤더·필터·공정 선택 줄: 목록이 아무리 길어도 0px로 찌그러지지 않게 고정 */
+  #claimsSheet .sheet-head,
+  #claimsSheet .claim-filter-bar,
+  #claimsSheet .claim-trade-bar {
+    flex-shrink: 0 !important;
+  }
+  /* 청구 목록: 헤더·필터·공정 줄을 제외한 남은 높이에서 카드들만 스크롤 */
+  #claimsSheet .claim-list {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
+    padding-right: 2px;
   }
   @keyframes claimsSheetIn {
     from { opacity: 0; transform: scale(0.94); }
@@ -3675,22 +3692,26 @@
     opacity: 0.65;
   }
 
-  /* 공정 선택 줄: 점 3개 버튼 아래에서 부드럽게 열고 닫힘 (순수 텍스트, 선택 시 흰색 굵게) */
+  /* 공정 선택 줄: 점 3개 버튼 아래에서 열고 닫힘 (순수 텍스트, 선택 시 흰색 굵게) */
+  /* 닫힘 상태는 display:none으로 gap·높이 수축 문제를 원천 차단 */
   #claimsSheet .claim-trade-bar {
-    display: flex;
+    display: none;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 16px;
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
+    max-height: 220px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     margin: 0;
-    padding: 0 2px;
-    pointer-events: none;
-    transition: max-height 220ms ease, opacity 160ms ease, padding 220ms ease;
+    padding: 10px 2px 4px;
+    flex-shrink: 0 !important;
   }
   #claimsSheet .claim-trade-bar.open {
-    max-height: 320px;
+    display: flex;
+    flex-shrink: 0 !important;
+    max-height: 220px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     opacity: 1;
     padding: 10px 2px 4px;
     pointer-events: auto;
