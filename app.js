@@ -2648,11 +2648,10 @@
           <span class="claim-who">${esc(c.worker)} · ${esc(c.trade)}</span>
           <span class="claim-amt">${won(c.amount)}</span>
         </div>
-        <div class="claim-meta">${esc(c.site)} · 작업일 ${esc(c.workDate)} · 요청일 ${esc(c.requestedAt)}</div>
-        ${c.memo ? `<div class="claim-meta">${esc(c.memo)}</div>` : ''}
-        <div class="btn-row two" style="margin-top:4px;">
-          <span class="badge ${paid ? 'done' : 'plan'}" style="display:inline-flex;align-items:center;justify-content:center;">${paid ? '지급 완료' : '청구 대기'}</span>
-          <button class="btn ${paid ? '' : 'primary'}" type="button">${paid ? '대기로 되돌리기' : '지급 완료'}</button>
+        <div class="claim-meta">${esc(c.site)} · 작업일 ${esc(c.workDate)}<br>요청일 ${esc(c.requestedAt)}</div>
+        <div class="claim-detail-row">
+          <div class="claim-meta">${c.memo ? esc(c.memo) : ''}</div>
+          <button class="claim-pay-toggle ${paid ? 'paid' : 'pending'}" type="button" aria-pressed="${paid ? 'true' : 'false'}" aria-label="${esc(c.worker)} 청구 지급 상태 바꾸기">${paid ? '지급 완료' : '지급 대기'}</button>
         </div>
       `;
       item.querySelector('button').addEventListener('click', () => {

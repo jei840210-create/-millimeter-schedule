@@ -3120,3 +3120,170 @@
   .cal-legend {
     display: none !important;
   }
+
+  /* ===== 2026-12-28: 새 현장 추가 창 테두리 제거(첫 화면 결 통일) · 청구 창 간결 개편 ===== */
+
+  /* 새 현장 추가 창: 흰색 테두리 전부 제거 + 매트 다크 그레이 입력 박스 */
+  #addSheet .sheet {
+    background: #1A1A1C !important;
+    border: 0 !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+  }
+  #addSheet .close-btn {
+    background: #242426 !important;
+    border: 0 !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+  }
+  #addSheet .close-btn:active {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    border: 0 !important;
+  }
+  #addSheet .field label {
+    color: rgba(255, 255, 255, 0.62) !important;
+  }
+  #addSheet input,
+  #addSheet textarea,
+  #addSheet select,
+  #addSheet .input-field,
+  #addSheet .textarea-field,
+  #addSheet .select-field {
+    background: #262628 !important;
+    color: #FFFFFF !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+  #addSheet input:focus,
+  #addSheet textarea:focus,
+  #addSheet select:focus,
+  #addSheet .input-field:focus,
+  #addSheet .textarea-field:focus {
+    background: #2C2C2F !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+  #addSheet input::placeholder,
+  #addSheet textarea::placeholder,
+  .sheet input::placeholder,
+  .sheet textarea::placeholder {
+    color: rgba(255, 255, 255, 0.28) !important;
+  }
+  #addSheet .note-box {
+    background: #222224 !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    color: rgba(255, 255, 255, 0.6) !important;
+  }
+  #addSheet .addr-search-btn,
+  #addSheet .addr-search-btn:active,
+  #addSheet .addr-search-btn:focus {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+  #addSheet .addr-search-btn {
+    background: #2E2E31 !important;
+    color: #FFFFFF !important;
+  }
+  #addSheet .addr-search-btn:active {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+  #addSheet #createSiteBtn {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* 새 현장 추가 창 선택 버튼: 첫 화면과 같은 순수 텍스트 (클릭 전 회색 · 클릭 후 흰색) */
+  #addSheet .status-pill-group {
+    display: grid !important;
+    gap: 6px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+  #addSheet #newStatusPills {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #addSheet .status-pill-btn,
+  #addSheet .status-pill-btn[data-val="pre"]:not(.active),
+  #addSheet .status-pill-btn[data-val="contracted"]:not(.active) {
+    background: transparent !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    height: 40px !important;
+    padding: 0 !important;
+    color: #8E8E93 !important;
+    font-weight: 600 !important;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: color 120ms ease !important;
+  }
+  #addSheet .status-pill-btn.active,
+  #addSheet .status-pill-btn.active[data-val="pre"],
+  #addSheet .status-pill-btn:active {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: #FFFFFF !important;
+    font-weight: 800 !important;
+  }
+
+  /* 청구 창: 메모(첨부사진) 줄 오른쪽에 글씨만 있는 지급 상태 토글 */
+  #claimsSheet .claim-item {
+    background: #1E1E20 !important;
+    border-radius: 16px !important;
+  }
+  #claimsSheet .claim-detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    margin-top: 2px;
+  }
+  #claimsSheet .claim-detail-row .claim-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.45;
+  }
+  #claimsSheet .claim-pay-toggle {
+    flex: 0 0 auto;
+    margin-left: auto;
+    min-height: 0 !important;
+    padding: 2px 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800 !important;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  #claimsSheet .claim-pay-toggle.pending {
+    color: #FCA5A5 !important;
+  }
+  #claimsSheet .claim-pay-toggle.paid {
+    color: #FFFFFF !important;
+  }
+  #claimsSheet .claim-pay-toggle:active {
+    opacity: 0.65;
+  }
+  #claimsSheet .claim-item.paid {
+    opacity: 1 !important;
+  }
+  #claimsSheet .claim-item.paid .claim-who,
+  #claimsSheet .claim-item.paid .claim-amt,
+  #claimsSheet .claim-item.paid .claim-meta {
+    opacity: 0.62;
+  }
