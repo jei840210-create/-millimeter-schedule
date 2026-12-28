@@ -3052,6 +3052,47 @@
     box-shadow: none !important;
     font-weight: 800 !important;
   }
+  /* 공정표 연도 줄: 펼친 과거 연도는 다음 줄로 wrap */
+  .gantt-year-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 2px;
+  }
+  /* 과거 연도 더보기 ⋯ 버튼 — 청구 창 #claimsTradeToggle과 같은 무테두리 단색 점 3개 */
+  #ganttYearChips .gantt-year-more {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 40px;
+    min-height: 40px;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    color: var(--t-muted) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 120ms ease !important;
+  }
+  #ganttYearChips .gantt-year-more svg {
+    display: block;
+    pointer-events: none;
+  }
+  #ganttYearChips .gantt-year-more.active,
+  #ganttYearChips .gantt-year-more:active,
+  #ganttYearChips .gantt-year-more:focus-visible {
+    background: transparent !important;
+    color: var(--t-text-active) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
 
   /* 4) 달력 날짜 숫자 — 클릭·선택 시 원형 반전 (검정 배경·흰 숫자 → 흰색 원·검은 숫자) */
   .cal-cell {

@@ -1342,6 +1342,7 @@
   }
 
   let ganttYear = new Date().getFullYear();
+  let ganttOlderYearsOpen = false;
   let mmGanttFirstOpen = true;
   let pendingGanttScroll = null;
 
@@ -1383,6 +1384,40 @@
       }
     }
     return raw;
+  }
+
+  // 공정표 연도 줄: 현재 연도·전년도(및 다음 해)까지만 기본 표시, 그 이전 과거 연도는 ⋯ 버튼 안으로 접는다
+  // (매년 new Date() 기준으로 자동 동작 — 2026년에는 2027·2026·2025 표시, 2024 이하는 접힘)
+  function ganttYearChipsHtml(availYears, curYear) {
+    const visibleYears = availYears.filter(y => y >= curYear - 1);
+    const olderYears = availYears.filter(y => y < curYear - 1);
+    const olderOpen = ganttOlderYearsOpen || ganttYear < curYear - 1;
+    const chipHtml = y => `<button class="chip ${y===ganttYear?'active':''}" data-gy="${y}" type="button">${y}년</button>`;
+    const moreHtml = olderYears.length
+      ? `<button class="gantt-year-more${olderOpen ? ' active' : ''}" data-gy-more type="button" aria-label="지난 연도 더 보기" aria-expanded="${olderOpen}" aria-pressed="${olderOpen}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></button>`
+      : '';
+    return visibleYears.map(chipHtml).join('') + moreHtml + (olderOpen ? olderYears.map(chipHtml).join('') : '');
+  }
+
+  function wireGanttYearChips(card, curYear, rerender) {
+    card.querySelectorAll('[data-gy]').forEach(b => {
+      b.addEventListener('click', () => {
+        const y = Number(b.dataset.gy);
+        ganttOlderYearsOpen = y < curYear - 1;
+        ganttYear = y;
+        sessionStorage.setItem('mm_gantt_year', String(ganttYear));
+        pendingGanttScroll = null;
+        rerender();
+      });
+    });
+    const moreBtn = card.querySelector('[data-gy-more]');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        const olderOpen = ganttOlderYearsOpen || ganttYear < curYear - 1;
+        ganttOlderYearsOpen = !olderOpen;
+        rerender();
+      });
+    }
   }
 
   function renderGantt(sites) {
@@ -1446,8 +1481,8 @@
         <h2>현장별 공정표</h2>
         <span id="ganttVisibleCount" style="font-size:12px;color:var(--quiet);font-weight:600;">좌우로 밀어 보기</span>
       </div>
-      <div class="chips" id="ganttYearChips" style="padding:0 6px 2px;" aria-label="공정표 연도 선택">
-        ${availYears.map(y => `<button class="chip ${y===ganttYear?'active':''}" data-gy="${y}" type="button">${y}년</button>`).join('')}
+      <div class="chips gantt-year-chips" id="ganttYearChips" style="padding:0 6px 2px;" aria-label="공정표 연도 선택">
+        ${ganttYearChipsHtml(availYears, _curYear)}
       </div>
       <div class="chips" id="ganttMonthChips" style="padding:0 6px 2px;" aria-label="월 바로 이동">
         ${Array.from({length: 12}, (_, i) => i + 1).map(m => `<button class="chip" data-gm="${m}" type="button" style="padding:5px 9px;font-size:11px;">${m}월</button>`).join('')}
@@ -1573,14 +1608,7 @@
       tracks.appendChild(tr);
     });
 
-    card.querySelectorAll('[data-gy]').forEach(b => {
-      b.addEventListener('click', () => {
-        ganttYear = Number(b.dataset.gy);
-        sessionStorage.setItem('mm_gantt_year', String(ganttYear));
-        pendingGanttScroll = null;
-        render();
-      });
-    });
+    wireGanttYearChips(card, _curYear, render);
 
     const monthBtns = Array.from(card.querySelectorAll('#ganttMonthChips [data-gm]'));
     function setActiveMonthChip(m) {

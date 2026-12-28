@@ -788,6 +788,44 @@ html[data-theme="white"] #workerMapCarNaviBtn [fill="#141414"] { fill: #FFFFFF; 
   color: var(--t-text-active);
   font-weight: 800;
 }
+/* 공정표 연도 줄: 펼친 과거 연도는 다음 줄로 wrap */
+.gantt-year-chips {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  row-gap: 2px;
+}
+/* 과거 연도 더보기 ⋯ 버튼 — 청구 창과 같은 무테두리 단색 점 3개 */
+.gantt-year-more {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+  color: var(--t-muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 120ms ease;
+}
+.gantt-year-more svg {
+  display: block;
+  pointer-events: none;
+}
+.gantt-year-more.active,
+.gantt-year-more:active,
+.gantt-year-more:focus-visible {
+  background: transparent;
+  color: var(--t-text-active);
+  border: 0;
+  outline: 0;
+}
 
 .gantt-shell {
   display: flex;

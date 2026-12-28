@@ -313,6 +313,7 @@
     try { const y = Number(sessionStorage.getItem('wk_gantt_year')); return y || new Date().getFullYear(); }
     catch (_) { return new Date().getFullYear(); }
   })();
+  let ganttOlderYearsOpen = false;
   function buildOsmUrl(lat, lng) { const d = 0.012; return `https://www.openstreetmap.org/export/embed.html?bbox=${(lng-d).toFixed(6)}%2C${(lat-d).toFixed(6)}%2C${(lng+d).toFixed(6)}%2C${(lat+d).toFixed(6)}&layer=mapnik&marker=${lat.toFixed(6)}%2C${lng.toFixed(6)}`; }
   let lastRenderedWorkerMapSrc = 'https://www.openstreetmap.org/export/embed.html?bbox=126.765611%2C37.640241%2C126.789611%2C37.664241&layer=mapnik&marker=37.652241%2C126.777611';
 
@@ -868,19 +869,40 @@
     return ganttYear;
   }
 
+  // 공정표 연도 줄: 현재 연도·전년도(및 다음 해)까지만 기본 표시, 그 이전 과거 연도는 ⋯ 버튼 안으로 접는다
+  // (매년 new Date() 기준으로 자동 동작)
   function buildYearChipsHtml(years) {
-    return `<div class="chips" style="padding:0 6px 2px;" aria-label="공정표 연도 선택">
-      ${years.map(y => `<button class="chip ${y===ganttYear?'active':''}" data-gy="${y}" type="button">${y}년</button>`).join('')}
+    const curY = new Date().getFullYear();
+    const visibleYears = years.filter(y => y >= curY - 1);
+    const olderYears = years.filter(y => y < curY - 1);
+    const olderOpen = ganttOlderYearsOpen || ganttYear < curY - 1;
+    const chipHtml = y => `<button class="chip ${y===ganttYear?'active':''}" data-gy="${y}" type="button">${y}년</button>`;
+    const moreHtml = olderYears.length
+      ? `<button class="gantt-year-more${olderOpen ? ' active' : ''}" data-gy-more type="button" aria-label="지난 연도 더 보기" aria-expanded="${olderOpen}" aria-pressed="${olderOpen}"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></button>`
+      : '';
+    return `<div class="chips gantt-year-chips" style="padding:0 6px 2px;" aria-label="공정표 연도 선택">
+      ${visibleYears.map(chipHtml).join('')}${moreHtml}${olderOpen ? olderYears.map(chipHtml).join('') : ''}
     </div>`;
   }
   function wireYearChips(card) {
+    const curY = new Date().getFullYear();
     card.querySelectorAll('[data-gy]').forEach(b => {
       b.addEventListener('click', () => {
-        ganttYear = Number(b.dataset.gy);
+        const y = Number(b.dataset.gy);
+        ganttOlderYearsOpen = y < curY - 1;
+        ganttYear = y;
         try { sessionStorage.setItem('wk_gantt_year', String(ganttYear)); } catch (_) {}
         render();
       });
     });
+    const moreBtn = card.querySelector('[data-gy-more]');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        const olderOpen = ganttOlderYearsOpen || ganttYear < curY - 1;
+        ganttOlderYearsOpen = !olderOpen;
+        render();
+      });
+    }
   }
 
   // 같은 현장에서 겹치는 공정을 사선 대신 위아래 층(lane)으로 쌓는다 (메인 앱과 같은 계산)
