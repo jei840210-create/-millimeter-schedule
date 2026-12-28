@@ -2617,6 +2617,25 @@
   ];
 
   let claimFilter = 'all'; // 'all' | 'pending' | 'paid'
+  let claimTradeFilter = ''; // '' = 전체 공정, 그 외에는 공정명
+  let claimTradeOpen = false; // 공정 선택 줄 펼침 여부
+
+  // 청구 목록에 실제로 존재하는 공정만 추린다 (중복 제거 · 건수 많은 순, 같으면 기본 공정 순서)
+  function getClaimTrades() {
+    const count = new Map();
+    BASE_CLAIMS.forEach(c => {
+      const t = (c.trade || '').trim();
+      if (!t) return;
+      count.set(t, (count.get(t) || 0) + 1);
+    });
+    const orderOf = (t) => {
+      const i = DEFAULT_TRADES.indexOf(t);
+      return i === -1 ? DEFAULT_TRADES.length : i;
+    };
+    return [...count.keys()].sort((a, b) =>
+      (count.get(b) - count.get(a)) || (orderOf(a) - orderOf(b)) || a.localeCompare(b, 'ko')
+    );
+  }
 
   function isClaimPaid(id) {
     return localStorage.getItem('bill_claim_paid:' + id) === '1';
@@ -2641,6 +2660,8 @@
   function renderClaimsSheet() {
     const listEl = document.getElementById('claimsList');
     const filterEl = document.getElementById('claimsFilterBar');
+    const tradeEl = document.getElementById('claimsTradeBar');
+    const tradeToggle = document.getElementById('claimsTradeToggle');
     if (!listEl) return;
     const paidList = BASE_CLAIMS.filter(c => isClaimPaid(c.id));
     const pendingList = BASE_CLAIMS.filter(c => !isClaimPaid(c.id));
@@ -2657,12 +2678,40 @@
       });
     }
 
-    const items = claimFilter === 'pending' ? pendingList : claimFilter === 'paid' ? paidList : BASE_CLAIMS;
+    // 공정 선택 줄: '전체 공정' + 청구에 있는 공정들 (점 3개 버튼으로 여닫음)
+    const trades = getClaimTrades();
+    if (claimTradeFilter && !trades.includes(claimTradeFilter)) claimTradeFilter = '';
+    if (tradeEl) {
+      const opts = [{ value: '', label: '전체 공정' }, ...trades.map(t => ({ value: t, label: t }))];
+      tradeEl.innerHTML = opts.map(o => {
+        const active = claimTradeFilter === o.value;
+        return `<button type="button" class="claim-trade-btn${active ? ' active' : ''}" data-claim-trade="${esc(o.value)}" aria-pressed="${active ? 'true' : 'false'}">${esc(o.label)}</button>`;
+      }).join('');
+      tradeEl.classList.toggle('open', claimTradeOpen);
+      tradeEl.setAttribute('aria-hidden', claimTradeOpen ? 'false' : 'true');
+    }
+    if (tradeToggle) {
+      const on = claimTradeOpen || !!claimTradeFilter;
+      tradeToggle.classList.toggle('active', on);
+      tradeToggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+      tradeToggle.setAttribute('aria-expanded', claimTradeOpen ? 'true' : 'false');
+    }
+
+    const items = BASE_CLAIMS.filter(c => {
+      const paid = isClaimPaid(c.id);
+      if (claimFilter === 'pending' && paid) return false;
+      if (claimFilter === 'paid' && !paid) return false;
+      if (claimTradeFilter && (c.trade || '').trim() !== claimTradeFilter) return false;
+      return true;
+    });
     listEl.innerHTML = '';
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'claim-empty';
-      empty.textContent = claimFilter === 'pending' ? '지급 대기 중인 청구가 없어요.' : '지급 완료된 청구가 없어요.';
+      const statusWord = claimFilter === 'pending' ? '지급 대기 ' : claimFilter === 'paid' ? '지급 완료 ' : '';
+      empty.textContent = claimTradeFilter
+        ? `'${claimTradeFilter}' 공정의 ${statusWord}청구가 없어요.`
+        : claimFilter === 'pending' ? '지급 대기 중인 청구가 없어요.' : claimFilter === 'paid' ? '지급 완료된 청구가 없어요.' : '청구 내역이 없어요.';
       listEl.appendChild(empty);
       return;
     }
@@ -2700,6 +2749,8 @@
 
   const claimsSheet = document.getElementById('claimsSheet');
   const claimsFilterBar = document.getElementById('claimsFilterBar');
+  const claimsTradeBar = document.getElementById('claimsTradeBar');
+  const claimsTradeToggle = document.getElementById('claimsTradeToggle');
   if (claimsFilterBar) {
     claimsFilterBar.addEventListener('click', e => {
       const btn = e.target && e.target.closest ? e.target.closest('[data-claim-filter]') : null;
@@ -2708,8 +2759,26 @@
       renderClaimsSheet();
     });
   }
+  if (claimsTradeToggle) {
+    claimsTradeToggle.addEventListener('click', () => {
+      claimTradeOpen = !claimTradeOpen;
+      renderClaimsSheet();
+    });
+  }
+  if (claimsTradeBar) {
+    claimsTradeBar.addEventListener('click', e => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-claim-trade]') : null;
+      if (!btn) return;
+      const val = btn.dataset.claimTrade || '';
+      // 선택한 공정을 다시 누르거나 '전체 공정'을 누르면 공정 필터 해제
+      claimTradeFilter = claimTradeFilter === val ? '' : val;
+      renderClaimsSheet();
+    });
+  }
   document.getElementById('openClaimsBtn').addEventListener('click', () => {
     claimFilter = 'all';
+    claimTradeFilter = '';
+    claimTradeOpen = false;
     renderClaimsSheet();
     claimsSheet.classList.add('open');
   });

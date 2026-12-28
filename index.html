@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228g">
+<link rel="stylesheet" href="styles.css?v=20261228h">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -606,10 +606,14 @@
       </button>
     </div>
     <div class="claim-filter-bar" id="claimsFilterBar" role="group" aria-label="청구 지급 상태 필터">
-      <button type="button" class="claim-filter-btn active" data-claim-filter="all" aria-pressed="true">전체 보기 <span class="claim-filter-count">0</span></button>
-      <button type="button" class="claim-filter-btn" data-claim-filter="pending" aria-pressed="false">지급 대기 <span class="claim-filter-count">0</span></button>
-      <button type="button" class="claim-filter-btn" data-claim-filter="paid" aria-pressed="false">지급 완료 <span class="claim-filter-count">0</span></button>
+      <button type="button" class="claim-filter-btn active" data-claim-filter="all" aria-pressed="true">전체</button>
+      <button type="button" class="claim-filter-btn" data-claim-filter="paid" aria-pressed="false">완료</button>
+      <button type="button" class="claim-filter-btn" data-claim-filter="pending" aria-pressed="false">대기 <span class="claim-filter-count">0</span></button>
+      <button type="button" class="claim-filter-btn claim-trade-toggle" id="claimsTradeToggle" aria-pressed="false" aria-expanded="false" aria-controls="claimsTradeBar" aria-label="공정별로 보기">
+        <svg class="claim-more-ico" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg>
+      </button>
     </div>
+    <div class="claim-trade-bar" id="claimsTradeBar" role="group" aria-label="공정별 필터" aria-hidden="true"></div>
     <div class="claim-list" id="claimsList"></div>
   </div>
 </div>
@@ -743,9 +747,9 @@
   </div>
 </div>
 
-<script src="app.js?v=20261228g"></script>
+<script src="app.js?v=20261228h"></script>
 <script src="backup.js?v=20261224w"></script>
-<script type="module" src="auth.js?v=20261224w"></script>
+<script type="module" src="auth.js?v=20261228h"></script>
 <script>
 (function () {
   const toggleBtn = document.getElementById('toggleAccountBarBtn');

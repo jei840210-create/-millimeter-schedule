@@ -287,6 +287,7 @@ forgotBtn.addEventListener('click', async () => {
 });
 
 logoutBtn.addEventListener('click', async () => {
+  if (!window.confirm('로그아웃할까요?')) return;
   try { await signOut(auth); } catch (_) {}
 });
 

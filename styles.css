@@ -3371,3 +3371,119 @@
     color: #8E8E93 !important;
     text-align: center;
   }
+
+  /* ===== 2026-12-28 2차: 청구 창 가운데 정렬 · 위아래 4면 라운드 · 공정 필터(⋯) ===== */
+
+  /* 청구 창: 화면 가로·세로 정중앙에 열리고, 위·아래·좌·우 모두 둥근 모서리 */
+  #claimsSheet {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px !important;
+  }
+  #claimsSheet.open { display: flex !important; }
+  #claimsSheet .sheet {
+    width: 100% !important;
+    max-width: 460px !important;
+    max-height: 82vh !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    background: #1A1A1C !important;
+    border: 0 !important;
+    border-radius: 24px !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  @keyframes claimsSheetIn {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  #claimsSheet.open .sheet {
+    animation: claimsSheetIn 180ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  /* 지급 상태 필터 4개(전체 · 완료 · 대기 N · ⋯): 한 줄에 여유 있게, 글씨 조금 크게 */
+  #claimsSheet .claim-filter-bar {
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px 22px;
+    padding: 2px 2px 0;
+  }
+  #claimsSheet .claim-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  #claimsSheet .claim-filter-btn .claim-filter-count {
+    font-size: 12.5px;
+    margin-left: 4px;
+  }
+  #claimsSheet .claim-trade-toggle {
+    width: 34px;
+    height: 34px;
+    padding: 0 !important;
+    color: #8E8E93 !important;
+  }
+  #claimsSheet .claim-trade-toggle .claim-more-ico {
+    display: block;
+    pointer-events: none;
+  }
+  #claimsSheet .claim-trade-toggle.active {
+    color: #FFFFFF !important;
+  }
+  #claimsSheet .claim-trade-toggle:active {
+    opacity: 0.65;
+  }
+
+  /* 공정 선택 줄: 점 3개 버튼 아래에서 부드럽게 열고 닫힘 (순수 텍스트, 선택 시 흰색 굵게) */
+  #claimsSheet .claim-trade-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    margin: -14px 0 0;
+    padding: 0 2px;
+    pointer-events: none;
+    transition: max-height 220ms ease, opacity 160ms ease, padding 220ms ease;
+  }
+  #claimsSheet .claim-trade-bar.open {
+    max-height: 140px;
+    opacity: 1;
+    padding: 6px 2px 0;
+    pointer-events: auto;
+  }
+  #claimsSheet .claim-trade-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 2px 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #8E8E93 !important;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: color 120ms ease, opacity 120ms ease !important;
+  }
+  #claimsSheet .claim-trade-btn.active {
+    color: #FFFFFF !important;
+    font-weight: 800 !important;
+  }
+  #claimsSheet .claim-trade-btn:active {
+    opacity: 0.65;
+  }
