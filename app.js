@@ -20,6 +20,31 @@
   };
   const PICKER_EXTRA_TRADES = ['AS', '방수', '청소', '에어컨'];
 
+  // 공정 관리에서 삭제한 기본 공정 이름(admin.js가 settings/trades에서 읽어 넘겨 준다)
+  function getDeletedTradeSet() {
+    return new Set(Array.isArray(window.MM_DELETED_TRADES) ? window.MM_DELETED_TRADES : []);
+  }
+
+  // 공정 추가 창에 보여 줄 공정 목록: 삭제한 기본 공정은 빼고, 추가 공정은 더한다.
+  // 삭제된 공정 이름으로 이미 등록된 현장 공정·청구는 여기와 무관하게 그대로 표시된다.
+  function getVisibleTrades() {
+    const deleted = getDeletedTradeSet();
+    const extraCustom = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
+    const seen = new Set();
+    const list = [];
+    [...DEFAULT_TRADES, ...PICKER_EXTRA_TRADES].forEach(t => {
+      if (!deleted.has(t) && !seen.has(t)) { seen.add(t); list.push({ name: t, color: TRADE_COLOR[t] || '#64748B' }); }
+    });
+    extraCustom.forEach(item => {
+      if (item && item.name && !seen.has(item.name)) {
+        seen.add(item.name);
+        list.push({ name: item.name, color: item.color || '#64748B' });
+        if (!TRADE_COLOR[item.name]) TRADE_COLOR[item.name] = item.color || '#64748B';
+      }
+    });
+    return list;
+  }
+
   const STATUS_LABEL = {
     wait: '대기',
     confirm: '확인',
@@ -1891,7 +1916,7 @@
       <div class="cal-legend" aria-label="점 색상 안내">
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
-        ${[...DEFAULT_TRADES, ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
+        ${[...DEFAULT_TRADES.filter(t => !getDeletedTradeSet().has(t)), ...(Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES.map(x => x.name).filter(n => n && !DEFAULT_TRADES.includes(n)) : [])].map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${TRADE_COLOR[t] || '#64748B'}"></span>${esc(t)}</span>`).join('')}
       </div>
       <p class="note-box">날짜를 누르면 그날 들어가는 현장과 공정·작업자가 아래에 바로 뜹니다. 11월 15일~20일은 일산·탄현·파주 세 현장이 모두 겹쳐 보여요.</p>
     `;
@@ -1982,19 +2007,7 @@
   function renderAddStepPickers(selectedTrade) {
     const chipsEl = document.getElementById('stTradeChips');
     chipsEl.innerHTML = '';
-    const extraCustom = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
-    const seen = new Set();
-    const list = [];
-    [...DEFAULT_TRADES, ...PICKER_EXTRA_TRADES].forEach(t => {
-      if (!seen.has(t)) { seen.add(t); list.push({ name: t, color: TRADE_COLOR[t] || '#64748B' }); }
-    });
-    extraCustom.forEach(item => {
-      if (item && item.name && !seen.has(item.name)) {
-        seen.add(item.name);
-        list.push({ name: item.name, color: item.color || '#64748B' });
-        if (!TRADE_COLOR[item.name]) TRADE_COLOR[item.name] = item.color || '#64748B';
-      }
-    });
+    const list = getVisibleTrades();
     list.forEach(({ name: t, color }) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -2942,6 +2955,16 @@
     showToast(`'${name}' 정보를 저장했어요.`);
     render();
   });
+
+  // 공정 관리(추가·삭제)가 바뀌면 backup.js의 window.MM_REFRESH_TRADES가 이 함수를 불러
+  // 공정 추가 창과 공정표를 다시 그린다.
+  window.MM_APPLY_TRADES = () => {
+    try {
+      const curVal = (document.getElementById('stTradeInput') || {}).value || '';
+      renderAddStepPickers(curVal.trim());
+      render();
+    } catch (_) {}
+  };
 
   updateClaimBadge();
 

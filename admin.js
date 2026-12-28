@@ -37,6 +37,13 @@ const TRADE_PALETTE = [
 
 export function initAdmin({ db, selectedSignupTrades }) {
   let customTrades = [];
+  // 삭제한 기본 공정 이름 목록. settings/trades 문서에 함께 명시 저장하고,
+  // 로그인 전·오프라인에서도 유지되도록 localStorage에도 JSON 배열로 남긴다.
+  let deletedBuiltins = [];
+  try {
+    const cachedDeleted = JSON.parse(localStorage.getItem('deleted_trades') || '[]');
+    if (Array.isArray(cachedDeleted)) deletedBuiltins = cachedDeleted.filter(n => typeof n === 'string' && n);
+  } catch (_) {}
   let selectedNewTradeColor = '#2563EB';
   let currentBrand = { ...DEFAULT_BRAND };
   let currentUserRole = null;
@@ -98,8 +105,9 @@ export function initAdmin({ db, selectedSignupTrades }) {
   function getAllTrades() {
     const seen = new Set();
     const out = [];
+    const deletedSet = new Set(deletedBuiltins);
     BUILTIN_TRADES.forEach(t => {
-      if (!seen.has(t.name)) { seen.add(t.name); out.push({ ...t, builtin: true }); }
+      if (!deletedSet.has(t.name) && !seen.has(t.name)) { seen.add(t.name); out.push({ ...t, builtin: true }); }
     });
     customTrades.forEach(t => {
       if (t && t.name && !seen.has(t.name)) {
@@ -152,6 +160,16 @@ export function initAdmin({ db, selectedSignupTrades }) {
     tradeMgrMsg.className = 'auth-msg ' + (kind || 'err');
   }
 
+  function saveTradesDoc(nextCustom, nextDeleted) {
+    // merge 없이 문서를 통째로 써서 items와 deletedBuiltins를 항상 함께 명시 저장한다.
+    // (삭제한 기본 공정이 동기화 때 되살아나지 않도록 빈 배열도 그대로 저장)
+    return setDoc(doc(db, 'settings', 'trades'), {
+      items: nextCustom,
+      deletedBuiltins: nextDeleted,
+      updatedAt: serverTimestamp()
+    });
+  }
+
   function renderTradeMgrList() {
     if (!tradeMgrList) return;
     tradeMgrList.innerHTML = '';
@@ -165,31 +183,39 @@ export function initAdmin({ db, selectedSignupTrades }) {
       label.textContent = t.name;
       el.appendChild(dot);
       el.appendChild(label);
-      if (!t.builtin) {
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'trade-mgr-del';
-        del.textContent = '×';
-        del.setAttribute('aria-label', t.name + ' 삭제');
-        del.addEventListener('click', async () => {
-          const next = customTrades.filter(x => x.name !== t.name);
-          try {
-            await setDoc(doc(db, 'settings', 'trades'), { items: next, updatedAt: serverTimestamp() });
-            customTrades = next;
-            syncGlobalTrades();
-            setTradeMgrMsg(t.name + ' 공정을 삭제했어요.', 'ok');
-          } catch (_) {
-            setTradeMgrMsg('삭제 권한이 없거나 오류가 생겼어요.', 'err');
-          }
-        });
-        el.appendChild(del);
-      }
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'trade-mgr-del';
+      del.textContent = '×';
+      del.setAttribute('aria-label', t.name + ' 삭제');
+      del.addEventListener('click', async () => {
+        if (!window.confirm(`'${t.name}' 공정을 삭제할까요?`)) return;
+        let nextCustom = customTrades;
+        let nextDeleted = deletedBuiltins;
+        if (t.builtin) {
+          if (!deletedBuiltins.includes(t.name)) nextDeleted = [...deletedBuiltins, t.name];
+        } else {
+          nextCustom = customTrades.filter(x => x.name !== t.name);
+        }
+        try {
+          await saveTradesDoc(nextCustom, nextDeleted);
+          customTrades = nextCustom;
+          deletedBuiltins = nextDeleted;
+          syncGlobalTrades();
+          setTradeMgrMsg(t.name + ' 공정을 삭제했어요.', 'ok');
+        } catch (_) {
+          setTradeMgrMsg('삭제 권한이 없거나 오류가 생겼어요.', 'err');
+        }
+      });
+      el.appendChild(del);
       tradeMgrList.appendChild(el);
     });
   }
 
   function syncGlobalTrades() {
     window.MM_CUSTOM_TRADES = customTrades;
+    window.MM_DELETED_TRADES = deletedBuiltins;
+    try { localStorage.setItem('deleted_trades', JSON.stringify(deletedBuiltins)); } catch (_) {}
     renderSignupTradeChips();
     renderTradeMgrList();
     if (typeof window.MM_REFRESH_TRADES === 'function') {
@@ -335,14 +361,23 @@ export function initAdmin({ db, selectedSignupTrades }) {
         setTradeMgrMsg('이미 있는 공정 이름이에요.', 'err');
         return;
       }
+      if (!window.confirm(`'${name}' 공정을 추가할까요?`)) return;
       tradeMgrAddBtn.disabled = true;
-      const next = [...customTrades, { name, color: selectedNewTradeColor }];
+      const restoring = deletedBuiltins.includes(name);
+      const nextCustom = restoring ? customTrades : [...customTrades, { name, color: selectedNewTradeColor }];
+      const nextDeleted = restoring ? deletedBuiltins.filter(n => n !== name) : deletedBuiltins;
       try {
-        await setDoc(doc(db, 'settings', 'trades'), { items: next, updatedAt: serverTimestamp() });
-        customTrades = next;
+        await saveTradesDoc(nextCustom, nextDeleted);
+        customTrades = nextCustom;
+        deletedBuiltins = nextDeleted;
         tradeMgrNameInput.value = '';
         syncGlobalTrades();
-        setTradeMgrMsg(name + ' 공정을 추가했어요! 회원가입과 공정 추가 창에도 바로 반영됩니다.', 'ok');
+        setTradeMgrMsg(
+          restoring
+            ? name + ' 공정을 다시 되살렸어요! 회원가입과 공정 추가 창에도 바로 반영됩니다.'
+            : name + ' 공정을 추가했어요! 회원가입과 공정 추가 창에도 바로 반영됩니다.',
+          'ok'
+        );
       } catch (_) {
         setTradeMgrMsg('관리자 계정만 공정을 추가할 수 있어요.', 'err');
       } finally {
@@ -602,10 +637,13 @@ export function initAdmin({ db, selectedSignupTrades }) {
   // 비로그인 상태에서도 회원가입 공정 목록이 실시간으로 보이도록 구독
   syncGlobalTrades();
   onSnapshot(doc(db, 'settings', 'trades'), (snap) => {
-    if (snap.exists() && Array.isArray(snap.data().items)) {
-      customTrades = snap.data().items;
-      syncGlobalTrades();
-    }
+    if (!snap.exists()) return;
+    const data = snap.data() || {};
+    customTrades = Array.isArray(data.items) ? data.items : [];
+    deletedBuiltins = Array.isArray(data.deletedBuiltins)
+      ? data.deletedBuiltins.filter(n => typeof n === 'string' && n)
+      : [];
+    syncGlobalTrades();
   }, () => {});
 
   return {

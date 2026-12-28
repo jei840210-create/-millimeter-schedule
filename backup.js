@@ -40,17 +40,8 @@
 
   window.MM_REFRESH_TRADES = () => {
     try {
-      const list = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : [];
-      list.forEach(item => {
-        if (item && item.name) {
-          TRADE_COLOR[item.name] = item.color || '#64748B';
-        }
-      });
-      if (typeof renderAddStepPickers === 'function') {
-        const curVal = (document.getElementById('stTradeInput') || {}).value || '';
-        renderAddStepPickers(curVal.trim());
-      }
-      if (typeof render === 'function') render();
+      // app.js 내부 함수는 IIFE 안에 있어 여기서 직접 못 부르므로 app.js가 넘겨 준 함수를 쓴다.
+      if (typeof window.MM_APPLY_TRADES === 'function') window.MM_APPLY_TRADES();
     } catch (_) {}
   };
 
