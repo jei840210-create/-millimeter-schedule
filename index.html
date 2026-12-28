@@ -1,17 +1,29 @@
 <!doctype html>
-<html lang="ko" data-wide>
+<html lang="ko" data-wide data-theme="black">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>밀리미터 일정표</title>
 <meta name="theme-color" content="#141414">
+<script>
+/* 첫 화면 깜빡임 방지: 저장된 화면 테마(mm_theme)를 그리기 전에 먼저 적용 (기본값 black) */
+(function () {
+  var t = 'black';
+  try {
+    if (localStorage.getItem('mm_theme') === 'white') t = 'white';
+  } catch (e) {}
+  document.documentElement.setAttribute('data-theme', t);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'white' ? '#F2F2F7' : '#141414');
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228l">
+<link rel="stylesheet" href="styles.css?v=20261228m">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -283,6 +295,27 @@
   </div>
 </div>
 
+<!-- 화면 테마 선택 창 (로그인한 모든 팀원이 자기 화면 테마를 바꿀 수 있음) -->
+<div id="themeSheet" role="dialog" aria-modal="true" aria-labelledby="themeSheetTitle">
+  <div class="auth-card">
+    <h3 id="themeSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">화면 테마</h3>
+    <p style="margin:0 0 14px;font-size:12px;color:var(--quiet);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
+    <div class="theme-choice-grid" role="group" aria-label="화면 테마 선택">
+      <button type="button" class="theme-choice-btn" data-theme-choice="black" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-black" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="theme-choice-title">블랙</span>
+      </button>
+      <button type="button" class="theme-choice-btn" data-theme-choice="white" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-white" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="theme-choice-title">화이트</span>
+      </button>
+    </div>
+    <div class="theme-sheet-actions">
+      <button type="button" id="themeSheetCloseBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="wrap" id="appMainWrap" style="display:none;">
   <header class="topbar">
     <div class="brand" id="topBrandArea">
@@ -351,6 +384,11 @@
           <path d="M16.2 13.0c-2.75 0-4.85 1.4-4.85 3.35 0 .7.48 1.15 1.22 1.15h7.26c.74 0 1.22-.45 1.22-1.15 0-1.95-2.1-3.35-4.85-3.35z"></path>
           <circle cx="9.5" cy="8.2" r="3.4" stroke="#141414" stroke-width="1.2" paint-order="stroke fill"></circle>
           <path d="M9.5 13.2c-3.5 0-6.2 1.85-6.2 4.35 0 .88.62 1.45 1.55 1.45h9.3c.93 0 1.55-.57 1.55-1.45 0-2.5-2.7-4.35-6.2-4.35z" stroke="#141414" stroke-width="1.2" paint-order="stroke fill"></path>
+        </svg>
+      </button>
+      <button type="button" class="auth-ico-btn" id="openThemeSheetBtn" aria-label="화면 테마 설정" title="화면 테마">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M19.16 9.95 L21.76 10.37 A9.9 9.9 0 0 1 21.76 13.63 L19.16 14.05 A7.45 7.45 0 0 1 18.52 15.61 L20.06 17.75 A9.9 9.9 0 0 1 17.75 20.06 L15.61 18.52 A7.45 7.45 0 0 1 14.05 19.16 L13.63 21.76 A9.9 9.9 0 0 1 10.37 21.76 L9.95 19.16 A7.45 7.45 0 0 1 8.39 18.52 L6.25 20.06 A9.9 9.9 0 0 1 3.94 17.75 L5.48 15.61 A7.45 7.45 0 0 1 4.84 14.05 L2.24 13.63 A9.9 9.9 0 0 1 2.24 10.37 L4.84 9.95 A7.45 7.45 0 0 1 5.48 8.39 L3.94 6.25 A9.9 9.9 0 0 1 6.25 3.94 L8.39 5.48 A7.45 7.45 0 0 1 9.95 4.84 L10.37 2.24 A9.9 9.9 0 0 1 13.63 2.24 L14.05 4.84 A7.45 7.45 0 0 1 15.61 5.48 L17.75 3.94 A9.9 9.9 0 0 1 20.06 6.25 L18.52 8.39 A7.45 7.45 0 0 1 19.16 9.95 Z M8.7 12A3.3 3.3 0 1 0 15.3 12A3.3 3.3 0 1 0 8.7 12Z"></path>
         </svg>
       </button>
       <button type="button" class="auth-logout-btn auth-ico-btn" id="authLogoutBtn" aria-label="로그아웃" title="로그아웃">
@@ -755,16 +793,169 @@
 
 <script src="app.js?v=20261228k"></script>
 <script src="backup.js?v=20261228k"></script>
-<script type="module" src="auth.js?v=20261228l"></script>
+<script type="module" src="auth.js?v=20261228m"></script>
+<script>
+/* 공용 모달 배경 스크롤 잠금 (초대·화면 테마·회원 관리·공정 관리 창 4개 공통)
+   창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
+   4개 모달이 모두 닫혔을 때만 저장해 둔 scrollY 위치로 되돌린다. */
+(function () {
+  const MODAL_IDS = ['inviteSheet', 'themeSheet', 'memberMgrSheet', 'tradeMgrSheet'];
+  const MODAL_CLOSERS = {};
+  let modalBgLocked = false;
+  let modalBgSavedY = 0;
+
+  function isModalOpen(id) {
+    const el = document.getElementById(id);
+    return !!(el && el.classList.contains('open'));
+  }
+  function anyModalOpen() {
+    return MODAL_IDS.some(isModalOpen);
+  }
+  function lockModalBg() {
+    if (modalBgLocked) return; // 이미 잠겨 있으면 저장 위치를 덮어쓰지 않음(중복 열기 대비)
+    modalBgSavedY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    document.body.style.top = (-modalBgSavedY) + 'px';
+    document.documentElement.classList.add('modal-bg-lock');
+    document.body.classList.add('modal-bg-lock');
+    modalBgLocked = true;
+  }
+  function unlockModalBg() {
+    if (!modalBgLocked) return;
+    const restoreY = modalBgSavedY;
+    modalBgLocked = false;
+    modalBgSavedY = 0;
+    document.documentElement.classList.remove('modal-bg-lock', 'trade-mgr-lock');
+    document.body.classList.remove('modal-bg-lock', 'trade-mgr-lock');
+    document.body.style.top = '';
+    window.scrollTo(0, restoreY);
+    requestAnimationFrame(() => {
+      if (!modalBgLocked) window.scrollTo(0, restoreY);
+    });
+  }
+  function syncModalBgLock() {
+    if (anyModalOpen()) lockModalBg();
+    else unlockModalBg();
+  }
+  window.lockModalBg = lockModalBg;
+  window.unlockModalBg = unlockModalBg;
+  window.syncModalBgLock = syncModalBgLock;
+  window.MM_MODAL_IDS = MODAL_IDS;
+  window.MM_SYNC_MODAL_LOCK = syncModalBgLock;
+  window.MM_LOCK_MODAL_BG = lockModalBg;
+  window.MM_UNLOCK_MODAL_BG = unlockModalBg;
+  window.MM_REGISTER_MODAL_CLOSER = (id, fn) => { MODAL_CLOSERS[id] = fn; };
+  window.MM_CLOSE_ALL_MODALS = function () {
+    MODAL_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || !el.classList.contains('open')) return;
+      if (typeof MODAL_CLOSERS[id] === 'function') MODAL_CLOSERS[id]();
+      else el.classList.remove('open');
+    });
+    syncModalBgLock();
+  };
+
+  // 4개 모달 공통: 카드 바깥(어두운 배경)을 손가락으로 끌면 배경이 움직이지 않도록 차단.
+  // 카드 안쪽은 그대로 스크롤·클릭 가능하다.
+  MODAL_IDS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('touchmove', (e) => {
+      const card = el.querySelector('.auth-card');
+      if (card && e.target && card.contains(e.target)) return;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+  });
+
+  // ESC 키: 열려 있는 모달 중 가장 위에 뜬 창 하나만 닫고, 모두 닫혔으면 배경 잠금 해제
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    const topFirst = ['themeSheet', 'memberMgrSheet', 'tradeMgrSheet', 'inviteSheet'];
+    const openId = topFirst.find(isModalOpen);
+    if (!openId) return;
+    e.preventDefault();
+    if (typeof MODAL_CLOSERS[openId] === 'function') MODAL_CLOSERS[openId]();
+    else document.getElementById(openId).classList.remove('open');
+    syncModalBgLock();
+  });
+})();
+</script>
+<script>
+/* 화면 테마(블랙 / 화이트) 전환: 저장 키 localStorage 'mm_theme' (값 'black' | 'white', 기본값 black) */
+(function () {
+  const THEME_KEY = 'mm_theme';
+  const META_COLOR = { black: '#141414', white: '#F2F2F7' };
+  const root = document.documentElement;
+  const sheet = document.getElementById('themeSheet');
+  const gear = document.getElementById('openThemeSheetBtn');
+
+  function normalize(v) {
+    return v === 'white' ? 'white' : 'black';
+  }
+  function readSaved() {
+    try { return normalize(localStorage.getItem(THEME_KEY)); } catch (e) { return 'black'; }
+  }
+  function applyTheme(theme, save) {
+    theme = normalize(theme);
+    root.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', META_COLOR[theme]);
+    document.querySelectorAll('#themeSheet [data-theme-choice]').forEach((b) => {
+      const on = b.getAttribute('data-theme-choice') === theme;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (save) {
+      try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    }
+    window.MM_CURRENT_THEME = theme;
+  }
+  function openThemeSheet() {
+    if (!sheet) return;
+    sheet.classList.add('open');
+    if (window.MM_LOCK_MODAL_BG) window.MM_LOCK_MODAL_BG();
+  }
+  function closeThemeSheet() {
+    if (sheet) sheet.classList.remove('open');
+    if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+  }
+  if (window.MM_REGISTER_MODAL_CLOSER) window.MM_REGISTER_MODAL_CLOSER('themeSheet', closeThemeSheet);
+
+  if (gear) {
+    gear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openThemeSheet();
+    });
+  }
+  if (sheet) {
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet) closeThemeSheet();
+    });
+    const closeBtn = document.getElementById('themeSheetCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', closeThemeSheet);
+    sheet.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-theme-choice'), true));
+    });
+  }
+
+  // 처음 열 때: 저장된 테마가 있으면 복원, 없으면 기본값 black
+  applyTheme(readSaved(), false);
+})();
+</script>
 <script>
 (function () {
   const toggleBtn = document.getElementById('toggleAccountBarBtn');
   const accountBar = document.getElementById('authAccountBar');
   if (!toggleBtn || !accountBar) return;
+  const themeSheet = document.getElementById('themeSheet');
   function setOpen(open) {
     accountBar.classList.toggle('is-open', open);
     toggleBtn.classList.toggle('is-open', open);
     toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // 관리자 바(톱니바퀴가 있는 줄)를 접으면 화면 테마 창도 함께 닫음 (배경 잠금은 남은 모달 기준으로 해제)
+    if (!open && themeSheet && themeSheet.classList.contains('open')) {
+      themeSheet.classList.remove('open');
+      if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+    }
   }
   toggleBtn.addEventListener('click', (e) => {
     e.stopPropagation();

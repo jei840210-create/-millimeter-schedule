@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261228l";
+import { initAdmin } from "./admin.js?v=20261228m";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -459,6 +459,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) {
     startWorkspaceSync(null);
     admin.setSession(null, null);
+    if (typeof window.MM_CLOSE_ALL_MODALS === 'function') window.MM_CLOSE_ALL_MODALS();
     if (appMainWrap) appMainWrap.style.display = 'none';
     gate.style.display = 'flex';
     accountBar.style.display = 'none';

@@ -2249,9 +2249,14 @@
     font-size: 12px;
   }
 
-  /* ===== 안산푸르지오브리파크 감성 매트 블랙 · 화이트 라인 & 원형 반전 테마 (기능·구성·공정표 그대로 유지, 스크롤 경량) ===== */
-  :root,
-  :root:has(body) {
+  /* ===== 테마 팔레트: html[data-theme="black" | "white"] =====
+     · black = 17f340b 매트 블랙 그대로 (100% 동일)
+     · white = 매트 블랙의 무테두리·라운드 결을 그대로 반전한 화이트 버전
+       배경 #F2F2F7 / 카드·상단바·모달 #FFFFFF / 내부 입력·서브카드 #F2F2F7
+       글씨·아이콘 #111111 / 보조 #8E8E93 / 눌림 회색 동그라미 #E5E5EA
+       토요일 #2563EB · 일요일·공휴일·계약 전 #DC2626 */
+  :root[data-theme="black"] {
+    color-scheme: dark;
     --ground: #141414;
     --surface: #1A1A1A;
     --surface-2: #222222;
@@ -2271,56 +2276,282 @@
     --radius-card: 18px;
     --radius-part: 12px;
     --shadow-sheet: 0 24px 60px rgba(0, 0, 0, 0.72);
+
+    /* 블랙 테마 역할 토큰 */
+    --t-page: #141414;
+    --t-text: #FFFFFF;
+    --t-topbar: #1E1E20;
+    --t-card: #1C1C1E;
+    --t-card-shadow: none;
+    --t-press: #3F3F46;
+    --t-logo-ring: rgba(255, 255, 255, 0.34);
+    --t-inv-bg: #FFFFFF;
+    --t-inv-fg: #111111;
+    --t-badge-outline: #141414;
+    --t-badge-ring: #141414;
+    --t-quiet-68: rgba(255, 255, 255, 0.68);
+    --t-quiet-65: rgba(255, 255, 255, 0.65);
+    --t-quiet-62: rgba(255, 255, 255, 0.62);
+    --t-quiet-60: rgba(255, 255, 255, 0.60);
+    --t-quiet-56: rgba(255, 255, 255, 0.56);
+    --t-note-fg: rgba(255, 255, 255, 0.82);
+    --t-line: rgba(255, 255, 255, 0.18);
+    --t-line-16: rgba(255, 255, 255, 0.16);
+    --t-muted: #8E8E93;
+    --t-icon-bg: #141414;
+    --t-icon-fg: #FFFFFF;
+    --t-icon-border: rgba(255, 255, 255, 0.34);
+    --t-icon-active-bg: #FFFFFF;
+    --t-icon-active-fg: #111111;
+    --t-icon-active-border: #FFFFFF;
+    --t-btn-bg: #141414;
+    --t-btn-fg: #FFFFFF;
+    --t-btn-border: rgba(255, 255, 255, 0.36);
+    --t-btn-active-bg: #FFFFFF;
+    --t-btn-active-fg: #111111;
+    --t-btn-active-border: #FFFFFF;
+    --t-del-bg: #141414;
+    --t-del-fg: #FF8585;
+    --t-del-border: rgba(255, 107, 107, 0.65);
+    --t-del-active-bg: #FF6B6B;
+    --t-del-active-fg: #111111;
+    --t-track: #1C1C1E;
+    --t-chip-fg: #FFFFFF;
+    --t-chip-border: rgba(255, 255, 255, 0.28);
+    --t-chip-active-bg: #FFFFFF;
+    --t-chip-active-fg: #111111;
+    --t-chip-active-border: #FFFFFF;
+    --t-pre: #FCA5A5;
+    --t-pre-strong: #F87171;
+    --t-pre-border: rgba(252, 165, 165, 0.55);
+    --t-pre-bg: rgba(252, 165, 165, 0.12);
+    --t-pre-dash: rgba(252, 165, 165, 0.7);
+    --t-cal-bg: #141414;
+    --t-cal-border: rgba(255, 255, 255, 0.14);
+    --t-today-ring: #FFFFFF;
+    --t-cal-sel-bg: #FFFFFF;
+    --t-cal-sel-fg: #111111;
+    --t-cal-sel-border: #FFFFFF;
+    --t-edge-bg: #FFFFFF;
+    --t-edge-fg: #111111;
+    --t-dot: #FFFFFF;
+    --t-dot-on: #111111;
+    --t-subcard: #242426;
+    --t-subcard-border: rgba(255, 255, 255, 0.22);
+    --t-subcard-input: #1C1C1E;
+    --t-range-bg: rgba(255, 255, 255, 0.16);
+    --t-gantt-bg: #161616;
+    --t-gantt-row: #141414;
+    --t-gantt-border: rgba(255, 255, 255, 0.18);
+    --t-gantt-line: rgba(255, 255, 255, 0.14);
+    --t-gantt-grid: rgba(255, 255, 255, 0.08);
+    --t-gantt-wknd: rgba(255, 255, 255, 0.04);
+    --t-today-bg: #FFFFFF;
+    --t-today-fg: #111111;
+    --t-sat: #60A5FA;
+    --t-sun: #F87171;
+    --t-badge-bg: #141414;
+    --t-badge-fg: #FFFFFF;
+    --t-badge-border: rgba(255, 255, 255, 0.34);
+    --t-badge-active-bg: #FFFFFF;
+    --t-badge-active-fg: #111111;
+    --t-badge-active-border: #FFFFFF;
+    --t-bar-fill: #FFFFFF;
+    --t-input: #121212;
+    --t-input-border: rgba(255, 255, 255, 0.28);
+    --t-input-focus: #FFFFFF;
+    --t-faint-42: rgba(255, 255, 255, 0.42);
+    --t-faint-28: rgba(255, 255, 255, 0.28);
+    --t-backdrop: rgba(0, 0, 0, 0.68);
+    --t-sheet: #161616;
+    --t-sheet-border: rgba(255, 255, 255, 0.26);
+    --t-sheet-border-strong: rgba(255, 255, 255, 0.34);
+    --t-modal: #1A1A1C;
+    --t-modal-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+    --t-row-press-bg: #FFFFFF;
+    --t-soft-btn: #2E2E31;
+    --t-input-focus-bg: #2C2C2F;
+    --t-inv-active-bg: #FFFFFF;
+    --t-inv-active-fg: #111111;
+    --t-input-focus-ring: 0 0 0 2px rgba(255, 255, 255, 0.18);
+    --t-text-active: #FFFFFF;
+    --t-pop: #1A1A1A;
+    --t-pop-sheet: #1A1A1A;
+    --t-press-fg: #111111;
+    --t-add-input: #262628;
+    --t-note-bg: #222224;
+    --t-claim-item: #1E1E20;
+    --t-soft-btn-2: #2C2C2E;
   }
 
-  /* 라이트 모드·다크 모드 상관없이 매트 블랙 · 화이트 라인 일관 표시 */
-  @media (prefers-color-scheme: dark), (prefers-color-scheme: light) {
-    :root {
-      --ground: #141414 !important;
-      --card: #1A1A1A !important;
-      --fill: #141414 !important;
-      --fill-strong: #262626 !important;
-      --line: rgba(255, 255, 255, 0.22) !important;
-      --text: #FFFFFF !important;
-      --quiet: rgba(255, 255, 255, 0.72) !important;
-      --faint: rgba(255, 255, 255, 0.48) !important;
-      --key: #FFFFFF !important;
-      --on-key: #111111 !important;
-      color-scheme: dark;
-    }
+  :root[data-theme="white"] {
+    color-scheme: light;
+    --ground: #F2F2F7;
+    --surface: #FFFFFF;
+    --surface-2: #F2F2F7;
+    --card: #FFFFFF;
+    --fill: #F2F2F7;
+    --fill-strong: #E5E5EA;
+    --line: rgba(17, 17, 17, 0.08);
+    --line-strong: rgba(17, 17, 17, 0.30);
+    --text: #111111;
+    --quiet: #8E8E93;
+    --faint: #AEAEB2;
+    --key: #111111;
+    --on-key: #FFFFFF;
+    --ok: #111111;
+    --warn: #8E8E93;
+    --bad: #DC2626;
+    --radius-card: 18px;
+    --radius-part: 12px;
+    --shadow-sheet: 0 16px 40px rgba(0, 0, 0, 0.14);
+
+    /* 화이트 테마 역할 토큰 */
+    --t-page: #F2F2F7;
+    --t-text: #111111;
+    --t-topbar: #FFFFFF;
+    --t-card: #FFFFFF;
+    --t-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    --t-press: #E5E5EA;
+    --t-logo-ring: #E5E5EA;
+    --t-inv-bg: #111111;
+    --t-inv-fg: #FFFFFF;
+    --t-badge-outline: #FFFFFF;
+    --t-badge-ring: #FFFFFF;
+    --t-quiet-68: #8E8E93;
+    --t-quiet-65: #8E8E93;
+    --t-quiet-62: #8E8E93;
+    --t-quiet-60: #8E8E93;
+    --t-quiet-56: #8E8E93;
+    --t-note-fg: #8E8E93;
+    --t-line: rgba(17, 17, 17, 0.07);
+    --t-line-16: transparent;
+    --t-muted: #8E8E93;
+    --t-icon-bg: #F2F2F7;
+    --t-icon-fg: #111111;
+    --t-icon-border: transparent;
+    --t-icon-active-bg: #E5E5EA;
+    --t-icon-active-fg: #111111;
+    --t-icon-active-border: transparent;
+    --t-btn-bg: #F2F2F7;
+    --t-btn-fg: #111111;
+    --t-btn-border: transparent;
+    --t-btn-active-bg: #111111;
+    --t-btn-active-fg: #FFFFFF;
+    --t-btn-active-border: transparent;
+    --t-del-bg: #F2F2F7;
+    --t-del-fg: #DC2626;
+    --t-del-border: transparent;
+    --t-del-active-bg: #DC2626;
+    --t-del-active-fg: #FFFFFF;
+    --t-track: #F2F2F7;
+    --t-chip-fg: #8E8E93;
+    --t-chip-border: transparent;
+    --t-chip-active-bg: #FFFFFF;
+    --t-chip-active-fg: #111111;
+    --t-chip-active-border: #FFFFFF;
+    --t-pre: #DC2626;
+    --t-pre-strong: #DC2626;
+    --t-pre-border: transparent;
+    --t-pre-bg: rgba(220, 38, 38, 0.08);
+    --t-pre-dash: transparent;
+    --t-cal-bg: #FFFFFF;
+    --t-cal-border: transparent;
+    --t-today-ring: #111111;
+    --t-cal-sel-bg: #E5E5EA;
+    --t-cal-sel-fg: #111111;
+    --t-cal-sel-border: transparent;
+    --t-edge-bg: #111111;
+    --t-edge-fg: #FFFFFF;
+    --t-dot: #111111;
+    --t-dot-on: #111111;
+    --t-subcard: #F2F2F7;
+    --t-subcard-border: transparent;
+    --t-subcard-input: #FFFFFF;
+    --t-range-bg: rgba(17, 17, 17, 0.08);
+    --t-gantt-bg: #FFFFFF;
+    --t-gantt-row: #FFFFFF;
+    --t-gantt-border: rgba(17, 17, 17, 0.08);
+    --t-gantt-line: rgba(17, 17, 17, 0.07);
+    --t-gantt-grid: rgba(17, 17, 17, 0.05);
+    --t-gantt-wknd: rgba(17, 17, 17, 0.03);
+    --t-today-bg: #111111;
+    --t-today-fg: #FFFFFF;
+    --t-sat: #2563EB;
+    --t-sun: #DC2626;
+    --t-badge-bg: #F2F2F7;
+    --t-badge-fg: #111111;
+    --t-badge-border: transparent;
+    --t-badge-active-bg: #111111;
+    --t-badge-active-fg: #FFFFFF;
+    --t-badge-active-border: #111111;
+    --t-bar-fill: #111111;
+    --t-input: #F2F2F7;
+    --t-input-border: transparent;
+    --t-input-focus: transparent;
+    --t-faint-42: #AEAEB2;
+    --t-faint-28: #AEAEB2;
+    --t-backdrop: rgba(0, 0, 0, 0.32);
+    --t-sheet: #FFFFFF;
+    --t-sheet-border: transparent;
+    --t-sheet-border-strong: transparent;
+    --t-modal: #FFFFFF;
+    --t-modal-shadow: 0 16px 40px rgba(0, 0, 0, 0.14);
+    --t-row-press-bg: #E5E5EA;
+    --t-soft-btn: #E5E5EA;
+    --t-input-focus-bg: #E5E5EA;
+    --t-inv-active-bg: #111111;
+    --t-inv-active-fg: #FFFFFF;
+    --t-input-focus-ring: 0 0 0 2px rgba(17, 17, 17, 0.14);
+
+    /* 기기 다크 모드 설정과 무관하게 화이트 테마는 항상 밝은 상태 색 사용 */
+    --ok-bg: #DCFCE7;
+    --warn-bg: #FEF3C7;
+    --info: #1D4ED8;
+    --info-bg: #DBEAFE;
+    --bad-bg: #FEE2E2;
+    --t-text-active: #111111;
+    --t-pop: #F2F2F7;
+    --t-pop-sheet: #FFFFFF;
+    --t-press-fg: #111111;
+    --t-add-input: #F2F2F7;
+    --t-note-bg: #F2F2F7;
+    --t-claim-item: #F2F2F7;
+    --t-soft-btn-2: #E5E5EA;
   }
 
+  /* ===== 테마 본체: 색은 위 팔레트 변수만 바꾼다 (구조·라운드·무테두리 결은 블랙·화이트 공통) ===== */
   html,
   body {
-    background: #141414 !important;
+    background: var(--t-page) !important;
     background-image: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     font-variant-numeric: tabular-nums;
   }
 
   /* 상단바: 흰색 실선 제거 + 부드러운 라운드 매트 카드 */
   .topbar {
-    background: #1E1E20 !important;
+    background: var(--t-topbar) !important;
     border: 0 !important;
     border-bottom: 0 !important;
     border-radius: 24px !important;
     padding: 12px 14px !important;
-    box-shadow: none !important;
+    box-shadow: var(--t-card-shadow) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
   .topbar .brand,
   .topbar .brand * {
-    color: #FFFFFF;
+    color: var(--t-text);
   }
   .brand-logo-wrap {
     background: transparent !important;
-    border-color: rgba(255, 255, 255, 0.34) !important;
+    border-color: var(--t-logo-ring) !important;
   }
   .brand-plus-badge {
-    background: #FFFFFF !important;
-    color: #111111 !important;
-    border: 1.5px solid #141414 !important;
+    background: var(--t-inv-bg) !important;
+    color: var(--t-inv-fg) !important;
+    border: 1.5px solid var(--t-badge-outline) !important;
   }
 
   /* 공통 카드·큰 박스: 흰색 실선 테두리 제거 + 둥근 라운드 매트 서피스 */
@@ -2335,18 +2566,19 @@
   .gantt-shell,
   .cal-grid-wrap,
   .stat-tile {
-    background: #1C1C1E !important;
+    background: var(--t-card) !important;
     border: 0 !important;
     border-radius: 24px !important;
-    box-shadow: none !important;
+    box-shadow: var(--t-card-shadow) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
   }
   #authAccountBar {
-    background: #1E1E20 !important;
+    background: var(--t-topbar) !important;
     border: 0 !important;
     border-radius: 20px !important;
+    box-shadow: var(--t-card-shadow) !important;
   }
 
   /* 관리자 바는 기본 숨김, 상단 점 3개 버튼 클릭 시 아래로 열림 (auth.js 로그아웃 시 is-open 해제) */
@@ -2362,10 +2594,10 @@
     animation: accountBarDrop 140ms ease-out;
   }
   .auth-account-name {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
   }
   .auth-account-role {
-    color: rgba(255, 255, 255, 0.68) !important;
+    color: var(--t-quiet-68) !important;
   }
   .auth-account-btns {
     gap: 10px !important;
@@ -2387,7 +2619,7 @@
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border-radius: 999px !important;
     z-index: 0 !important;
   }
@@ -2419,14 +2651,14 @@
   #openMemberMgrBtn:active,
   #authLogoutBtn:active {
     background: transparent !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border: 0 !important;
   }
   #openInviteBtn:active::before,
   #openTradeMgrBtn:active::before,
   #openMemberMgrBtn:active::before,
   #authLogoutBtn:active::before {
-    background: #3F3F46 !important;
+    background: var(--t-press) !important;
     transform: translate(-50%, -50%) scale(1);
   }
   /* 실제 앱: 초대·공정 관리·회원 관리 버튼은 사장(owner) 계정에서만 표시 (기존 권한 규칙 유지) */
@@ -2445,8 +2677,8 @@
     padding: 12px 14px !important;
   }
   .note-box {
-    border-color: rgba(255, 255, 255, 0.16) !important;
-    color: rgba(255, 255, 255, 0.82) !important;
+    border-color: var(--t-line-16) !important;
+    color: var(--t-note-fg) !important;
   }
 
   /* 구분선: 사진의 얇고 정갈한 흰색 수평선 느낌 */
@@ -2457,7 +2689,7 @@
   .member-card-top,
   .trade-mgr-item,
   .row-line {
-    border-color: rgba(255, 255, 255, 0.18) !important;
+    border-color: var(--t-line) !important;
   }
 
   /* 숫자·제목 선명한 흰색 */
@@ -2470,7 +2702,7 @@
   .step-num,
   .step-wage,
   .gantt-month-label {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     letter-spacing: -0.02em;
   }
   .site-sub,
@@ -2480,7 +2712,7 @@
   .drag-cal-dow,
   .member-card-meta,
   .map-meta {
-    color: rgba(255, 255, 255, 0.68) !important;
+    color: var(--t-quiet-68) !important;
   }
 
   /* ===== 핵심: 원형·알약 반전 인터랙션 (검은 배경·흰 글씨 → 클릭·선택 시 흰 원·검은 글씨) ===== */
@@ -2493,9 +2725,9 @@
   .drag-cal-nav,
   .postcode-close-btn,
   .gantt-add-mini {
-    background: #141414 !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    background: var(--t-icon-bg) !important;
+    color: var(--t-icon-fg) !important;
+    border: 1px solid var(--t-icon-border) !important;
     border-radius: 999px !important;
     box-shadow: none !important;
     transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 90ms ease !important;
@@ -2507,9 +2739,9 @@
   .drag-cal-nav:active,
   .postcode-close-btn:active,
   .gantt-add-mini:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
-    border-color: #FFFFFF !important;
+    background: var(--t-icon-active-bg) !important;
+    color: var(--t-icon-active-fg) !important;
+    border-color: var(--t-icon-active-border) !important;
     transform: scale(0.95);
   }
   /* 상단 새 현장·청구·점 3개 버튼: 기본 둥근 테두리 선 제거 및 라인 아이콘 + 우상단 빨간 배지 */
@@ -2528,7 +2760,7 @@
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border-radius: 999px !important;
     z-index: 0 !important;
   }
@@ -2572,7 +2804,7 @@
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border: 1.5px solid #141414 !important;
+    border: 1.5px solid var(--t-badge-ring) !important;
   }
   #openClaimsBtn .claim-badge.zero {
     display: none !important;
@@ -2583,7 +2815,7 @@
   #toggleAccountBarBtn.is-open,
   .claim-btn:active {
     background: transparent !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border: 0 !important;
   }
   #openAddBtn:active::before,
@@ -2591,7 +2823,7 @@
   #toggleAccountBarBtn:active::before,
   #toggleAccountBarBtn.is-open::before,
   .claim-btn:active::before {
-    background: #3F3F46 !important;
+    background: var(--t-press) !important;
     transform: translate(-50%, -50%) scale(1);
   }
 
@@ -2602,9 +2834,9 @@
   .addr-search-btn,
   .map-addr-btn,
   .map-special-save {
-    background: #141414 !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.36) !important;
+    background: var(--t-btn-bg) !important;
+    color: var(--t-btn-fg) !important;
+    border: 1px solid var(--t-btn-border) !important;
     border-radius: 999px !important;
     box-shadow: none !important;
     transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 90ms ease !important;
@@ -2618,9 +2850,9 @@
   .addr-search-btn:active,
   .map-addr-btn:active,
   .map-special-save:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
-    border-color: #FFFFFF !important;
+    background: var(--t-btn-active-bg) !important;
+    color: var(--t-btn-active-fg) !important;
+    border-color: var(--t-btn-active-border) !important;
     transform: scale(0.97);
   }
 
@@ -2635,15 +2867,15 @@
     border-radius: 999px !important;
   }
   .btn-del-outline {
-    background: #141414 !important;
-    color: #FF8585 !important;
-    border: 1px solid rgba(255, 107, 107, 0.65) !important;
+    background: var(--t-del-bg) !important;
+    color: var(--t-del-fg) !important;
+    border: 1px solid var(--t-del-border) !important;
     border-radius: 999px !important;
   }
   .btn-del-outline:active {
-    background: #FF6B6B !important;
-    color: #111111 !important;
-    border-color: #FF6B6B !important;
+    background: var(--t-del-active-bg) !important;
+    color: var(--t-del-active-fg) !important;
+    border-color: var(--t-del-active-bg) !important;
   }
 
   /* 3) 탭 · 칩 · 상태 선택 버튼 (비활성: 매트 블랙+흰선+흰글씨 / 선택·클릭: 흰색 원형·알약+검은 글씨) */
@@ -2651,7 +2883,7 @@
   .auth-tabs,
   .view-switch,
   .status-pill-group {
-    background: #1C1C1E !important;
+    background: var(--t-track) !important;
     border: 0 !important;
     border-radius: 999px !important;
     padding: 4px !important;
@@ -2666,8 +2898,8 @@
   .trade-pick-btn,
   .invite-choice-btn {
     background: transparent !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    color: var(--t-chip-fg) !important;
+    border: 1px solid var(--t-chip-border) !important;
     border-radius: 999px !important;
     box-shadow: none !important;
     transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 90ms ease !important;
@@ -2685,7 +2917,7 @@
   #ganttYearChips .chip,
   #ganttMonthChips .chip {
     background: transparent !important;
-    color: #FFFFFF !important;
+    color: var(--t-chip-fg) !important;
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
@@ -2697,7 +2929,7 @@
     font-weight: 600 !important;
     padding: 4px 0 !important;
     border-radius: 0 !important;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
     background: none !important;
     border: none !important;
   }
@@ -2708,7 +2940,7 @@
     box-shadow: none !important;
   }
   .map-chip.pre {
-    color: #FCA5A5 !important;
+    color: var(--t-pre) !important;
   }
 
   .tab.active,
@@ -2725,9 +2957,9 @@
   .trade-chip-toggle:active,
   .trade-pick-btn:active,
   .invite-choice-btn:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
-    border: 1px solid #FFFFFF !important;
+    background: var(--t-chip-active-bg) !important;
+    color: var(--t-chip-active-fg) !important;
+    border: 1px solid var(--t-chip-active-border) !important;
     border-radius: 999px !important;
     font-weight: 700 !important;
   }
@@ -2738,7 +2970,7 @@
   .map-chip:focus,
   .map-chip:focus-visible {
     background: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text-active) !important;
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
@@ -2751,7 +2983,7 @@
   .map-chip.pre:focus-visible {
     background: none !important;
     border: none !important;
-    color: #F87171 !important;
+    color: var(--t-pre-strong) !important;
     font-weight: 800 !important;
     border-radius: 0 !important;
     outline: none !important;
@@ -2760,41 +2992,41 @@
 
   /* '계약 전' 표시 글씨·배지·범례도 연한 빨간색으로 통일 (선택 시 흰색 반전은 유지) */
   .pre-count {
-    color: #FCA5A5 !important;
+    color: var(--t-pre) !important;
   }
   .chip.pre:not(.active) {
-    color: #FCA5A5 !important;
-    border-color: rgba(252, 165, 165, 0.55) !important;
+    color: var(--t-pre) !important;
+    border-color: var(--t-pre-border) !important;
   }
   .chip.pre:active {
-    color: #111111 !important;
+    color: var(--t-chip-active-fg) !important;
   }
   .status-pill-btn[data-val="pre"]:not(.active) {
-    color: #FCA5A5 !important;
-    border-color: rgba(252, 165, 165, 0.55) !important;
+    color: var(--t-pre) !important;
+    border-color: var(--t-pre-border) !important;
   }
   .status-pill-btn[data-val="pre"]:active {
-    color: #111111 !important;
+    color: var(--t-chip-active-fg) !important;
   }
   .btn[data-ss="pre"]:not(.active-state):not(#deleteStepConfirmBtn):not(#memoDelConfirmBtn):not(#discardCloseBtn):not(#cancelConfirmBtn) {
-    color: #FCA5A5 !important;
-    border-color: rgba(252, 165, 165, 0.55) !important;
+    color: var(--t-pre) !important;
+    border-color: var(--t-pre-border) !important;
   }
   .btn[data-ss="pre"]:active:not(.active-state):not(#deleteStepConfirmBtn):not(#memoDelConfirmBtn):not(#discardCloseBtn):not(#cancelConfirmBtn) {
-    color: #111111 !important;
+    color: var(--t-btn-active-fg) !important;
   }
   .cal-legend-item.pre {
-    color: #FCA5A5 !important;
+    color: var(--t-pre) !important;
   }
   .gantt-left-row .gp.pre {
-    color: #FCA5A5 !important;
+    color: var(--t-pre) !important;
   }
 
   /* 공정표 연도·달 칩 — 순수 텍스트 (안 누르면 회색 / 선택·클릭 시 흰색 굵은 글씨, 배경 알약 금지) */
   #ganttYearChips .chip,
   #ganttMonthChips .chip {
     background: transparent !important;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
     border: 0 !important;
     border-radius: 0 !important;
     outline: 0 !important;
@@ -2813,7 +3045,7 @@
   #ganttYearChips .chip:focus-visible,
   #ganttMonthChips .chip:focus-visible {
     background: transparent !important;
-    color: #FFFFFF !important;
+    color: var(--t-text-active) !important;
     border: 0 !important;
     border-radius: 0 !important;
     outline: 0 !important;
@@ -2823,9 +3055,9 @@
 
   /* 4) 달력 날짜 숫자 — 클릭·선택 시 원형 반전 (검정 배경·흰 숫자 → 흰색 원·검은 숫자) */
   .cal-cell {
-    background: #141414 !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: var(--t-cal-bg) !important;
+    color: var(--t-text) !important;
+    border: 1px solid var(--t-cal-border) !important;
     border-radius: 999px !important;
     min-height: 48px !important;
     justify-content: center !important;
@@ -2836,59 +3068,59 @@
     border-color: transparent !important;
   }
   .cal-cell.today {
-    box-shadow: inset 0 0 0 1.5px #FFFFFF !important;
-    border-color: #FFFFFF !important;
+    box-shadow: inset 0 0 0 1.5px var(--t-today-ring) !important;
+    border-color: var(--t-today-ring) !important;
   }
   .cal-cell.selected,
   .cal-cell:not(.blank):active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
-    border-color: #FFFFFF !important;
+    background: var(--t-cal-sel-bg) !important;
+    color: var(--t-cal-sel-fg) !important;
+    border-color: var(--t-cal-sel-border) !important;
     border-radius: 999px !important;
     font-weight: 800 !important;
     transform: scale(0.95);
   }
   .cal-cell.selected .cal-count,
   .cal-cell:not(.blank):active .cal-count {
-    color: #111111 !important;
+    color: var(--t-cal-sel-fg) !important;
   }
   .cal-cell.selected .cal-dot,
   .cal-cell:not(.blank):active .cal-dot {
-    background: #111111 !important;
-    border-color: #111111 !important;
+    background: var(--t-dot-on) !important;
+    border-color: var(--t-dot-on) !important;
     box-shadow: none !important;
   }
   .cal-dot {
-    background: #FFFFFF !important;
+    background: var(--t-dot) !important;
   }
   .cal-dot.status-ready {
     background: transparent !important;
-    box-shadow: inset 0 0 0 1.5px #FFFFFF !important;
+    box-shadow: inset 0 0 0 1.5px var(--t-dot) !important;
   }
 
   /* 범위 선택 미니 달력 */
   .drag-cal {
-    background: #1A1A1A !important;
-    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    background: var(--t-pop) !important;
+    border: 1px solid var(--t-subcard-border) !important;
     border-radius: 16px !important;
   }
   .drag-cal-day {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border-radius: 999px !important;
     background: transparent !important;
   }
   .drag-cal-day.wknd {
-    color: rgba(255, 255, 255, 0.56) !important;
+    color: var(--t-quiet-56) !important;
   }
   .drag-cal-day.in-range {
-    background: rgba(255, 255, 255, 0.16) !important;
-    color: #FFFFFF !important;
+    background: var(--t-range-bg) !important;
+    color: var(--t-text) !important;
     border-radius: 999px !important;
   }
   .drag-cal-day.edge,
   .drag-cal-day:not(.empty):active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-edge-bg) !important;
+    color: var(--t-edge-fg) !important;
     border-radius: 999px !important;
     font-weight: 800 !important;
   }
@@ -2900,26 +3132,26 @@
   .gantt-left-main,
   .gantt-months,
   .gantt-dates {
-    background: #161616 !important;
-    color: #FFFFFF !important;
-    border-color: rgba(255, 255, 255, 0.18) !important;
+    background: var(--t-gantt-bg) !important;
+    color: var(--t-text) !important;
+    border-color: var(--t-gantt-border) !important;
   }
   .gantt-left-row,
   .gantt-track {
-    background: #141414 !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: var(--t-gantt-row) !important;
+    border-bottom: 1px solid var(--t-gantt-line) !important;
   }
   .gantt-bg-day {
-    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-right: 1px solid var(--t-gantt-grid) !important;
   }
   .gantt-bg-day.wknd {
-    background: rgba(255, 255, 255, 0.04) !important;
+    background: var(--t-gantt-wknd) !important;
   }
   .gantt-day {
-    color: rgba(255, 255, 255, 0.65) !important;
+    color: var(--t-quiet-65) !important;
   }
   .gantt-day b {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2929,25 +3161,25 @@
     transition: background 120ms ease, color 120ms ease;
   }
   .gantt-day.wknd b {
-    color: rgba(255, 255, 255, 0.56) !important;
+    color: var(--t-quiet-56) !important;
   }
   .gantt-day.is-today b,
   .gantt-day:active b {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-today-bg) !important;
+    color: var(--t-today-fg) !important;
     border-radius: 999px !important;
     padding: 0 5px !important;
     font-weight: 800 !important;
   }
   .gantt-day.is-today span {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     font-weight: 700 !important;
   }
   /* 공정표 날짜 색: 토요일 파랑 · 일요일/공휴일 빨강 · 당일은 원형(요일 색)에 검은 숫자 */
   .gantt-day.is-sat,
   .gantt-day.is-sat span,
   .gantt-day.is-sat b {
-    color: #60A5FA !important;
+    color: var(--t-sat) !important;
     opacity: 1 !important;
   }
   .gantt-day.is-sun,
@@ -2956,47 +3188,47 @@
   .gantt-day.is-holiday,
   .gantt-day.is-holiday span,
   .gantt-day.is-holiday b {
-    color: #F87171 !important;
+    color: var(--t-sun) !important;
     opacity: 1 !important;
   }
   .gantt-day.is-today.is-sat b {
-    background: #60A5FA !important;
-    color: #111111 !important;
+    background: var(--t-sat) !important;
+    color: var(--t-today-fg) !important;
   }
   .gantt-day.is-today.is-sun b,
   .gantt-day.is-today.is-holiday b {
-    background: #F87171 !important;
-    color: #111111 !important;
+    background: var(--t-sun) !important;
+    color: var(--t-today-fg) !important;
   }
 
   /* 6) 뱃지·진행 바·지도 링크 */
   .badge,
   .claim-badge {
-    background: #141414 !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    background: var(--t-badge-bg) !important;
+    color: var(--t-badge-fg) !important;
+    border: 1px solid var(--t-badge-border) !important;
     border-radius: 999px !important;
   }
   .badge.active,
   .badge.contracted,
   .badge.done,
   .badge.confirm {
-    background: #FFFFFF !important;
-    color: #111111 !important;
-    border-color: #FFFFFF !important;
+    background: var(--t-badge-active-bg) !important;
+    color: var(--t-badge-active-fg) !important;
+    border-color: var(--t-badge-active-border) !important;
   }
   .badge.pre,
   .badge.plan {
-    background: rgba(252, 165, 165, 0.12) !important;
-    color: #FCA5A5 !important;
-    border: 1px dashed rgba(252, 165, 165, 0.7) !important;
+    background: var(--t-pre-bg) !important;
+    color: var(--t-pre) !important;
+    border: 1px dashed var(--t-pre-dash) !important;
   }
   .progress-row .bar,
   .bar {
-    background: #FFFFFF !important;
+    background: var(--t-bar-fill) !important;
   }
   .map-meta a {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     text-decoration: underline !important;
     text-underline-offset: 3px;
   }
@@ -3007,32 +3239,32 @@
   select,
   .map-special-input,
   .member-role-sel {
-    background: #121212 !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    background: var(--t-input) !important;
+    color: var(--t-text) !important;
+    border: 1px solid var(--t-input-border) !important;
     border-radius: 12px !important;
   }
   input::placeholder,
   textarea::placeholder {
-    color: rgba(255, 255, 255, 0.42) !important;
+    color: var(--t-faint-42) !important;
   }
   input:focus,
   textarea:focus,
   select:focus {
-    border-color: #FFFFFF !important;
+    border-color: var(--t-input-focus) !important;
     outline: none !important;
   }
 
   .sheet-backdrop {
-    background: rgba(0, 0, 0, 0.68) !important;
+    background: var(--t-backdrop) !important;
   }
   .sheet,
   .postcode-modal {
-    background: #161616 !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.26) !important;
+    background: var(--t-sheet) !important;
+    color: var(--t-text) !important;
+    border: 1px solid var(--t-sheet-border) !important;
     border-radius: 22px 22px 0 0 !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: var(--t-modal-shadow) !important;
   }
   .postcode-modal {
     border-radius: 20px !important;
@@ -3041,21 +3273,21 @@
   /* 8) 공정 막대 미리보기 작은 팝업 */
   #barPreviewModal .sheet,
   #barPreviewModal .modal-card {
-    background: #1A1A1A !important;
-    color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    background: var(--t-pop-sheet) !important;
+    color: var(--t-text) !important;
+    border: 1px solid var(--t-sheet-border-strong) !important;
   }
 
   /* 9) 현장 카드/항목 터치 피드백 */
   .site-item:active,
   .step-row:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-row-press-bg) !important;
+    color: var(--t-press-fg) !important;
     border-radius: 14px !important;
   }
   .site-item:active *,
   .step-row:active * {
-    color: #111111 !important;
+    color: var(--t-press-fg) !important;
   }
 
   /* 10) 지도 하단·내비·특이사항 테두리 제거 및 웹 지도 링크 숨김 */
@@ -3067,7 +3299,7 @@
     outline: 0 !important;
     box-shadow: none !important;
     padding: 4px 0 !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border-radius: 0 !important;
   }
   #mapOpenLink {
@@ -3087,29 +3319,29 @@
     box-shadow: none !important;
   }
   .map-special-wrap {
-    background: #242426 !important;
+    background: var(--t-subcard) !important;
     border: 0 !important;
     box-shadow: none !important;
     border-radius: 16px !important;
   }
   .map-special-input,
   .map-special-input:focus {
-    background: #1C1C1E !important;
+    background: var(--t-subcard-input) !important;
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
     border-radius: 12px !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
   }
   .map-special-save {
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
   }
   .map-special-save:active {
-    background: #3F3F46 !important;
-    color: #FFFFFF !important;
+    background: var(--t-press) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     border-radius: 999px !important;
   }
@@ -3125,23 +3357,23 @@
 
   /* 새 현장 추가 창: 흰색 테두리 전부 제거 + 매트 다크 그레이 입력 박스 */
   #addSheet .sheet {
-    background: #1A1A1C !important;
+    background: var(--t-modal) !important;
     border: 0 !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: var(--t-modal-shadow) !important;
   }
   #addSheet .close-btn {
-    background: #242426 !important;
+    background: var(--t-subcard) !important;
     border: 0 !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     box-shadow: none !important;
   }
   #addSheet .close-btn:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-icon-active-bg) !important;
+    color: var(--t-press-fg) !important;
     border: 0 !important;
   }
   #addSheet .field label {
-    color: rgba(255, 255, 255, 0.62) !important;
+    color: var(--t-quiet-62) !important;
   }
   #addSheet input,
   #addSheet textarea,
@@ -3149,8 +3381,8 @@
   #addSheet .input-field,
   #addSheet .textarea-field,
   #addSheet .select-field {
-    background: #262628 !important;
-    color: #FFFFFF !important;
+    background: var(--t-add-input) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
@@ -3160,7 +3392,7 @@
   #addSheet select:focus,
   #addSheet .input-field:focus,
   #addSheet .textarea-field:focus {
-    background: #2C2C2F !important;
+    background: var(--t-input-focus-bg) !important;
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
@@ -3169,13 +3401,13 @@
   #addSheet textarea::placeholder,
   .sheet input::placeholder,
   .sheet textarea::placeholder {
-    color: rgba(255, 255, 255, 0.28) !important;
+    color: var(--t-faint-28) !important;
   }
   #addSheet .note-box {
-    background: #222224 !important;
+    background: var(--t-note-bg) !important;
     border: 0 !important;
     border-radius: 12px !important;
-    color: rgba(255, 255, 255, 0.6) !important;
+    color: var(--t-quiet-60) !important;
   }
   #addSheet .addr-search-btn,
   #addSheet .addr-search-btn:active,
@@ -3185,12 +3417,12 @@
     box-shadow: none !important;
   }
   #addSheet .addr-search-btn {
-    background: #2E2E31 !important;
-    color: #FFFFFF !important;
+    background: var(--t-soft-btn) !important;
+    color: var(--t-text) !important;
   }
   #addSheet .addr-search-btn:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-btn-active-bg) !important;
+    color: var(--t-btn-active-fg) !important;
   }
   #addSheet #createSiteBtn {
     border: 0 !important;
@@ -3220,7 +3452,7 @@
     border-radius: 0 !important;
     height: 40px !important;
     padding: 0 !important;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
     font-weight: 600 !important;
     -webkit-tap-highlight-color: transparent !important;
     transition: color 120ms ease !important;
@@ -3231,13 +3463,13 @@
     background: transparent !important;
     border: 0 !important;
     border-radius: 0 !important;
-    color: #FFFFFF !important;
+    color: var(--t-text-active) !important;
     font-weight: 800 !important;
   }
 
   /* 청구 창: 메모(첨부사진) 줄 오른쪽에 글씨만 있는 지급 상태 토글 */
   #claimsSheet .claim-item {
-    background: #1E1E20 !important;
+    background: var(--t-claim-item) !important;
     border-radius: 16px !important;
   }
   #claimsSheet .claim-detail-row {
@@ -3271,10 +3503,10 @@
     -webkit-tap-highlight-color: transparent !important;
   }
   #claimsSheet .claim-pay-toggle.pending {
-    color: #FCA5A5 !important;
+    color: var(--t-pre) !important;
   }
   #claimsSheet .claim-pay-toggle.paid {
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
   }
   #claimsSheet .claim-pay-toggle:active {
     opacity: 0.65;
@@ -3301,15 +3533,15 @@
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border-radius: 999px !important;
     -webkit-tap-highlight-color: transparent !important;
     transition: background 120ms ease, transform 90ms ease !important;
   }
   #claimsSheet .icon-btn:active {
-    background: #3F3F46 !important;
+    background: var(--t-press) !important;
     border: 0 !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     transform: scale(0.95) !important;
   }
 
@@ -3340,7 +3572,7 @@
     font-size: 14px;
     font-weight: 600;
     line-height: 1.25;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
     white-space: nowrap;
     cursor: pointer;
     transform: none !important;
@@ -3354,11 +3586,11 @@
     opacity: 0.9;
   }
   #claimsSheet .claim-filter-btn.active {
-    color: #FFFFFF !important;
+    color: var(--t-text-active) !important;
     font-weight: 800 !important;
   }
   #claimsSheet .claim-filter-btn.active[data-claim-filter="pending"] {
-    color: #FCA5A5 !important;
+    color: var(--t-pre) !important;
   }
   #claimsSheet .claim-filter-btn:active {
     opacity: 0.65;
@@ -3368,7 +3600,7 @@
     margin: 0;
     padding: 18px 2px;
     font-size: 13px;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
     text-align: center;
   }
 
@@ -3387,10 +3619,10 @@
     max-height: 82vh !important;
     margin: 0 !important;
     padding: 20px !important;
-    background: #1A1A1C !important;
+    background: var(--t-modal) !important;
     border: 0 !important;
     border-radius: 24px !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: var(--t-modal-shadow) !important;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -3430,14 +3662,14 @@
     width: 34px;
     height: 34px;
     padding: 0 !important;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
   }
   #claimsSheet .claim-trade-toggle .claim-more-ico {
     display: block;
     pointer-events: none;
   }
   #claimsSheet .claim-trade-toggle.active {
-    color: #FFFFFF !important;
+    color: var(--t-text-active) !important;
   }
   #claimsSheet .claim-trade-toggle:active {
     opacity: 0.65;
@@ -3478,14 +3710,14 @@
     font-size: 14px;
     font-weight: 600;
     line-height: 1.25;
-    color: #8E8E93 !important;
+    color: var(--t-muted) !important;
     white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent !important;
     transition: color 120ms ease, opacity 120ms ease !important;
   }
   #claimsSheet .claim-trade-btn.active {
-    color: #FFFFFF !important;
+    color: var(--t-text-active) !important;
     font-weight: 800 !important;
   }
   #claimsSheet .claim-trade-btn:active {
@@ -3494,13 +3726,13 @@
 
   /* ===== 2026-12-28 3차: 초대·공정 관리 창 흰색 테두리 제거 · 매트 다크 그레이 개편 ===== */
 
-  /* 두 창 본체: 테두리 없이 매트 다크 그레이(#1A1A1C) */
+  /* 두 창 본체: 테두리 없는 모달 카드 */
   #inviteSheet .auth-card,
   #tradeMgrSheet .auth-card {
-    background: #1A1A1C !important;
+    background: var(--t-modal) !important;
     border: 0 !important;
     border-radius: 24px !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+    box-shadow: var(--t-modal-shadow) !important;
   }
 
   /* 초대 창: 팀 선택 카드 — 큰 흰색 사람 실루엣 아이콘 + 아래에 팀 이름 */
@@ -3508,8 +3740,8 @@
     gap: 12px !important;
   }
   #inviteSheet .invite-choice-btn {
-    background: #242426 !important;
-    color: #FFFFFF !important;
+    background: var(--t-subcard) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
@@ -3539,14 +3771,14 @@
     color: inherit;
   }
   #inviteSheet .invite-choice-btn:active {
-    background: #2E2E31 !important;
-    color: #FFFFFF !important;
+    background: var(--t-soft-btn) !important;
+    color: var(--t-text) !important;
     transform: scale(0.97);
   }
   #inviteSheet .invite-choice-btn.active,
   #inviteSheet .invite-choice-btn.active:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-inv-active-bg) !important;
+    color: var(--t-inv-active-fg) !important;
     border: 0 !important;
     border-radius: 22px !important;
     transform: scale(0.99);
@@ -3554,23 +3786,23 @@
 
   /* 초대 창: 링크 입력칸·복사·공유·닫기 버튼 테두리 제거 */
   #inviteSheet .invite-link-row input {
-    background: #242426 !important;
-    color: #FFFFFF !important;
+    background: var(--t-subcard) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     outline: 0 !important;
     border-radius: 12px !important;
   }
   #inviteSheet .brand-mini-btn {
-    background: #242426 !important;
-    color: #FFFFFF !important;
+    background: var(--t-subcard) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
     border-radius: 999px !important;
   }
   #inviteSheet .brand-mini-btn:active {
-    background: #FFFFFF !important;
-    color: #111111 !important;
+    background: var(--t-icon-active-bg) !important;
+    color: var(--t-press-fg) !important;
     border: 0 !important;
     transform: scale(0.97);
   }
@@ -3579,17 +3811,17 @@
     border-radius: 999px !important;
   }
 
-  /* 공정 관리 창: 공정 항목 카드·입력칸 테두리 제거 (#242426 매트 다크 그레이) */
+  /* 공정 관리 창: 공정 항목 카드·입력칸 테두리 제거 */
   #tradeMgrSheet .trade-mgr-item {
-    background: #242426 !important;
+    background: var(--t-subcard) !important;
     border: 0 !important;
     border-radius: 999px !important;
     padding: 6px 12px !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
   }
   #tradeMgrSheet .auth-field input {
-    background: #242426 !important;
-    color: #FFFFFF !important;
+    background: var(--t-subcard) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     outline: 0 !important;
     border-radius: 12px !important;
@@ -3597,7 +3829,7 @@
   #tradeMgrSheet .auth-field input:focus {
     border: 0 !important;
     outline: 0 !important;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18) !important;
+    box-shadow: var(--t-input-focus-ring) !important;
   }
 
   /* 공정 관리 창: 닫기 · 공정 추가는 테두리·배경 없는 순수 텍스트, 조금 더 크게 */
@@ -3610,7 +3842,7 @@
     border: 0 !important;
     outline: 0 !important;
     box-shadow: none !important;
-    color: #FFFFFF !important;
+    color: var(--t-text) !important;
     border-radius: 12px !important;
     margin-top: 0 !important;
     padding: 10px 8px !important;
@@ -3623,8 +3855,8 @@
   }
   #tradeMgrSheet #tradeMgrCloseBtn:active,
   #tradeMgrSheet #tradeMgrAddBtn:active {
-    background: #2C2C2E !important;
-    color: #FFFFFF !important;
+    background: var(--t-soft-btn-2) !important;
+    color: var(--t-text) !important;
     border: 0 !important;
     transform: none !important;
   }
@@ -3632,13 +3864,16 @@
     opacity: 0.5;
   }
 
-  /* ===== 2026-12-28: 공정 관리 창 배경 스크롤 잠금 ===== */
-  /* 창이 열린 동안 html·body를 고정 (top 값은 admin.js가 -scrollY로 설정) */
+  /* ===== 2026-12-28: 관리자·설정 모달 배경 스크롤 잠금 (초대·테마·회원·공정 4개 공통) ===== */
+  /* 창이 열린 동안 html·body를 고정 (top 값은 공용 모달 스크립트가 -scrollY로 설정) */
+  html.modal-bg-lock,
+  body.modal-bg-lock,
   html.trade-mgr-lock,
   body.trade-mgr-lock {
     overflow: hidden !important;
     overscroll-behavior: none !important;
   }
+  body.modal-bg-lock,
   body.trade-mgr-lock {
     position: fixed !important;
     left: 0;
@@ -3646,11 +3881,17 @@
     width: 100%;
     overflow: hidden !important;
   }
-  /* 창 자체(백드롭)는 스크롤이 배경으로 번지지 않게 */
+  /* 백드롭 자체는 스크롤이 배경으로 번지지 않게 */
+  #inviteSheet,
+  #themeSheet,
+  #memberMgrSheet,
   #tradeMgrSheet {
     overscroll-behavior: contain;
   }
   /* 시트 카드는 화면보다 길어지면 카드 안에서만 부드럽게 스크롤 */
+  #inviteSheet .auth-card,
+  #themeSheet .auth-card,
+  #memberMgrSheet .auth-card,
   #tradeMgrSheet .auth-card {
     max-height: calc(100vh - 40px);
     max-height: calc(100dvh - 40px);
@@ -3659,8 +3900,339 @@
     overscroll-behavior: contain;
     touch-action: pan-y;
   }
-  /* 내부 공정 목록도 끝에서 배경으로 스크롤이 번지지 않게 */
+  /* 내부 목록도 끝에서 배경으로 스크롤이 번지지 않게 */
   #tradeMgrSheet .trade-mgr-list {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+  }
+  #memberMgrSheet .member-mgr-list {
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ===== 2026-12-28 4차: 회원 관리 창 — 무테두리 라운드 카드 · 블랙/화이트 테마 통일 ===== */
+  #memberMgrSheet .auth-card {
+    background: var(--t-modal) !important;
+    border: 0 !important;
+    border-radius: 24px !important;
+    box-shadow: var(--t-modal-shadow) !important;
+    color: var(--t-text) !important;
+  }
+  #memberMgrSheet .member-card {
+    background: var(--t-subcard) !important;
+    border: 0 !important;
+    border-radius: 18px !important;
+    padding: 12px 14px !important;
+    box-shadow: none !important;
+    gap: 7px !important;
+  }
+  #memberMgrSheet .member-card.disabled {
+    background: color-mix(in srgb, #DC2626 12%, var(--t-subcard)) !important;
+    border: 0 !important;
+    opacity: .68;
+  }
+  #memberMgrSheet .member-card-top {
+    gap: 10px !important;
+    border: 0 !important;
+  }
+  #memberMgrSheet .member-card-name {
+    color: var(--t-text) !important;
+    font-size: 15px !important;
+    letter-spacing: -0.01em;
+    min-width: 0;
+  }
+  #memberMgrSheet .member-card-meta {
+    color: var(--t-quiet-68) !important;
+  }
+  #memberMgrSheet .member-badge {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 1.2;
+    background: var(--t-soft-btn);
+    color: var(--t-text);
+    white-space: nowrap;
+  }
+  #memberMgrSheet .member-badge.role-owner {
+    background: var(--t-inv-active-bg);
+    color: var(--t-inv-active-fg);
+  }
+  #memberMgrSheet .member-badge.is-off {
+    background: color-mix(in srgb, #DC2626 16%, var(--t-subcard));
+    color: var(--t-del-fg);
+  }
+  #memberMgrSheet .member-role-sel {
+    min-height: 36px;
+    padding: 7px 10px !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    background: var(--t-modal) !important;
+    color: var(--t-text) !important;
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    outline: 0;
+    box-shadow: none;
+  }
+  #memberMgrSheet .member-role-sel:focus {
+    box-shadow: var(--t-input-focus-ring) !important;
+  }
+  #memberMgrSheet .member-kick-btn,
+  #memberMgrSheet .member-restore-btn {
+    border: 0 !important;
+    border-radius: 999px !important;
+    min-height: 36px;
+    padding: 8px 14px !important;
+    background: transparent !important;
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  #memberMgrSheet .member-kick-btn {
+    color: var(--t-del-fg) !important;
+  }
+  #memberMgrSheet .member-restore-btn {
+    color: #34D399 !important;
+  }
+  html[data-theme="white"] #memberMgrSheet .member-restore-btn {
+    color: #059669 !important;
+  }
+  #memberMgrSheet .member-kick-btn:active {
+    background: var(--t-del-active-bg) !important;
+    color: var(--t-del-active-fg) !important;
+  }
+  #memberMgrSheet .member-restore-btn:active {
+    background: var(--t-icon-active-bg) !important;
+    color: var(--t-icon-active-fg) !important;
+  }
+  #memberMgrSheet #memberMgrCloseBtn {
+    background: transparent !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    color: var(--t-text) !important;
+    border-radius: 12px !important;
+    margin-top: 0 !important;
+    padding: 10px 8px !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    width: auto !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+  #memberMgrSheet #memberMgrCloseBtn:active {
+    background: var(--t-soft-btn-2) !important;
+    color: var(--t-text) !important;
+  }
+  /* 회원 관리 안 안내 문구(권한 변경·탈퇴 안내)도 테마별로 읽기 쉬운 색으로 */
+  #memberMgrSheet .auth-msg {
+    border-radius: 12px !important;
+  }
+  #memberMgrSheet .auth-msg.err {
+    background: color-mix(in srgb, #DC2626 16%, transparent) !important;
+    color: #FCA5A5 !important;
+  }
+  #memberMgrSheet .auth-msg.ok {
+    background: color-mix(in srgb, #22C55E 15%, transparent) !important;
+    color: #86EFAC !important;
+  }
+  html[data-theme="white"] #memberMgrSheet .auth-msg.err {
+    background: rgb(220 38 38 / .10) !important;
+    color: #B91C1C !important;
+  }
+  html[data-theme="white"] #memberMgrSheet .auth-msg.ok {
+    background: rgb(22 163 74 / .10) !important;
+    color: #15803D !important;
+  }
+
+  /* ===== 화이트 테마 전용 보정 (변수만으로 표현되지 않는 부분) ===== */
+  /* 페이지 위(카드 바깥)에 놓인 백업 버튼은 흰색 알약으로 (버튼 색 토큰을 이 줄에서만 흰색으로 바꿔 씀) */
+  html[data-theme="white"] #appMainWrap > .btn-row.two {
+    --t-btn-bg: #FFFFFF;
+  }
+  /* 카드 위 단독 칩·공정 선택 버튼의 선택 상태: 흰 카드에 묻히지 않게 연한 회색 알약 */
+  html[data-theme="white"] .chip.active,
+  html[data-theme="white"] .trade-chip-toggle.selected,
+  html[data-theme="white"] .trade-pick-btn.active {
+    background: #E5E5EA !important;
+    border-color: #E5E5EA !important;
+  }
+  /* 카드 안 설명 박스·요약 타일은 연한 회색 서브카드로 */
+  html[data-theme="white"] .stat-tile,
+  html[data-theme="white"] .note-box {
+    background: var(--t-subcard) !important;
+    box-shadow: none !important;
+  }
+  /* 입력창 포커스: 테두리 대신 아주 옅은 ring */
+  html[data-theme="white"] input:focus,
+  html[data-theme="white"] textarea:focus,
+  html[data-theme="white"] select:focus {
+    box-shadow: 0 0 0 2px rgba(17, 17, 17, 0.12);
+  }
+  /* 달력(월간): 토요일 파랑 · 일요일 빨강, 당일은 요일 색 원형 + 흰 숫자 */
+  html[data-theme="white"] .cal-grid .cal-cell:not(.selected):nth-child(7n) { color: #2563EB !important; }
+  html[data-theme="white"] .cal-grid .cal-cell:not(.selected):nth-child(7n+1) { color: #DC2626 !important; }
+  html[data-theme="white"] .cal-cell.today,
+  html[data-theme="white"] .cal-cell.today:not(.blank):active {
+    background: #111111 !important;
+    color: #FFFFFF !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  html[data-theme="white"] .cal-cell.today:nth-child(7n) { background: #2563EB !important; }
+  html[data-theme="white"] .cal-cell.today:nth-child(7n+1) { background: #DC2626 !important; }
+  html[data-theme="white"] .cal-cell.today .cal-count { color: #FFFFFF !important; }
+  html[data-theme="white"] .cal-cell.today .cal-dot { background: #FFFFFF !important; }
+  html[data-theme="white"] .cal-cell.today .cal-dot.status-ready { background: transparent !important; box-shadow: inset 0 0 0 1.5px #FFFFFF !important; }
+  /* 상단 지도 내비 버튼: 밝은 배경용 어두운 차 아이콘 + 눌림 회색 동그라미 */
+  html[data-theme="white"] .map-car-navi-btn { color: #111111; }
+  html[data-theme="white"] .map-car-navi-btn:active::before { background: #E5E5EA; }
+  /* 관리자 아이콘 안쪽 구멍(파일 속 #141414)은 흰 배경에서 흰색으로 뚫기 */
+  html[data-theme="white"] #mapCarNaviBtn [fill="#141414"] { fill: #FFFFFF; }
+  html[data-theme="white"] #openTradeMgrBtn [stroke="#141414"],
+  html[data-theme="white"] #openMemberMgrBtn [stroke="#141414"] { stroke: #FFFFFF; }
+  /* 달력 범위 선택 안쪽 칸 글씨, 공정표 완료 막대 글씨는 흰 배경 대비 유지 */
+  html[data-theme="white"] .gantt-seg.status-done { color: #FFFFFF; }
+
+  /* ===== 화면 테마 전환 UI (관리자 줄 톱니바퀴 · 화면 테마 선택 창) ===== */
+
+  /* 관리자 줄(#authAccountBar) 톱니바퀴 설정 버튼 눌림 피드백 */
+  .auth-account-btns .auth-ico-btn:active::before {
+    background: var(--t-press) !important;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .auth-account-btns .auth-ico-btn:active {
+    color: var(--t-text) !important;
+  }
+  /* 화면 테마 톱니바퀴: 단색 실루엣 · 다른 관리자 아이콘(26px)보다 조금 작은 20px */
+  #openThemeSheetBtn svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  /* 화면 테마 선택 창: 무테두리 중앙 모달 */
+  #themeSheet {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--t-backdrop);
+  }
+  #themeSheet.open {
+    display: flex;
+  }
+  #themeSheet .auth-card {
+    width: 100%;
+    max-width: 340px;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    background: var(--t-modal) !important;
+    color: var(--t-text) !important;
+    border: 0 !important;
+    border-radius: 24px !important;
+    box-shadow: var(--t-modal-shadow) !important;
+  }
+  #themeSheet .theme-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #themeSheet .theme-choice-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 128px;
+    padding: 18px 10px 16px;
+    margin: 0;
+    border: 0;
+    border-radius: 22px;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, color 120ms ease, transform 90ms ease;
+  }
+  #themeSheet .theme-choice-btn:active {
+    background: var(--t-soft-btn);
+    transform: scale(0.97);
+  }
+  #themeSheet .theme-choice-btn.active,
+  #themeSheet .theme-choice-btn[aria-pressed="true"] {
+    background: var(--t-inv-active-bg);
+    color: var(--t-inv-active-fg);
+  }
+  #themeSheet .theme-choice-title {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  #themeSheet .theme-swatch {
+    width: 62px;
+    height: 62px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 0 14px;
+  }
+  #themeSheet .theme-swatch span {
+    display: block;
+    height: 5px;
+    border-radius: 999px;
+    width: 100%;
+  }
+  #themeSheet .theme-swatch span:nth-child(2) {
+    width: 64%;
+  }
+  #themeSheet .theme-swatch-black {
+    background: #141414;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
+  }
+  #themeSheet .theme-swatch-black span {
+    background: #FFFFFF;
+  }
+  #themeSheet .theme-swatch-white {
+    background: #FFFFFF;
+    box-shadow: inset 0 0 0 1.5px #E5E5EA;
+  }
+  #themeSheet .theme-swatch-white span {
+    background: #111111;
+  }
+  #themeSheet .theme-choice-btn.active .theme-swatch {
+    box-shadow: 0 0 0 2px currentColor;
+  }
+  #themeSheet .theme-sheet-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+  #themeSheet #themeSheetCloseBtn {
+    margin: 0;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #themeSheet #themeSheetCloseBtn:active {
+    background: var(--t-soft-btn);
   }
