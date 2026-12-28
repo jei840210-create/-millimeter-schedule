@@ -2620,7 +2620,7 @@
   let claimTradeFilter = ''; // '' = 전체 공정, 그 외에는 공정명
   let claimTradeOpen = false; // 공정 선택 줄 펼침 여부
 
-  // 청구 목록에 실제로 존재하는 공정만 추린다 (중복 제거 · 건수 많은 순, 같으면 기본 공정 순서)
+  // 청구 목록 전체(지급 완료·대기 구분 없이)에 실제로 존재하는 공정만 추린다 (중복 제거 · 건수 많은 순, 같으면 기본 공정 순서)
   function getClaimTrades() {
     const count = new Map();
     BASE_CLAIMS.forEach(c => {
@@ -2678,11 +2678,12 @@
       });
     }
 
-    // 공정 선택 줄: '전체 공정' + 청구에 있는 공정들 (점 3개 버튼으로 여닫음)
+    // 공정 선택 줄: 청구에 있는 공정들만 (완료·대기 상관없이, 점 3개 버튼으로 여닫음)
+    // '전체 공정' 버튼은 두지 않는다. 선택한 공정을 다시 누르면 해제되어 전체 공정이 보인다.
     const trades = getClaimTrades();
     if (claimTradeFilter && !trades.includes(claimTradeFilter)) claimTradeFilter = '';
     if (tradeEl) {
-      const opts = [{ value: '', label: '전체 공정' }, ...trades.map(t => ({ value: t, label: t }))];
+      const opts = trades.map(t => ({ value: t, label: t }));
       tradeEl.innerHTML = opts.map(o => {
         const active = claimTradeFilter === o.value;
         return `<button type="button" class="claim-trade-btn${active ? ' active' : ''}" data-claim-trade="${esc(o.value)}" aria-pressed="${active ? 'true' : 'false'}">${esc(o.label)}</button>`;
@@ -2770,7 +2771,7 @@
       const btn = e.target && e.target.closest ? e.target.closest('[data-claim-trade]') : null;
       if (!btn) return;
       const val = btn.dataset.claimTrade || '';
-      // 선택한 공정을 다시 누르거나 '전체 공정'을 누르면 공정 필터 해제
+      // 선택한 공정을 다시 누르면 공정 필터 해제
       claimTradeFilter = claimTradeFilter === val ? '' : val;
       renderClaimsSheet();
     });
