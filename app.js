@@ -2678,21 +2678,21 @@
     return [...getWorkerClaims(), ...BASE_CLAIMS];
   }
 
-  // 청구 목록 전체(지급 완료·대기 구분 없이)에 실제로 존재하는 공정만 추린다 (중복 제거 · 건수 많은 순, 같으면 기본 공정 순서)
+  // 청구 창 공정 필터(⋯)에 보여 줄 공정: 기본·커스텀 표시 공정 전체(삭제한 기본 공정 제외).
+  // 이미 청구 내역에 남아 있는 공정(삭제된 기본 공정 포함)은 빠지지 않도록 뒤에 덧붙인다.
+  // 순서: 기본 공정 -> 추가 커스텀 공정 -> 청구에만 남은 기타 공정 (중복 없이)
   function getClaimTrades() {
-    const count = new Map();
+    const seen = new Set();
+    const list = [];
+    getVisibleTrades().forEach(item => {
+      const t = ((item && item.name) || '').trim();
+      if (t && !seen.has(t)) { seen.add(t); list.push(t); }
+    });
     getAllClaims().forEach(c => {
       const t = (c.trade || '').trim();
-      if (!t) return;
-      count.set(t, (count.get(t) || 0) + 1);
+      if (t && !seen.has(t)) { seen.add(t); list.push(t); }
     });
-    const orderOf = (t) => {
-      const i = DEFAULT_TRADES.indexOf(t);
-      return i === -1 ? DEFAULT_TRADES.length : i;
-    };
-    return [...count.keys()].sort((a, b) =>
-      (count.get(b) - count.get(a)) || (orderOf(a) - orderOf(b)) || a.localeCompare(b, 'ko')
-    );
+    return list;
   }
 
   function isClaimPaid(id) {
@@ -2726,7 +2726,7 @@
     const pendingList = allClaims.filter(c => !isClaimPaid(c.id));
     const counts = { all: allClaims.length, pending: pendingList.length, paid: paidList.length };
 
-    // 공정 선택 줄: 청구에 있는 공정들만 (완료·대기 상관없이, 점 3개 버튼으로 여닫음)
+    // 공정 선택 줄: 기본·커스텀 공정 전체 (완료·대기 상관없이, 점 3개 버튼으로 여닫음)
     const trades = getClaimTrades();
     if (claimTradeFilter && !trades.includes(claimTradeFilter)) claimTradeFilter = '';
     const tradeSelected = !!claimTradeFilter;

@@ -3684,15 +3684,15 @@
     max-height: 0;
     opacity: 0;
     overflow: hidden;
-    margin: -14px 0 0;
+    margin: 0;
     padding: 0 2px;
     pointer-events: none;
     transition: max-height 220ms ease, opacity 160ms ease, padding 220ms ease;
   }
   #claimsSheet .claim-trade-bar.open {
-    max-height: 140px;
+    max-height: 320px;
     opacity: 1;
-    padding: 6px 2px 0;
+    padding: 10px 2px 4px;
     pointer-events: auto;
   }
   #claimsSheet .claim-trade-btn {
