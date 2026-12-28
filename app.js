@@ -412,6 +412,7 @@
     const chipsEl = document.getElementById('mapChips');
     const frameEl = document.getElementById('siteMapFrame');
     const addrEl = document.getElementById('mapAddrText');
+    const carBtnEl = document.getElementById('mapCarNaviBtn');
     const linkEl = document.getElementById('mapOpenLink');
     const naviRow = document.getElementById('mapNaviRow');
     const kakaoLink = document.getElementById('naviKakaoLink');
@@ -426,15 +427,17 @@
 
     const solidCount = mapSites.filter(s => s.status === 'active' || s.status === 'contracted').length;
     const preCount = mapSites.length - solidCount;
-    countEl.textContent = preCount > 0 ? `확정 ${solidCount} · 계약 전 ${preCount}` : `확정 ${solidCount}곳`;
+    countEl.innerHTML = preCount > 0 ? `확정 ${solidCount} · <span class="pre-count">계약 전 ${preCount}</span>` : `확정 ${solidCount}곳`;
     if (!mapSites.length) {
       chipsEl.innerHTML = '';
       addrEl.textContent = '진행 중·계약 완료·계약 전 현장이 없어요';
       linkEl.style.display = 'none';
       if (naviRow) naviRow.style.display = 'none';
       if (specWrap) specWrap.style.display = 'none';
+      if (carBtnEl) carBtnEl.style.display = 'none';
       return;
     }
+    if (carBtnEl) carBtnEl.style.display = '';
     if (specWrap) specWrap.style.display = 'flex';
 
     let current = mapSites.find(s => s.id === activeMapSiteId) || mapSites[0];
@@ -507,6 +510,7 @@
         naviRow.style.display = isOpen ? 'none' : 'flex';
         if (isOpen && tmapInput) tmapInput.style.display = 'none';
       };
+      if (carBtnEl) carBtnEl.onclick = () => { addrEl.click(); };
       if (tmapBtn && tmapInput) {
         tmapInput.value = geo.address || current.name;
         tmapBtn.onclick = () => {
@@ -575,7 +579,7 @@
       </div>
       <div class="chips" role="tablist" aria-label="현장 상태">
         <button class="chip ${statusFilter==='all'?'active':''}" data-f="all" type="button">전체 ${sites.length}</button>
-        <button class="chip ${statusFilter==='pre'?'active':''}" data-f="pre" type="button">계약 전 ${sites.filter(s=>s.status==='pre'||s.status==='plan').length}</button>
+        <button class="chip pre ${statusFilter==='pre'?'active':''}" data-f="pre" type="button">계약 전 ${sites.filter(s=>s.status==='pre'||s.status==='plan').length}</button>
         <button class="chip ${statusFilter==='contracted'?'active':''}" data-f="contracted" type="button">계약 완료 ${sites.filter(s=>s.status==='contracted').length}</button>
         <button class="chip ${statusFilter==='active'?'active':''}" data-f="active" type="button">진행 중 ${sites.filter(s=>s.status==='active').length}</button>
         <button class="chip ${statusFilter==='past'?'active':''}" data-f="past" type="button">완료 ${sites.filter(s=>s.status==='past').length}</button>
@@ -1262,7 +1266,7 @@
       row.innerHTML = `
         <div>
           <div class="name">${esc(s.name)}</div>
-          <div class="sub">${sy}년 · ${esc(s.period || '일정 미정')} · ${esc(s.paidStage || '확인 중')}</div>
+          <div class="sub">${sy}년 · ${esc(s.period || '일정 미정')} · <span class="${(s.status==='pre'||s.status==='plan')?'pre-count':''}">${esc(s.paidStage || '확인 중')}</span></div>
         </div>
         <div class="amt">${won(s.totalAmount)}</div>
       `;
@@ -1441,7 +1445,7 @@
         </div>
       </div>
       <div class="cal-legend" aria-label="색상 안내">
-        <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:1px dashed #2563EB;"></span>계약 전(테두리)</span>
+        <span class="cal-legend-item pre"><span class="cal-dot" style="background:transparent;border:1px dashed #FCA5A5;"></span>계약 전(테두리)</span>
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
       </div>
@@ -1586,7 +1590,7 @@
       const mainBtn = document.createElement('button');
       mainBtn.className = 'gantt-left-main tap';
       mainBtn.type = 'button';
-      mainBtn.innerHTML = `<span class="gn">${esc(shortName)}</span><span class="gp">${isPre ? '계약 전' : esc(spanTxt)}</span>`;
+      mainBtn.innerHTML = `<span class="gn">${esc(shortName)}</span><span class="gp${isPre ? ' pre' : ''}">${isPre ? '계약 전' : esc(spanTxt)}</span>`;
       mainBtn.addEventListener('click', () => { activeTab = 'sites'; selectedSiteId = s.id; render(); });
       lr.appendChild(mainBtn);
       leftRows.appendChild(lr);

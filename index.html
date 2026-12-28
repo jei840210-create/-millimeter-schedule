@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228c">
+<link rel="stylesheet" href="styles.css?v=20261228d">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -357,14 +357,24 @@
     </div>
   </div>
 
-  <section class="map-hero" aria-label="진행 중인 현장 지도">
+  <section class="map-hero" aria-label="진행 중인 현장">
     <div class="map-hero-head">
-      <h2>진행 중인 현장 지도</h2>
+      <h2>진행 중인 현장</h2>
       <span id="mapSiteCount">0곳</span>
     </div>
     <div class="map-chips" id="mapChips" role="tablist" aria-label="지도 현장 선택"></div>
     <div class="map-frame-wrap">
       <iframe id="siteMapFrame" title="현장 위치 지도" src="https://www.openstreetmap.org/export/embed.html?bbox=126.769611,37.647241,126.785611,37.657241&amp;layer=mapnik&amp;marker=37.652241,126.777611"></iframe>
+      <button type="button" class="map-car-navi-btn" id="mapCarNaviBtn" aria-label="내비 연결 열기" title="내비 연결">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+          <path d="M4.9 10.4l1.5-3.6c.3-.7 1-1.2 1.8-1.2h4.6c.8 0 1.5.5 1.8 1.2l1.5 3.6c1.2.3 2 1.4 2 2.6v3c0 .6-.5 1.1-1.1 1.1h-1.3c-.6 0-1.1-.5-1.1-1.1v-.8H6.4v.8c0 .6-.5 1.1-1.1 1.1H4c-.6 0-1.1-.5-1.1-1.1v-3c0-1.2.8-2.3 2-2.6z"></path>
+          <path d="M8 9.7h4.9l-1-2.3a.7.7 0 0 0-.6-.4H9.6a.7.7 0 0 0-.6.4l-1 2.3z" fill="#141414"></path>
+          <circle cx="7" cy="13.7" r="1.05" fill="#141414"></circle>
+          <circle cx="13.1" cy="13.7" r="1.05" fill="#141414"></circle>
+          <line x1="19.4" y1="3.2" x2="19.4" y2="8.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="16.8" y1="5.8" x2="22" y2="5.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
+        </svg>
+      </button>
     </div>
     <div class="map-meta">
       <button class="map-addr-btn" id="mapAddrText" type="button">현장을 선택해 주세요</button>
@@ -730,7 +740,7 @@
   </div>
 </div>
 
-<script src="app.js?v=20261228c"></script>
+<script src="app.js?v=20261228d"></script>
 <script src="backup.js?v=20261224w"></script>
 <script type="module" src="auth.js?v=20261224w"></script>
 <script>

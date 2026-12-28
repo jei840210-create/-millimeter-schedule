@@ -360,6 +360,7 @@
     color: var(--key);
   }
   .map-frame-wrap {
+    position: relative;
     width: 100%;
     height: 210px;
     border-radius: 12px;
@@ -371,6 +372,30 @@
     height: 210px;
     border: 0;
     display: block;
+  }
+  .map-car-navi-btn {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 5;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(20, 20, 20, 0.88);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 110ms ease, transform 90ms ease;
+  }
+  .map-car-navi-btn svg { display: block; }
+  .map-car-navi-btn:active {
+    background: #3F3F46;
   }
   .map-meta {
     display: flex;
@@ -2713,6 +2738,38 @@
     box-shadow: none !important;
   }
 
+  /* '계약 전' 표시 글씨·배지·범례도 연한 빨간색으로 통일 (선택 시 흰색 반전은 유지) */
+  .pre-count {
+    color: #FCA5A5 !important;
+  }
+  .chip.pre:not(.active) {
+    color: #FCA5A5 !important;
+    border-color: rgba(252, 165, 165, 0.55) !important;
+  }
+  .chip.pre:active {
+    color: #111111 !important;
+  }
+  .status-pill-btn[data-val="pre"]:not(.active) {
+    color: #FCA5A5 !important;
+    border-color: rgba(252, 165, 165, 0.55) !important;
+  }
+  .status-pill-btn[data-val="pre"]:active {
+    color: #111111 !important;
+  }
+  .btn[data-ss="pre"]:not(.active-state):not(#deleteStepConfirmBtn):not(#memoDelConfirmBtn):not(#discardCloseBtn):not(#cancelConfirmBtn) {
+    color: #FCA5A5 !important;
+    border-color: rgba(252, 165, 165, 0.55) !important;
+  }
+  .btn[data-ss="pre"]:active:not(.active-state):not(#deleteStepConfirmBtn):not(#memoDelConfirmBtn):not(#discardCloseBtn):not(#cancelConfirmBtn) {
+    color: #111111 !important;
+  }
+  .cal-legend-item.pre {
+    color: #FCA5A5 !important;
+  }
+  .gantt-left-row .gp.pre {
+    color: #FCA5A5 !important;
+  }
+
   /* 공정표 연도·달 칩 — 순수 텍스트 (안 누르면 회색 / 선택·클릭 시 흰색 굵은 글씨, 배경 알약 금지) */
   #ganttYearChips .chip,
   #ganttMonthChips .chip {
@@ -2907,6 +2964,12 @@
     background: #FFFFFF !important;
     color: #111111 !important;
     border-color: #FFFFFF !important;
+  }
+  .badge.pre,
+  .badge.plan {
+    background: rgba(252, 165, 165, 0.12) !important;
+    color: #FCA5A5 !important;
+    border: 1px dashed rgba(252, 165, 165, 0.7) !important;
   }
   .progress-row .bar,
   .bar {
