@@ -177,11 +177,21 @@ onSnapshot(doc(db, 'settings', 'trades'), (snap) => {
 }, () => {});
 
 // ── 내 시공 공정을 작업자 앱의 '내 공정'에 연결 ──
+// 상단 부제(workerBrandSub): 로그인한 공정 이름을 '내 공정 : 도장' 형식으로 표시
+const brandSubEl = document.getElementById('workerBrandSub');
+function updateWorkerBrandSub() {
+  if (!brandSubEl) return;
+  const arr = window.MM_WORKER_TRADES;
+  const list = Array.isArray(arr) ? arr.filter(n => typeof n === 'string' && n) : [];
+  brandSubEl.textContent = list.length ? ('내 공정 : ' + list.join(', ')) : '내 공정 : 미설정';
+}
 function applyWorkerTrades() {
   const list = Array.isArray(authState.trades) ? authState.trades.filter(n => typeof n === 'string' && n) : [];
   window.MM_WORKER_TRADES = (authState.user && list.length) ? list.slice() : null;
+  updateWorkerBrandSub();
   try { window.dispatchEvent(new Event('storage')); } catch (_) {}
 }
+updateWorkerBrandSub();
 
 // ── 상단바 로그인 버튼 + 로그인·회원가입 창 ──
 const loginBtn = document.getElementById('workerLoginBtn');

@@ -1,6 +1,6 @@
 {
-  "name": "작업자 일정·청구",
-  "short_name": "작업자일정",
+  "name": "시공팀",
+  "short_name": "시공팀",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>작업자 일정·청구</title>
+<title>시공팀</title>
 <meta name="theme-color" content="#141414">
 <script>
 /* 첫 화면 깜빡임 방지: 저장된 화면 테마(mm_theme)를 그리기 전에 먼저 적용 (기본값 black) */
@@ -21,7 +21,7 @@
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261228w3">
+<link rel="stylesheet" href="styles.css?v=20261228w4">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -34,8 +34,8 @@
     <div class="brand">
       <img src="ci-logo.png" alt="밀리미터제이케이 로고">
       <div>
-        <h1>작업자 일정·청구</h1>
-        <p>진영전기님 전용 화면 · 밀리미터제이케이</p>
+        <h1>시공팀</h1>
+        <p id="workerBrandSub">내 공정 : 미설정</p>
       </div>
     </div>
     <div class="topbar-actions">
@@ -304,8 +304,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261228w3"></script>
-<script type="module" src="sync.js?v=20261228w3"></script>
+<script src="app.js?v=20261228w4"></script>
+<script type="module" src="sync.js?v=20261228w4"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (비용 청구 · 로그인/회원가입 · 설정 · 개인정보 수정 창 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
