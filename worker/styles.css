@@ -1243,7 +1243,7 @@ html[data-theme="white"] .job-box .badge:not(.confirm):not(.done):not(.billed):n
 #themeSheet.open { display: flex; }
 #themeSheet .auth-card {
   width: 100%;
-  max-width: 340px;
+  max-width: 360px;
   margin: 0;
   padding: 20px;
   display: flex;
@@ -1426,3 +1426,370 @@ html[data-theme="white"] .job-box .badge:not(.confirm):not(.done):not(.billed):n
 #workerLoginSheet #workerLoginCloseBtn:active { background: var(--t-soft-btn); }
 #workerLoginSheet #workerLoginSubmitBtn { background: var(--t-inv-active-bg); color: var(--t-inv-active-fg); }
 #workerLoginSheet #workerLoginSubmitBtn:disabled { opacity: 0.6; }
+
+/* ===== 시공팀 로그인·회원가입 탭 · 내 시공 공정 칩 · 주소 검색 · 설정 메뉴 (2026-12-28 w3) ===== */
+#workerLoginSheet .auth-card { max-width: 400px; }
+#workerLoginPane,
+#workerSignupPane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--t-track);
+  border: 0;
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: none;
+}
+.auth-tab {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--t-chip-fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, transform 90ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-tab.active {
+  background: var(--t-inv-active-bg);
+  color: var(--t-inv-active-fg);
+  font-weight: 700;
+}
+.auth-tab:active { transform: scale(0.97); }
+
+.field-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--t-quiet-68);
+  font-weight: 500;
+}
+.field .req,
+.field label .req { color: var(--bad); font-weight: 800; margin-left: 1px; }
+.field .opt {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t-faint-42);
+}
+
+.trade-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.trade-chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t-subcard);
+  color: var(--t-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, color 120ms ease, transform 90ms ease;
+}
+.trade-chip-toggle .dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 999px;
+  background: var(--tc, #64748B);
+}
+.trade-chip-toggle.selected {
+  background: var(--t-inv-active-bg);
+  color: var(--t-inv-active-fg);
+  font-weight: 800;
+}
+.trade-chip-toggle.selected .dot {
+  box-shadow: 0 0 0 1.5px var(--t-inv-active-fg);
+}
+.trade-chip-toggle:active { transform: scale(0.96); }
+
+.check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t-quiet-68);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.check-inline input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--t-inv-bg);
+  cursor: pointer;
+}
+.input-field.is-locked {
+  background: var(--t-subcard);
+  color: var(--t-quiet-68);
+}
+
+.addr-search-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.addr-search-row .input-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+.addr-search-btn {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--t-inv-active-bg);
+  color: var(--t-inv-active-fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease, opacity 120ms ease;
+}
+.addr-search-btn:active { transform: scale(0.97); opacity: 0.9; }
+.addr-detail { margin-top: 0; }
+
+/* 설정 창: 화면 테마 아래 개인정보 수정 메뉴 */
+.settings-section-label {
+  margin: 0 0 -4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--t-quiet-68);
+}
+.settings-divider {
+  height: 1px;
+  margin: 14px 0 12px;
+  background: var(--t-line);
+}
+.settings-menu-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 13px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--t-subcard);
+  color: var(--t-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, transform 90ms ease;
+}
+.settings-menu-btn:active { background: var(--t-soft-btn); transform: scale(0.98); }
+.settings-menu-ico {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--t-inv-active-bg);
+  color: var(--t-inv-active-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.settings-menu-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.settings-menu-text b {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.settings-menu-text small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--t-quiet-68);
+}
+.settings-menu-chevron { flex: 0 0 auto; opacity: 0.5; }
+.settings-note {
+  margin: 8px 2px 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--t-quiet-68);
+  text-align: center;
+}
+.settings-login-link {
+  align-self: center;
+  min-height: 38px;
+  margin-top: 2px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t-inv-active-bg);
+  color: var(--t-inv-active-fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-login-link:active { transform: scale(0.97); }
+
+/* ===== 시공팀 개인정보 수정 창 (#workerProfileSheet) — 로그인 창과 같은 무테두리 24px 중앙 모달 ===== */
+#workerProfileSheet {
+  position: fixed;
+  inset: 0;
+  z-index: 10065;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--t-backdrop);
+  overscroll-behavior: contain;
+}
+#workerProfileSheet.open { display: flex; }
+#workerProfileSheet .auth-card {
+  width: 100%;
+  max-width: 400px;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--t-modal);
+  color: var(--t-text);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--t-modal-shadow);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#workerProfileSheet #workerProfileTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--t-text);
+}
+#workerProfileSheet .login-desc {
+  margin: -4px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t-quiet-68);
+}
+#workerProfileSheet .login-msg {
+  margin: 0;
+  min-height: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--t-quiet-68);
+}
+#workerProfileSheet .login-msg.err { color: var(--bad); }
+#workerProfileSheet .login-msg.ok { color: var(--t-text); }
+#workerProfileSheet .login-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+#workerProfileSheet .login-actions button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 120ms ease, transform 90ms ease;
+}
+#workerProfileSheet .login-actions button:active { transform: scale(0.97); }
+#workerProfileSheet #workerProfileCloseBtn { background: var(--t-subcard); color: var(--t-text); }
+#workerProfileSheet #workerProfileCloseBtn:active { background: var(--t-soft-btn); }
+#workerProfileSheet #workerProfileSaveBtn { background: var(--t-inv-active-bg); color: var(--t-inv-active-fg); }
+#workerProfileSheet #workerProfileSaveBtn:disabled { opacity: 0.6; }
+
+/* ===== 카카오(다음) 주소 검색 창 (workerPostcodeOverlay) ===== */
+#workerPostcodeOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10090;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--t-backdrop);
+  overscroll-behavior: contain;
+}
+#workerPostcodeOverlay.open { display: flex; }
+#workerPostcodeOverlay .postcode-modal {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--t-modal);
+  color: var(--t-text);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--t-modal-shadow);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+#workerPostcodeOverlay .postcode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--t-text);
+}
+#workerPostcodeOverlay .postcode-close-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--t-subcard);
+  color: var(--t-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#workerPostcodeOverlay .postcode-close-btn:active { background: var(--t-soft-btn); }
+#workerPostcodeOverlay #workerPostcodeEmbed {
+  width: 100%;
+  height: 420px;
+  max-height: 62vh;
+  background: #FFFFFF;
+}

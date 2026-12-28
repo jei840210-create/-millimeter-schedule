@@ -20,7 +20,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261228w2">
+<script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+<link rel="stylesheet" href="styles.css?v=20261228w3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -42,7 +43,7 @@
         <span class="dot" aria-hidden="true"></span>
         <span class="label" id="workerLoginLabel">로그인</span>
       </button>
-      <button type="button" class="icon-btn" id="openThemeSheetBtn" aria-label="화면 테마 설정" title="화면 테마">
+      <button type="button" class="icon-btn" id="openThemeSheetBtn" aria-label="설정" title="설정 (화면 테마·개인정보)">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" clip-rule="evenodd" d="M19.16 9.95 L21.76 10.37 A9.9 9.9 0 0 1 21.76 13.63 L19.16 14.05 A7.45 7.45 0 0 1 18.52 15.61 L20.06 17.75 A9.9 9.9 0 0 1 17.75 20.06 L15.61 18.52 A7.45 7.45 0 0 1 14.05 19.16 L13.63 21.76 A9.9 9.9 0 0 1 10.37 21.76 L9.95 19.16 A7.45 7.45 0 0 1 8.39 18.52 L6.25 20.06 A9.9 9.9 0 0 1 3.94 17.75 L5.48 15.61 A7.45 7.45 0 0 1 4.84 14.05 L2.24 13.63 A9.9 9.9 0 0 1 2.24 10.37 L4.84 9.95 A7.45 7.45 0 0 1 5.48 8.39 L3.94 6.25 A9.9 9.9 0 0 1 6.25 3.94 L8.39 5.48 A7.45 7.45 0 0 1 9.95 4.84 L10.37 2.24 A9.9 9.9 0 0 1 13.63 2.24 L14.05 4.84 A7.45 7.45 0 0 1 15.61 5.48 L17.75 3.94 A9.9 9.9 0 0 1 20.06 6.25 L18.52 8.39 A7.45 7.45 0 0 1 19.16 9.95 Z M8.7 12A3.3 3.3 0 1 0 15.3 12A3.3 3.3 0 1 0 8.7 12Z"></path>
         </svg>
@@ -124,11 +125,12 @@
   </div>
 </div>
 
-<!-- 화면 테마 선택 창 (메인 앱과 같은 mm_theme 키로 기기에 저장) -->
+<!-- 설정 창 (화면 테마 + 개인정보 수정 · 메인 앱과 같은 mm_theme 키로 기기에 저장) -->
 <div id="themeSheet" role="dialog" aria-modal="true" aria-labelledby="themeSheetTitle">
   <div class="auth-card">
-    <h3 id="themeSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">화면 테마</h3>
-    <p style="margin:0 0 14px;font-size:12px;color:var(--t-quiet-68);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
+    <h3 id="themeSheetTitle" style="margin:0 0 12px;font-size:17px;font-weight:800;">설정</h3>
+    <div class="settings-section-label">화면 테마</div>
+    <p style="margin:0 0 10px;font-size:12px;color:var(--t-quiet-68);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
     <div class="theme-choice-grid" role="group" aria-label="화면 테마 선택">
       <button type="button" class="theme-choice-btn" data-theme-choice="black" aria-pressed="false">
         <span class="theme-swatch theme-swatch-black" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -139,43 +141,177 @@
         <span class="theme-choice-title">화이트</span>
       </button>
     </div>
+    <div class="settings-divider" aria-hidden="true"></div>
+    <div class="settings-section-label">개인정보</div>
+    <button type="button" class="settings-menu-btn" id="openProfileSheetBtn">
+      <span class="settings-menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+      </span>
+      <span class="settings-menu-text">
+        <b>개인정보 수정</b>
+        <small>이름·전화번호·세금계산서 메일주소·회사·주소·계좌·내 시공 공정</small>
+      </span>
+      <svg class="settings-menu-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </button>
+    <p class="settings-note" id="settingsProfileNote">로그인 후 수정할 수 있어요.</p>
+    <button type="button" class="settings-login-link" id="settingsLoginBtn">로그인하기</button>
     <div class="theme-sheet-actions">
       <button type="button" id="themeSheetCloseBtn">닫기</button>
     </div>
   </div>
 </div>
 
-<!-- 시공팀 로그인 창 (초대 없이도 이메일·비밀번호로 로그인해 사장님 일정표와 연결 확인) -->
+<!-- 시공팀 로그인·회원가입 창 (초대 없이도 이메일·비밀번호로 로그인해 사장님 일정표와 연결 확인) -->
 <div id="workerLoginSheet" role="dialog" aria-modal="true" aria-labelledby="workerLoginTitle">
   <div class="auth-card">
     <h3 id="workerLoginTitle">로그인</h3>
-    <p class="login-desc">이메일과 비밀번호로 로그인하면 사장님 일정표와 실시간으로 연결돼요.</p>
+    <div class="auth-tabs" role="tablist" aria-label="로그인 또는 회원가입">
+      <button type="button" class="auth-tab active" id="workerTabLogin" role="tab" aria-selected="true" aria-controls="workerLoginPane">로그인</button>
+      <button type="button" class="auth-tab" id="workerTabSignup" role="tab" aria-selected="false" aria-controls="workerSignupPane">회원가입</button>
+    </div>
+
+    <!-- 로그인 탭 -->
+    <div id="workerLoginPane" role="tabpanel" aria-labelledby="workerTabLogin">
+      <p class="login-desc">이메일과 비밀번호로 로그인하면 사장님 일정표와 실시간으로 연결돼요.</p>
+      <div class="field">
+        <label for="workerLoginEmail">이메일</label>
+        <input class="input-field" id="workerLoginEmail" type="email" inputmode="email" autocomplete="username" placeholder="example@email.com">
+      </div>
+      <div class="field">
+        <label for="workerLoginPw">비밀번호</label>
+        <input class="input-field" id="workerLoginPw" type="password" autocomplete="current-password" placeholder="비밀번호">
+      </div>
+      <p class="login-msg" id="workerLoginMsg" role="status"></p>
+      <div class="login-actions">
+        <button type="button" id="workerLoginCloseBtn">닫기</button>
+        <button type="button" id="workerLoginSubmitBtn">로그인</button>
+      </div>
+    </div>
+
+    <!-- 회원가입 탭 -->
+    <div id="workerSignupPane" role="tabpanel" aria-labelledby="workerTabSignup" style="display:none;">
+      <p class="login-desc">가입하면 사장님 일정표와 연결돼요. <b>이름·전화번호·세금계산서 메일주소</b>는 꼭 입력해 주세요.</p>
+      <div class="field">
+        <label for="workerSignupEmail">로그인 이메일 <span class="req">*</span></label>
+        <input class="input-field" id="workerSignupEmail" type="email" inputmode="email" autocomplete="username" placeholder="example@email.com">
+      </div>
+      <div class="field">
+        <label for="workerSignupPw">비밀번호 <span class="req">*</span> <span class="field-hint">6자 이상</span></label>
+        <input class="input-field" id="workerSignupPw" type="password" autocomplete="new-password" placeholder="6자 이상 입력">
+      </div>
+      <div class="field">
+        <label>내 시공 공정 <span class="req">*</span></label>
+        <div class="trade-chip-grid" id="workerSignupTrades" role="group" aria-label="내 시공 공정 선택"></div>
+        <p class="field-hint" id="workerSignupTradesHint">내가 하는 공정을 모두 골라 주세요. (여러 개 선택 · 최소 1개)</p>
+      </div>
+      <div class="field">
+        <label for="workerSignupName">이름 <span class="req">*</span></label>
+        <input class="input-field" id="workerSignupName" type="text" autocomplete="name" placeholder="예: 홍길동">
+      </div>
+      <div class="field">
+        <label for="workerSignupPhone">전화번호 <span class="req">*</span></label>
+        <input class="input-field" id="workerSignupPhone" type="tel" autocomplete="tel" placeholder="010-1234-5678">
+      </div>
+      <div class="field">
+        <label class="check-inline" for="workerSignupTaxSame">
+          <input type="checkbox" id="workerSignupTaxSame">
+          <span>로그인 이메일과 동일</span>
+        </label>
+        <label for="workerSignupTaxEmail">세금계산서 메일주소 <span class="req">*</span></label>
+        <input class="input-field" id="workerSignupTaxEmail" type="email" inputmode="email" autocomplete="email" placeholder="세금계산서 받을 이메일">
+      </div>
+      <div class="field">
+        <label for="workerSignupCompany">회사 이름 <span class="opt">선택</span></label>
+        <input class="input-field" id="workerSignupCompany" type="text" autocomplete="organization" placeholder="예: 진영전기">
+      </div>
+      <div class="field">
+        <label for="workerSignupAddress">주소 <span class="opt">선택</span></label>
+        <div class="addr-search-row">
+          <input class="input-field" id="workerSignupAddress" type="text" placeholder="주소 찾기를 눌러 주세요" readonly>
+          <button type="button" class="addr-search-btn" id="workerSignupAddressBtn">주소 찾기</button>
+        </div>
+        <input class="input-field addr-detail" id="workerSignupAddressDetail" type="text" placeholder="상세 주소 (동·호수 등, 선택)">
+      </div>
+      <div class="field">
+        <label for="workerSignupBank">입금 계좌 <span class="opt">선택</span></label>
+        <input class="input-field" id="workerSignupBank" type="text" placeholder="예: 기업 000-000000-00-000 홍길동">
+      </div>
+      <p class="login-msg" id="workerSignupMsg" role="status"></p>
+      <div class="login-actions">
+        <button type="button" id="workerSignupCloseBtn">닫기</button>
+        <button type="button" id="workerSignupSubmitBtn">회원가입</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 시공팀 개인정보 수정 창 -->
+<div id="workerProfileSheet" role="dialog" aria-modal="true" aria-labelledby="workerProfileTitle">
+  <div class="auth-card">
+    <h3 id="workerProfileTitle">개인정보 수정</h3>
+    <p class="login-desc">가입할 때 적은 내 정보를 바꿀 수 있어요. 저장하기 전에 한 번 더 확인해요.</p>
     <div class="field">
-      <label for="workerLoginEmail">이메일</label>
-      <input class="input-field" id="workerLoginEmail" type="email" inputmode="email" autocomplete="username" placeholder="example@email.com">
+      <label for="profName">이름 <span class="req">*</span></label>
+      <input class="input-field" id="profName" type="text" autocomplete="name" placeholder="예: 홍길동">
     </div>
     <div class="field">
-      <label for="workerLoginPw">비밀번호</label>
-      <input class="input-field" id="workerLoginPw" type="password" autocomplete="current-password" placeholder="비밀번호">
+      <label for="profPhone">전화번호 <span class="req">*</span></label>
+      <input class="input-field" id="profPhone" type="tel" autocomplete="tel" placeholder="010-1234-5678">
     </div>
-    <p class="login-msg" id="workerLoginMsg" role="status"></p>
+    <div class="field">
+      <label for="profTaxEmail">세금계산서 메일주소 <span class="req">*</span></label>
+      <input class="input-field" id="profTaxEmail" type="email" inputmode="email" autocomplete="email" placeholder="세금계산서 받을 이메일">
+    </div>
+    <div class="field">
+      <label for="profCompany">회사 이름 <span class="opt">선택</span></label>
+      <input class="input-field" id="profCompany" type="text" autocomplete="organization" placeholder="예: 진영전기">
+    </div>
+    <div class="field">
+      <label for="profAddress">주소 <span class="opt">선택</span></label>
+      <div class="addr-search-row">
+        <input class="input-field" id="profAddress" type="text" placeholder="주소 찾기를 눌러 주세요" readonly>
+        <button type="button" class="addr-search-btn" id="profAddressBtn">주소 찾기</button>
+      </div>
+      <input class="input-field addr-detail" id="profAddressDetail" type="text" placeholder="상세 주소 (동·호수 등, 선택)">
+    </div>
+    <div class="field">
+      <label for="profBank">입금 계좌 <span class="opt">선택</span></label>
+      <input class="input-field" id="profBank" type="text" placeholder="예: 기업 000-000000-00-000 홍길동">
+    </div>
+    <div class="field">
+      <label>내 시공 공정</label>
+      <div class="trade-chip-grid" id="profTrades" role="group" aria-label="내 시공 공정 선택"></div>
+      <p class="field-hint">여러 개 고를 수 있어요. (최소 1개)</p>
+    </div>
+    <p class="login-msg" id="workerProfileMsg" role="status"></p>
     <div class="login-actions">
-      <button type="button" id="workerLoginCloseBtn">닫기</button>
-      <button type="button" id="workerLoginSubmitBtn">로그인</button>
+      <button type="button" id="workerProfileCloseBtn">닫기</button>
+      <button type="button" id="workerProfileSaveBtn">저장</button>
     </div>
+  </div>
+</div>
+
+<!-- 카카오(다음) 주소 검색 창 (회원가입·개인정보 수정 공용) -->
+<div id="workerPostcodeOverlay" role="dialog" aria-modal="true" aria-label="주소 검색">
+  <div class="postcode-modal">
+    <div class="postcode-head">
+      <span>주소 찾기</span>
+      <button type="button" class="postcode-close-btn" id="workerPostcodeCloseBtn">✕ 닫기</button>
+    </div>
+    <div id="workerPostcodeEmbed"></div>
   </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261228w2"></script>
-<script type="module" src="sync.js?v=20261228w2"></script>
+<script src="app.js?v=20261228w3"></script>
+<script type="module" src="sync.js?v=20261228w3"></script>
 <script>
-/* 공용 모달 배경 스크롤 잠금 (비용 청구 창 · 화면 테마 창 공통)
+/* 공용 모달 배경 스크롤 잠금 (비용 청구 · 로그인/회원가입 · 설정 · 개인정보 수정 창 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
    열려 있는 창이 모두 닫혔을 때만 저장해 둔 scrollY 위치로 되돌린다. */
 (function () {
-  const MODAL_IDS = ['claimSheet', 'themeSheet', 'workerLoginSheet'];
+  const MODAL_IDS = ['claimSheet', 'workerLoginSheet', 'themeSheet', 'workerProfileSheet'];
   const MODAL_CLOSERS = {};
   let modalBgLocked = false;
   let modalBgSavedY = 0;
@@ -230,7 +366,7 @@
     syncModalBgLock();
   };
 
-  // 2개 모달 공통: 카드 바깥(어두운 배경)을 손가락으로 끌면 배경이 움직이지 않도록 차단.
+  // 모든 모달 공통: 카드 바깥(어두운 배경)을 손가락으로 끌면 배경이 움직이지 않도록 차단.
   // 카드 안쪽은 그대로 스크롤·클릭 가능하다.
   MODAL_IDS.forEach((id) => {
     const el = document.getElementById(id);
@@ -245,7 +381,13 @@
   // ESC 키: 열려 있는 모달 중 가장 위에 뜬 창 하나만 닫고, 모두 닫혔으면 배경 잠금 해제
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
-    const topFirst = ['workerLoginSheet', 'themeSheet', 'claimSheet'];
+    const postcode = document.getElementById('workerPostcodeOverlay');
+    if (postcode && postcode.classList.contains('open')) {
+      e.preventDefault();
+      postcode.classList.remove('open');
+      return;
+    }
+    const topFirst = ['workerProfileSheet', 'workerLoginSheet', 'themeSheet', 'claimSheet'];
     const openId = topFirst.find(isModalOpen);
     if (!openId) return;
     e.preventDefault();

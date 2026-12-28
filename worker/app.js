@@ -17,7 +17,16 @@
     '청소': '#65A30D',
     '에어컨': '#4F46E5'
   };
-  const MY_TRADES = new Set(['전기', '전기조명']);
+  // 내 시공 공정: 로그인한 작업자의 users/{uid}.trades(window.MM_WORKER_TRADES)와 연동.
+  // 로그인 전이거나 저장된 공정이 없으면 기존 기본값(전기·전기조명)을 그대로 쓴다.
+  const DEFAULT_MY_TRADES = ['전기', '전기조명'];
+  let MY_TRADES = new Set(DEFAULT_MY_TRADES);
+  function refreshMyTrades() {
+    const arr = window.MM_WORKER_TRADES;
+    const list = Array.isArray(arr) ? arr.filter(n => typeof n === 'string' && n) : [];
+    MY_TRADES = new Set(list.length ? list : DEFAULT_MY_TRADES);
+  }
+  refreshMyTrades();
 
   // 한국 공휴일 (2025~2027): 메인 앱 KR_HOLIDAYS와 동일한 목록
   const KR_HOLIDAYS = new Set([
@@ -570,7 +579,7 @@
       if (s._baseName) nameByBase[s._baseName] = s.name;
       (s.steps || []).forEach(st => { if (st.jobId) stepByJobId[st.jobId] = { st, s }; });
     });
-    const out = BASE_JOBS.map(j => {
+    const out = BASE_JOBS.filter(j => MY_TRADES.has(j.trade)).map(j => {
       const siteName = nameByBase[j.site] || j.site;
       const base = { ...j, site: siteName };
       const linked = stepByJobId[j.id];
@@ -1079,7 +1088,7 @@
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
         ${legendTrades.map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('')}
       </div>
-      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 내 공정이 걸린 현장만</b> 왼쪽에 뜹니다. <b>계약 전</b> 현장은 점선 테두리로 보여요. 본인 공정(전기·전기조명) 칸만 눌러 상태를 바꿀 수 있습니다.</p>
+      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 내 공정이 걸린 현장만</b> 왼쪽에 뜹니다. <b>계약 전</b> 현장은 점선 테두리로 보여요. 본인 공정(${esc([...MY_TRADES].join('·'))}) 칸만 눌러 상태를 바꿀 수 있습니다.</p>
     `;
     wireYearChips(card);
 
@@ -1204,7 +1213,7 @@
     card.style.padding = '16px 10px';
     card.innerHTML = `
       <div class="cal-head" style="padding:0 6px">
-        <h2>내 공정만 보기 (전기·전기조명)</h2>
+        <h2>내 공정만 보기 (${esc([...MY_TRADES].join('·'))})</h2>
         <span id="myVisCount" style="font-size:12px;color:var(--quiet);font-weight:600;">좌우로 밀어 보기</span>
       </div>
       ${buildYearChipsHtml(years)}
@@ -1368,6 +1377,7 @@
   }
 
   function render() {
+    refreshMyTrades();
     const prevScroll = appEl.querySelector('.gantt-scroll')?.scrollLeft || 0;
     const schedules = getSchedules();
     const jobs = getJobs(schedules);

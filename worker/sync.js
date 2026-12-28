@@ -43,8 +43,7 @@ let applyingRemote = false;
 let pushTimer = null;
 
 // 로그인/연결 상태
-const authState = { user: null, name: '', role: '', ownerId: null, connected: false };
-let loginBusy = false;
+const authState = { user: null, name: '', role: '', ownerId: null, connected: false, trades: [], profile: null };
 
 function toast(msg) {
   try { if (typeof window.MM_WORKER_TOAST === 'function') window.MM_WORKER_TOAST(msg); } catch (_) {}
@@ -101,6 +100,52 @@ function startSync(ownerId) {
   }, () => {});
 }
 
+// ── 메인 앱 공정 목록(기본 공정 − 삭제한 기본 공정 + 추가 공정) ──
+// 메인 앱 admin.js의 BUILTIN_TRADES와 같은 이름·색상 목록
+const BUILTIN_TRADES = [
+  { name: '철거', color: '#8B5E3C' },
+  { name: '전기', color: '#2563EB' },
+  { name: '목공', color: '#D97706' },
+  { name: '금속', color: '#475569' },
+  { name: '타일', color: '#0891B2' },
+  { name: '도장', color: '#7C3AED' },
+  { name: '전기조명', color: '#0284C7' },
+  { name: '가구', color: '#059669' },
+  { name: '마감', color: '#DB2777' },
+  { name: 'AS', color: '#DC2626' },
+  { name: '방수', color: '#0D9488' },
+  { name: '청소', color: '#65A30D' },
+  { name: '에어컨', color: '#4F46E5' }
+];
+
+function readJsonSafe(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch (_) { return fallback; }
+}
+
+// 회원가입·개인정보 수정의 '내 시공 공정' 칩 목록 (실시간 settings/trades 반영)
+function getTradeOptionList() {
+  const deletedRaw = Array.isArray(window.MM_DELETED_TRADES) ? window.MM_DELETED_TRADES : readJsonSafe('deleted_trades', []);
+  const deleted = new Set(Array.isArray(deletedRaw) ? deletedRaw.filter(n => typeof n === 'string' && n) : []);
+  const customRaw = Array.isArray(window.MM_CUSTOM_TRADES) ? window.MM_CUSTOM_TRADES : readJsonSafe('custom_trades', []);
+  const seen = new Set();
+  const out = [];
+  BUILTIN_TRADES.forEach((t) => {
+    if (deleted.has(t.name) || seen.has(t.name)) return;
+    seen.add(t.name);
+    out.push({ name: t.name, color: t.color });
+  });
+  (Array.isArray(customRaw) ? customRaw : []).forEach((t) => {
+    if (!t || typeof t.name !== 'string' || !t.name) return;
+    if (seen.has(t.name)) return;
+    seen.add(t.name);
+    out.push({ name: t.name, color: t.color || '#64748B' });
+  });
+  return out;
+}
+
 // ── 공정(settings/trades) 실시간 구독: 추가 공정(items)·삭제한 기본 공정(deletedBuiltins) ──
 let lastTradesSig = '';
 function applyTrades(items, deleted) {
@@ -112,6 +157,7 @@ function applyTrades(items, deleted) {
   try { origSetItem('deleted_trades', JSON.stringify(deleted)); } catch (_) {}
   try { origSetItem('custom_trades', JSON.stringify(items)); } catch (_) {}
   window.dispatchEvent(new Event('storage'));
+  refreshTradeChips();
 }
 try {
   const cachedDeleted = JSON.parse(localStorage.getItem('deleted_trades') || '[]');
@@ -130,34 +176,173 @@ onSnapshot(doc(db, 'settings', 'trades'), (snap) => {
   applyTrades(items, deleted);
 }, () => {});
 
-// ── 상단바 로그인 버튼 + 로그인 창 ──
+// ── 내 시공 공정을 작업자 앱의 '내 공정'에 연결 ──
+function applyWorkerTrades() {
+  const list = Array.isArray(authState.trades) ? authState.trades.filter(n => typeof n === 'string' && n) : [];
+  window.MM_WORKER_TRADES = (authState.user && list.length) ? list.slice() : null;
+  try { window.dispatchEvent(new Event('storage')); } catch (_) {}
+}
+
+// ── 상단바 로그인 버튼 + 로그인·회원가입 창 ──
 const loginBtn = document.getElementById('workerLoginBtn');
 const loginLabel = document.getElementById('workerLoginLabel');
 const loginSheet = document.getElementById('workerLoginSheet');
+const loginTitle = document.getElementById('workerLoginTitle');
+const tabLogin = document.getElementById('workerTabLogin');
+const tabSignup = document.getElementById('workerTabSignup');
+const loginPane = document.getElementById('workerLoginPane');
+const signupPane = document.getElementById('workerSignupPane');
 const loginEmail = document.getElementById('workerLoginEmail');
 const loginPw = document.getElementById('workerLoginPw');
 const loginMsg = document.getElementById('workerLoginMsg');
 const loginSubmitBtn = document.getElementById('workerLoginSubmitBtn');
 const loginCloseBtn = document.getElementById('workerLoginCloseBtn');
 
+const signupEmail = document.getElementById('workerSignupEmail');
+const signupPw = document.getElementById('workerSignupPw');
+const signupTradesEl = document.getElementById('workerSignupTrades');
+const signupTradesHint = document.getElementById('workerSignupTradesHint');
+const signupName = document.getElementById('workerSignupName');
+const signupPhone = document.getElementById('workerSignupPhone');
+const signupTaxSame = document.getElementById('workerSignupTaxSame');
+const signupTaxEmail = document.getElementById('workerSignupTaxEmail');
+const signupCompany = document.getElementById('workerSignupCompany');
+const signupAddress = document.getElementById('workerSignupAddress');
+const signupAddressBtn = document.getElementById('workerSignupAddressBtn');
+const signupAddressDetail = document.getElementById('workerSignupAddressDetail');
+const signupBank = document.getElementById('workerSignupBank');
+const signupMsg = document.getElementById('workerSignupMsg');
+const signupSubmitBtn = document.getElementById('workerSignupSubmitBtn');
+const signupCloseBtn = document.getElementById('workerSignupCloseBtn');
+
+const signupSelectedTrades = new Set();
+const profileSelectedTrades = new Set();
+let loginBusy = false;
+let signupBusy = false;
+let profileBusy = false;
+let justSignedUp = false;
+let signupReadyPromise = null;
+let resolveSignupReady = null;
+let initialProfileJson = '';
+window.__mmWorkerChipsReady = false;
+
 function setLoginMsg(text, kind) {
   if (!loginMsg) return;
   loginMsg.textContent = text || '';
   loginMsg.className = 'login-msg' + (kind ? ' ' + kind : '');
 }
-function openLoginSheet(reason, kind) {
+function setSignupMsg(text, kind) {
+  if (!signupMsg) return;
+  signupMsg.textContent = text || '';
+  signupMsg.className = 'login-msg' + (kind ? ' ' + kind : '');
+}
+function setProfileMsg(text, kind) {
+  const el = document.getElementById('workerProfileMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'login-msg' + (kind ? ' ' + kind : '');
+}
+function focusEl(el) {
+  if (!el) return;
+  try { el.focus(); } catch (_) {}
+}
+function fieldValue(el) {
+  return (el && el.value !== undefined && el.value !== null) ? String(el.value).trim() : '';
+}
+function isEmail(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+}
+function combineAddress(baseEl, detailEl) {
+  const base = fieldValue(baseEl);
+  const detail = fieldValue(detailEl);
+  if (detail) return base ? base + ' ' + detail : detail;
+  return base;
+}
+
+// ── 공정 선택 칩 그리기 ──
+function renderTradeChips(container, selected) {
+  if (!container) return;
+  container.innerHTML = '';
+  const list = getTradeOptionList();
+  if (!list.length) {
+    const empty = document.createElement('p');
+    empty.className = 'field-hint';
+    empty.textContent = '설정된 공정이 없어요.';
+    container.appendChild(empty);
+    return;
+  }
+  list.forEach((t) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'trade-chip-toggle' + (selected.has(t.name) ? ' selected' : '');
+    btn.style.setProperty('--tc', t.color || '#64748B');
+    btn.setAttribute('aria-pressed', selected.has(t.name) ? 'true' : 'false');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const label = document.createElement('span');
+    label.textContent = t.name;
+    btn.appendChild(dot);
+    btn.appendChild(label);
+    btn.addEventListener('click', () => {
+      if (selected.has(t.name)) selected.delete(t.name);
+      else selected.add(t.name);
+      const on = selected.has(t.name);
+      btn.classList.toggle('selected', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (container === signupTradesEl) setSignupMsg('', '');
+    });
+    container.appendChild(btn);
+  });
+}
+function selectedFromAvailable(selected) {
+  return getTradeOptionList().map(t => t.name).filter(n => selected.has(n));
+}
+function refreshTradeChips() {
+  if (!window.__mmWorkerChipsReady) return;
+  renderTradeChips(signupTradesEl, signupSelectedTrades);
+  renderTradeChips(document.getElementById('profTrades'), profileSelectedTrades);
+}
+window.MM_REFRESH_TRADE_CHIPS = refreshTradeChips;
+
+// ── 로그인 / 회원가입 탭 ──
+function setWorkerTab(tab) {
+  const isSignup = tab === 'signup';
+  if (tabLogin) {
+    tabLogin.classList.toggle('active', !isSignup);
+    tabLogin.setAttribute('aria-selected', !isSignup ? 'true' : 'false');
+  }
+  if (tabSignup) {
+    tabSignup.classList.toggle('active', isSignup);
+    tabSignup.setAttribute('aria-selected', isSignup ? 'true' : 'false');
+  }
+  if (loginPane) loginPane.style.display = isSignup ? 'none' : '';
+  if (signupPane) signupPane.style.display = isSignup ? '' : 'none';
+  if (loginTitle) loginTitle.textContent = isSignup ? '회원가입' : '로그인';
+  setLoginMsg('', '');
+  setSignupMsg('', '');
+  if (isSignup) renderTradeChips(signupTradesEl, signupSelectedTrades);
+}
+
+function openLoginSheet(reason, kind, tab) {
   if (!loginSheet) return;
-  setLoginMsg(reason || '', kind || '');
+  const wantSignup = tab === 'signup';
+  setWorkerTab(wantSignup ? 'signup' : 'login');
+  if (wantSignup) setSignupMsg(reason || '', kind || '');
+  else setLoginMsg(reason || '', kind || '');
   loginSheet.classList.add('open');
   if (window.MM_LOCK_MODAL_BG) window.MM_LOCK_MODAL_BG();
-  if (loginEmail && !loginEmail.value) { try { loginEmail.focus(); } catch (_) {} }
+  renderTradeChips(signupTradesEl, signupSelectedTrades);
+  const focusTarget = wantSignup ? signupEmail : loginEmail;
+  if (focusTarget && !focusTarget.value) focusEl(focusTarget);
 }
 function closeLoginSheet() {
   if (!loginSheet) return;
   loginSheet.classList.remove('open');
   if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
   setLoginMsg('', '');
+  setSignupMsg('', '');
   if (loginPw) loginPw.value = '';
+  if (signupPw) signupPw.value = '';
 }
 if (window.MM_REGISTER_MODAL_CLOSER) window.MM_REGISTER_MODAL_CLOSER('workerLoginSheet', closeLoginSheet);
 
@@ -183,6 +368,7 @@ function updateLoginButton() {
     loginBtn.setAttribute('title', '이메일로 로그인');
     loginBtn.setAttribute('aria-label', '로그인');
   }
+  refreshSettingsProfileState();
 }
 updateLoginButton();
 
@@ -197,6 +383,16 @@ function loginErrorText(err) {
   if (code === 'auth/too-many-requests') return '시도 횟수가 많아요. 잠시 뒤 다시 해 보세요.';
   if (code === 'auth/network-request-failed') return '인터넷 연결을 확인해 주세요.';
   return '로그인에 실패했어요' + (code ? ' (' + code + ')' : '.');
+}
+function signupErrorText(err) {
+  const code = (err && err.code) || '';
+  if (code === 'auth/email-already-in-use') return '이미 가입된 이메일이에요. 로그인 탭에서 로그인해 주세요.';
+  if (code === 'auth/weak-password') return '비밀번호는 6자 이상이어야 해요.';
+  if (code === 'auth/invalid-email') return '로그인 이메일 형식이 맞지 않아요.';
+  if (code === 'auth/too-many-requests') return '시도 횟수가 많아요. 잠시 뒤 다시 해 보세요.';
+  if (code === 'auth/network-request-failed') return '인터넷 연결을 확인해 주세요.';
+  if (code === 'auth/operation-not-allowed') return '이메일/비밀번호 가입이 꺼져 있어요.';
+  return '회원가입에 실패했어요' + (code ? ' (' + code + ')' : '.');
 }
 
 async function submitLogin() {
@@ -244,6 +440,110 @@ async function submitLogin() {
   }
 }
 
+// ── 회원가입 ──
+function applyTaxSame() {
+  if (!signupTaxEmail) return;
+  const on = !!(signupTaxSame && signupTaxSame.checked);
+  signupTaxEmail.readOnly = on;
+  signupTaxEmail.classList.toggle('is-locked', on);
+  if (on) signupTaxEmail.value = signupEmail ? String(signupEmail.value || '').trim() : '';
+}
+if (signupTaxSame) signupTaxSame.addEventListener('change', () => { applyTaxSame(); setSignupMsg('', ''); });
+if (signupEmail) signupEmail.addEventListener('input', () => {
+  if (signupTaxSame && signupTaxSame.checked) applyTaxSame();
+});
+
+function resetSignupForm() {
+  [signupEmail, signupPw, signupName, signupPhone, signupTaxEmail, signupCompany, signupAddress, signupAddressDetail, signupBank].forEach((el) => {
+    if (el) el.value = '';
+  });
+  if (signupTaxSame) signupTaxSame.checked = false;
+  if (signupTaxEmail) { signupTaxEmail.readOnly = false; signupTaxEmail.classList.remove('is-locked'); }
+  signupSelectedTrades.clear();
+  renderTradeChips(signupTradesEl, signupSelectedTrades);
+}
+
+async function submitSignup() {
+  if (signupBusy) return;
+  const email = fieldValue(signupEmail);
+  const pw = (signupPw && signupPw.value) ? String(signupPw.value) : '';
+  const trades = selectedFromAvailable(signupSelectedTrades);
+  const name = fieldValue(signupName);
+  const phone = fieldValue(signupPhone);
+  const taxSame = !!(signupTaxSame && signupTaxSame.checked);
+  const taxEmail = taxSame ? email : fieldValue(signupTaxEmail);
+  const company = fieldValue(signupCompany);
+  const address = combineAddress(signupAddress, signupAddressDetail);
+  const bankAccount = fieldValue(signupBank);
+
+  if (!email) { setSignupMsg('로그인 이메일을 입력해 주세요.', 'err'); focusEl(signupEmail); return; }
+  if (!isEmail(email)) { setSignupMsg('로그인 이메일 형식이 맞지 않아요.', 'err'); focusEl(signupEmail); return; }
+  if (!pw) { setSignupMsg('비밀번호를 입력해 주세요.', 'err'); focusEl(signupPw); return; }
+  if (pw.length < 6) { setSignupMsg('비밀번호는 6자 이상이어야 해요.', 'err'); focusEl(signupPw); return; }
+  const tradeOptions = getTradeOptionList();
+  if (tradeOptions.length > 0 && trades.length === 0) {
+    setSignupMsg('내 시공 공정을 하나 이상 선택해 주세요.', 'err');
+    return;
+  }
+  if (!name) { setSignupMsg('이름을 입력해 주세요.', 'err'); focusEl(signupName); return; }
+  if (!phone) { setSignupMsg('전화번호를 입력해 주세요.', 'err'); focusEl(signupPhone); return; }
+  if (!taxEmail) { setSignupMsg('세금계산서 메일주소를 입력해 주세요.', 'err'); focusEl(signupTaxEmail); return; }
+  if (!isEmail(taxEmail)) { setSignupMsg('세금계산서 메일주소 형식이 맞지 않아요.', 'err'); focusEl(signupTaxEmail); return; }
+
+  signupBusy = true;
+  if (signupSubmitBtn) { signupSubmitBtn.disabled = true; signupSubmitBtn.textContent = '가입 중…'; }
+  setSignupMsg('회원가입 중이에요…', '');
+  // onAuthStateChanged가 users/{uid} 저장이 끝난 뒤에 상태를 읽도록 대기 연결
+  signupReadyPromise = new Promise((resolve) => { resolveSignupReady = resolve; });
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, pw);
+    const profileData = {
+      name,
+      phone,
+      email,
+      taxEmail,
+      company,
+      address,
+      bankAccount,
+      trades,
+      role: 'worker',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+    if (pendingInvite) {
+      profileData.ownerId = pendingInvite.ownerId;
+      profileData.inviteCode = pendingInvite.code;
+    }
+    try {
+      try { await updateProfile(cred.user, { displayName: name }); } catch (_) {}
+      await setDoc(doc(db, 'users', cred.user.uid), profileData);
+    } catch (writeErr) {
+      try { await signOut(auth); } catch (_) {}
+      throw writeErr;
+    }
+    if (pendingInvite) {
+      sessionStorage.removeItem(INVITE_KEY);
+      pendingInvite = null;
+    }
+    justSignedUp = true;
+    if (resolveSignupReady) resolveSignupReady();
+    signupReadyPromise = null;
+    resolveSignupReady = null;
+    resetSignupForm();
+    setWorkerTab('login');
+  } catch (err) {
+    if (resolveSignupReady) resolveSignupReady();
+    signupReadyPromise = null;
+    resolveSignupReady = null;
+    setSignupMsg(signupErrorText(err), 'err');
+  } finally {
+    signupBusy = false;
+    if (signupSubmitBtn) { signupSubmitBtn.disabled = false; signupSubmitBtn.textContent = '회원가입'; }
+  }
+}
+
+if (tabLogin) tabLogin.addEventListener('click', () => setWorkerTab('login'));
+if (tabSignup) tabSignup.addEventListener('click', () => setWorkerTab('signup'));
 if (loginBtn) {
   loginBtn.addEventListener('click', async () => {
     if (authState.user) {
@@ -256,11 +556,13 @@ if (loginBtn) {
       }
       return;
     }
-    openLoginSheet(pendingInvite ? '사장님 초대가 확인됐어요. 로그인하면 바로 연결돼요.' : '');
+    openLoginSheet(pendingInvite ? '사장님 초대가 확인됐어요. 로그인하면 바로 연결돼요.' : '', '', 'login');
   });
 }
 if (loginSubmitBtn) loginSubmitBtn.addEventListener('click', submitLogin);
 if (loginCloseBtn) loginCloseBtn.addEventListener('click', closeLoginSheet);
+if (signupSubmitBtn) signupSubmitBtn.addEventListener('click', submitSignup);
+if (signupCloseBtn) signupCloseBtn.addEventListener('click', closeLoginSheet);
 if (loginSheet) loginSheet.addEventListener('click', (e) => { if (e.target === loginSheet) closeLoginSheet(); });
 [loginEmail, loginPw].forEach((inp) => {
   if (!inp) return;
@@ -268,6 +570,242 @@ if (loginSheet) loginSheet.addEventListener('click', (e) => { if (e.target === l
     if (e.key === 'Enter') { e.preventDefault(); submitLogin(); }
   });
 });
+[signupEmail, signupPw, signupName, signupPhone, signupTaxEmail, signupCompany, signupBank].forEach((inp) => {
+  if (!inp) return;
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submitSignup(); }
+  });
+});
+
+// ── 카카오(다음) 주소 검색 ──
+const postcodeOverlay = document.getElementById('workerPostcodeOverlay');
+const postcodeEmbed = document.getElementById('workerPostcodeEmbed');
+const postcodeCloseBtn = document.getElementById('workerPostcodeCloseBtn');
+let postcodeDetailTarget = null;
+
+function openAddressSearch(targetInput, detailInput) {
+  if (!window.daum || !window.daum.Postcode || !postcodeOverlay || !postcodeEmbed) {
+    toast('주소 검색 창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    return;
+  }
+  postcodeDetailTarget = detailInput || null;
+  postcodeEmbed.innerHTML = '';
+  postcodeOverlay.classList.add('open');
+  try {
+    new window.daum.Postcode({
+      oncomplete(data) {
+        const road = data.roadAddress || data.jibunAddress || '';
+        const extra = data.buildingName ? ` (${data.buildingName})` : '';
+        if (targetInput) targetInput.value = road + extra;
+        postcodeOverlay.classList.remove('open');
+        focusEl(postcodeDetailTarget);
+      },
+      width: '100%',
+      height: '420px'
+    }).embed(postcodeEmbed);
+  } catch (_) {
+    postcodeOverlay.classList.remove('open');
+    toast('주소 검색 창을 열지 못했어요.');
+  }
+}
+if (postcodeCloseBtn) postcodeCloseBtn.addEventListener('click', () => postcodeOverlay && postcodeOverlay.classList.remove('open'));
+if (postcodeOverlay) postcodeOverlay.addEventListener('click', (e) => { if (e.target === postcodeOverlay) postcodeOverlay.classList.remove('open'); });
+if (signupAddress) signupAddress.addEventListener('click', () => openAddressSearch(signupAddress, signupAddressDetail));
+if (signupAddressBtn) signupAddressBtn.addEventListener('click', () => openAddressSearch(signupAddress, signupAddressDetail));
+const profAddressEl = document.getElementById('profAddress');
+const profAddressBtn = document.getElementById('profAddressBtn');
+const profAddressDetail = document.getElementById('profAddressDetail');
+if (profAddressEl) profAddressEl.addEventListener('click', () => openAddressSearch(profAddressEl, profAddressDetail));
+if (profAddressBtn) profAddressBtn.addEventListener('click', () => openAddressSearch(profAddressEl, profAddressDetail));
+
+// ── 설정 창(톱니바퀴) → 개인정보 수정 ──
+const profileSheet = document.getElementById('workerProfileSheet');
+const openProfileSheetBtn = document.getElementById('openProfileSheetBtn');
+const settingsNote = document.getElementById('settingsProfileNote');
+const settingsLoginBtn = document.getElementById('settingsLoginBtn');
+const profTradesEl = document.getElementById('profTrades');
+const profileCloseBtn = document.getElementById('workerProfileCloseBtn');
+const profileSaveBtn = document.getElementById('workerProfileSaveBtn');
+const profName = document.getElementById('profName');
+const profPhone = document.getElementById('profPhone');
+const profTaxEmail = document.getElementById('profTaxEmail');
+const profCompany = document.getElementById('profCompany');
+const profBank = document.getElementById('profBank');
+const themeSheetEl = document.getElementById('themeSheet');
+const gearBtn = document.getElementById('openThemeSheetBtn');
+
+function refreshSettingsProfileState() {
+  if (!window.__mmWorkerChipsReady) return;
+  const loggedIn = !!authState.user;
+  if (settingsNote) settingsNote.style.display = loggedIn ? 'none' : '';
+  if (settingsLoginBtn) settingsLoginBtn.style.display = loggedIn ? 'none' : '';
+}
+if (gearBtn) gearBtn.addEventListener('click', refreshSettingsProfileState);
+
+function captureProfileForm() {
+  return {
+    name: fieldValue(profName),
+    phone: fieldValue(profPhone),
+    taxEmail: fieldValue(profTaxEmail),
+    company: fieldValue(profCompany),
+    address: combineAddress(profAddressEl, profAddressDetail),
+    bankAccount: fieldValue(profBank),
+    trades: selectedFromAvailable(profileSelectedTrades)
+  };
+}
+function isProfileDirty() {
+  if (!profileSheet || !profileSheet.classList.contains('open')) return false;
+  return JSON.stringify(captureProfileForm()) !== initialProfileJson;
+}
+function fillProfileForm(p) {
+  if (profName) profName.value = p.name || '';
+  if (profPhone) profPhone.value = p.phone || '';
+  if (profTaxEmail) profTaxEmail.value = p.taxEmail || '';
+  if (profCompany) profCompany.value = p.company || '';
+  if (profAddressEl) profAddressEl.value = p.address || '';
+  if (profAddressDetail) profAddressDetail.value = '';
+  if (profBank) profBank.value = p.bankAccount || '';
+  profileSelectedTrades.clear();
+  const available = new Set(getTradeOptionList().map(t => t.name));
+  (Array.isArray(p.trades) ? p.trades : []).forEach((n) => {
+    if (typeof n === 'string' && available.has(n)) profileSelectedTrades.add(n);
+  });
+  renderTradeChips(profTradesEl, profileSelectedTrades);
+  initialProfileJson = JSON.stringify(captureProfileForm());
+}
+function openProfileSheet() {
+  if (!authState.user) {
+    toast('로그인 후 수정할 수 있어요.');
+    if (settingsNote) settingsNote.style.display = '';
+    if (settingsLoginBtn) settingsLoginBtn.style.display = '';
+    return false;
+  }
+  if (!profileSheet) return false;
+  const d = authState.profile || {};
+  fillProfileForm({
+    name: d.name || authState.name || '',
+    phone: d.phone || '',
+    taxEmail: d.taxEmail || (authState.user.email || ''),
+    company: d.company || '',
+    address: d.address || '',
+    bankAccount: d.bankAccount || '',
+    trades: Array.isArray(d.trades) ? d.trades : (authState.trades || [])
+  });
+  setProfileMsg('', '');
+  profileSheet.classList.add('open');
+  if (window.MM_LOCK_MODAL_BG) window.MM_LOCK_MODAL_BG();
+  return true;
+}
+function forceCloseProfileSheet() {
+  if (!profileSheet) return;
+  profileSheet.classList.remove('open');
+  initialProfileJson = '';
+  setProfileMsg('', '');
+  if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+}
+function attemptCloseProfileSheet() {
+  if (profileSheet && profileSheet.classList.contains('open') && isProfileDirty()) {
+    if (!window.confirm('변경한 내용이 저장되지 않았어요. 닫을까요?')) return;
+  }
+  forceCloseProfileSheet();
+}
+if (window.MM_REGISTER_MODAL_CLOSER) window.MM_REGISTER_MODAL_CLOSER('workerProfileSheet', attemptCloseProfileSheet);
+
+async function saveProfile() {
+  if (profileBusy || !authState.user) return;
+  if (!profileSheet || !profileSheet.classList.contains('open')) return;
+  const f = captureProfileForm();
+  if (JSON.stringify(f) === initialProfileJson) {
+    toast('바뀐 내용이 없어요.');
+    forceCloseProfileSheet();
+    return;
+  }
+  if (!f.name) { setProfileMsg('이름을 입력해 주세요.', 'err'); focusEl(profName); return; }
+  if (!f.phone) { setProfileMsg('전화번호를 입력해 주세요.', 'err'); focusEl(profPhone); return; }
+  if (!f.taxEmail) { setProfileMsg('세금계산서 메일주소를 입력해 주세요.', 'err'); focusEl(profTaxEmail); return; }
+  if (!isEmail(f.taxEmail)) { setProfileMsg('세금계산서 메일주소 형식이 맞지 않아요.', 'err'); focusEl(profTaxEmail); return; }
+  const tradeOptions = getTradeOptionList();
+  if (tradeOptions.length > 0 && f.trades.length === 0) {
+    setProfileMsg('내 시공 공정을 하나 이상 선택해 주세요.', 'err');
+    return;
+  }
+  if (!window.confirm('변경된 개인정보를 저장할까요?')) return;
+  profileBusy = true;
+  if (profileSaveBtn) { profileSaveBtn.disabled = true; profileSaveBtn.textContent = '저장 중…'; }
+  setProfileMsg('저장하는 중이에요…', '');
+  try {
+    const uid = authState.user.uid;
+    await setDoc(doc(db, 'users', uid), {
+      name: f.name,
+      phone: f.phone,
+      taxEmail: f.taxEmail,
+      company: f.company,
+      address: f.address,
+      bankAccount: f.bankAccount,
+      trades: f.trades,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    try {
+      if (authState.user.displayName !== f.name) await updateProfile(authState.user, { displayName: f.name });
+    } catch (_) {}
+    authState.name = f.name;
+    authState.trades = f.trades.slice();
+    authState.profile = {
+      ...(authState.profile || {}),
+      name: f.name, phone: f.phone, taxEmail: f.taxEmail, company: f.company,
+      address: f.address, bankAccount: f.bankAccount, trades: f.trades.slice()
+    };
+    applyWorkerTrades();
+    updateLoginButton();
+    profileBusy = false;
+    if (profileSaveBtn) { profileSaveBtn.disabled = false; profileSaveBtn.textContent = '저장'; }
+    forceCloseProfileSheet();
+    toast('개인정보를 저장했어요.');
+  } catch (err) {
+    profileBusy = false;
+    if (profileSaveBtn) { profileSaveBtn.disabled = false; profileSaveBtn.textContent = '저장'; }
+    setProfileMsg('저장에 실패했어요. 잠시 뒤 다시 시도해 주세요.', 'err');
+  }
+}
+
+if (openProfileSheetBtn) {
+  openProfileSheetBtn.addEventListener('click', () => {
+    if (!authState.user) {
+      toast('로그인 후 수정할 수 있어요.');
+      if (settingsNote) settingsNote.style.display = '';
+      if (settingsLoginBtn) settingsLoginBtn.style.display = '';
+      return;
+    }
+    if (openProfileSheet()) {
+      if (themeSheetEl) themeSheetEl.classList.remove('open');
+      if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+    }
+  });
+}
+if (settingsLoginBtn) {
+  settingsLoginBtn.addEventListener('click', () => {
+    if (themeSheetEl) themeSheetEl.classList.remove('open');
+    if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+    openLoginSheet('', '', 'login');
+  });
+}
+if (profileCloseBtn) profileCloseBtn.addEventListener('click', attemptCloseProfileSheet);
+if (profileSaveBtn) profileSaveBtn.addEventListener('click', saveProfile);
+if (profileSheet) profileSheet.addEventListener('click', (e) => { if (e.target === profileSheet) attemptCloseProfileSheet(); });
+[profName, profPhone, profTaxEmail, profCompany, profBank, profAddressDetail].forEach((inp) => {
+  if (!inp) return;
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); saveProfile(); }
+  });
+});
+[profName, profPhone, profTaxEmail, profCompany, profBank, profAddressDetail].forEach((inp) => {
+  if (!inp) return;
+  inp.addEventListener('input', () => setProfileMsg('', ''));
+});
+
+window.__mmWorkerChipsReady = true;
+renderTradeChips(signupTradesEl, signupSelectedTrades);
+refreshSettingsProfileState();
 
 // 간단한 하단 배너(초대 링크로 왔을 때만 표시) — 로그인 후에는 상단바 버튼이 상태를 보여 준다
 const bar = document.createElement('div');
@@ -303,7 +841,7 @@ function hideBar() { bar.style.display = 'none'; }
       pendingInvite = { code, ownerId: snap.data().ownerId };
       if (!auth.currentUser) {
         showBar('사장님 초대가 확인됐어요! 로그인해서 연결할까요?', '연결하기', () => {
-          openLoginSheet('사장님 초대가 확인됐어요. 로그인하면 바로 연결돼요.');
+          openLoginSheet('사장님 초대가 확인됐어요. 로그인하면 바로 연결돼요.', '', 'login');
         });
       }
     }
@@ -317,39 +855,52 @@ onAuthStateChanged(auth, async (user) => {
     authState.role = '';
     authState.ownerId = null;
     authState.connected = false;
+    authState.trades = [];
+    authState.profile = null;
+    applyWorkerTrades();
+    forceCloseProfileSheet();
     startSync(null);
     updateLoginButton();
     return;
   }
+  // 회원가입 직후엔 users/{uid} 저장이 끝날 때까지 잠깐 기다린다
+  if (signupReadyPromise) { try { await signupReadyPromise; } catch (_) {} }
   authState.user = user;
   authState.name = user.displayName || '';
   authState.role = '';
   authState.ownerId = null;
   authState.connected = false;
+  authState.trades = [];
+  authState.profile = null;
   let ownerId = null;
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
       const d = snap.data() || {};
+      authState.profile = d;
       if (d.name) authState.name = d.name;
       authState.role = d.role || '';
+      if (Array.isArray(d.trades)) authState.trades = d.trades.filter(n => typeof n === 'string' && n);
       ownerId = d.ownerId || (d.role === 'owner' ? user.uid : null);
     }
   } catch (_) {}
   if (!ownerId && pendingInvite && pendingInvite.ownerId) {
     ownerId = pendingInvite.ownerId;
+    const invName = authState.name || (user.email || '').split('@')[0];
     try {
       await setDoc(doc(db, 'users', user.uid), {
         ownerId,
         inviteCode: pendingInvite.code,
         role: 'worker',
-        name: authState.name || (user.email || '').split('@')[0],
+        name: invName,
         email: user.email || ''
       }, { merge: true });
+      authState.profile = { ...(authState.profile || {}), ownerId, inviteCode: pendingInvite.code, role: 'worker', name: invName, email: user.email || '' };
       sessionStorage.removeItem(INVITE_KEY);
     } catch (_) {}
   }
   if (!authState.name) authState.name = (user.email || '').split('@')[0];
+  applyWorkerTrades();
   if (ownerId) {
     authState.ownerId = ownerId;
     authState.connected = true;
@@ -360,8 +911,13 @@ onAuthStateChanged(auth, async (user) => {
     toast('사장님 일정표와 실시간 연결됐어요.');
   } else {
     updateLoginButton();
-    if (loginSheet && loginSheet.classList.contains('open')) {
+    if (justSignedUp) {
+      closeLoginSheet();
+      hideBar();
+      toast('회원가입이 완료됐어요. 사장님 초대 링크로 연결하면 일정표가 열려요.');
+    } else if (loginSheet && loginSheet.classList.contains('open')) {
       setLoginMsg('로그인은 됐지만 연결된 사장님 정보가 없어요. 초대 링크로 다시 들어와 주세요.', 'err');
     }
   }
+  justSignedUp = false;
 });
