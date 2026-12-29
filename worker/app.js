@@ -970,6 +970,13 @@
   function claimStatusBadge(paid) {
     return paid ? { cls: 'paid', text: '지급 완료' } : { cls: 'billed', text: '청구 중 (지급 대기)' };
   }
+  // 지급 완료(bill_claim_paid:<claimId> === '1')된 청구는 수정·삭제를 막는다.
+  // 화면 잠금은 submitClaim의 저장 시점 가드와 함께 두 겹으로 동작한다(개발자도구 우회 방지).
+  const CLAIM_LOCK_STATE_TEXT = '지급 완료 · 수정 불가';
+  const CLAIM_LOCK_NOTE = '지급 완료된 청구는 수정·삭제할 수 없어요. 정정이 필요하면 관리자에게 요청해 주세요.';
+  function isClaimPaidNow(claimId) {
+    return !!claimId && localStorage.getItem('bill_claim_paid:' + claimId) === '1';
+  }
 
   function renderJobCard(j, allowClaim) {
     const cs = getClaimState(j);
@@ -1703,11 +1710,25 @@
     el.textContent = won(total);
   }
 
+  function isMemberRowLocked(r) {
+    return !!(r && (r.paid || isClaimPaidNow(r.claimId)));
+  }
   function bindMemberRowEvents() {
     claimMemberRows.forEach((r, i) => {
+      if (isMemberRowLocked(r)) {
+        // 지급 완료된 팀원 행: 입력칸 비활성·읽기 전용, 삭제 버튼 없음, 입력 이벤트도 붙이지 않는다.
+        r.paid = true;
+        ['memName_', 'memDays_', 'memAmount_', 'memBank_', 'memNote_'].forEach(p => {
+          const el = document.getElementById(p + i);
+          if (el) { el.disabled = true; el.readOnly = true; }
+        });
+        return;
+      }
       const bind = (id, field) => {
         const el = document.getElementById(id);
         if (!el) return;
+        el.disabled = false;
+        el.readOnly = false;
         el.oninput = () => { r[field] = String(el.value || ''); updateClaimTotal(); };
       };
       bind('memName_' + i, 'name');
@@ -1720,38 +1741,58 @@
     });
   }
 
+  // 본인 청구 입력칸 잠금/해제 (지급 완료 본인 건은 수정 불가)
+  function setSelfClaimLock(locked) {
+    ['clName', 'clDays', 'clAmount', 'clBank', 'clNote'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = !!locked;
+      el.readOnly = !!locked;
+      try { if (el.classList) el.classList.toggle('is-locked', !!locked); } catch (_) {}
+    });
+    const note = document.getElementById('clSelfLockNote');
+    if (note) {
+      note.hidden = !locked;
+      note.textContent = locked ? CLAIM_LOCK_NOTE : '';
+    }
+  }
+
   function renderMemberRows() {
     const host = document.getElementById('memberRows');
     if (!host) return;
     host.innerHTML = claimMemberRows.map((r, i) => {
-      const stateText = r.claimId ? (r.paid ? '지급 완료' : '청구 중 (지급 대기)') : '';
-      return `<div class="claim-block claim-member-block" data-member-idx="${i}">
+      const locked = isMemberRowLocked(r);
+      if (locked) r.paid = true;
+      const stateText = r.claimId ? (locked ? CLAIM_LOCK_STATE_TEXT : '청구 중 (지급 대기)') : '';
+      const lockAttr = locked ? ' disabled readonly' : '';
+      return `<div class="claim-block claim-member-block${locked ? ' is-locked' : ''}" data-member-idx="${i}" data-locked="${locked ? '1' : '0'}">
         <div class="claim-block-head">
           <span class="claim-block-title">팀원 ${i + 1}</span>
           <span class="claim-row-state">${esc(stateText)}</span>
-          <button class="claim-row-remove" id="memRemove_${i}" type="button" aria-label="팀원 ${i + 1} 삭제">삭제</button>
+          ${locked ? '' : `<button class="claim-row-remove" id="memRemove_${i}" type="button" aria-label="팀원 ${i + 1} 삭제">삭제</button>`}
         </div>
+        ${locked ? `<p class="claim-lock-note">${esc(CLAIM_LOCK_NOTE)}</p>` : ''}
         <div class="field">
           <label for="memName_${i}">이름</label>
-          <input class="input-field" id="memName_${i}" type="text" value="${esc(r.name)}" placeholder="팀원 이름">
+          <input class="input-field${locked ? ' is-locked' : ''}" id="memName_${i}" type="text" value="${esc(r.name)}" placeholder="팀원 이름"${lockAttr}>
         </div>
         <div class="field-2">
           <div class="field">
             <label for="memDays_${i}">일수</label>
-            <input class="input-field" id="memDays_${i}" type="number" min="0" step="0.5" value="${esc(r.days)}" placeholder="예: 2">
+            <input class="input-field${locked ? ' is-locked' : ''}" id="memDays_${i}" type="number" min="0" step="0.5" value="${esc(r.days)}" placeholder="예: 2"${lockAttr}>
           </div>
           <div class="field">
             <label for="memAmount_${i}">청구 금액(원)</label>
-            <input class="input-field" id="memAmount_${i}" type="number" min="0" step="10000" value="${esc(r.amount)}" placeholder="예: 240,000">
+            <input class="input-field${locked ? ' is-locked' : ''}" id="memAmount_${i}" type="number" min="0" step="10000" value="${esc(r.amount)}" placeholder="예: 240,000"${lockAttr}>
           </div>
         </div>
         <div class="field">
           <label for="memBank_${i}">입금 계좌 <span class="opt">선택</span></label>
-          <input class="input-field" id="memBank_${i}" type="text" value="${esc(r.bank)}" placeholder="팀원 본인 계좌 (선택)">
+          <input class="input-field${locked ? ' is-locked' : ''}" id="memBank_${i}" type="text" value="${esc(r.bank)}" placeholder="팀원 본인 계좌 (선택)"${lockAttr}>
         </div>
         <div class="field">
           <label for="memNote_${i}">메모 <span class="opt">선택</span></label>
-          <input class="input-field" id="memNote_${i}" type="text" value="${esc(r.note)}" placeholder="예: 추가 자재비, 주차비, 특이사항">
+          <input class="input-field${locked ? ' is-locked' : ''}" id="memNote_${i}" type="text" value="${esc(r.note)}" placeholder="예: 추가 자재비, 주차비, 특이사항"${lockAttr}>
         </div>
       </div>`;
     }).join('');
@@ -1773,6 +1814,11 @@
 
   function removeMemberRow(idx) {
     if (idx < 0 || idx >= claimMemberRows.length) return;
+    // 지급 완료된 팀원 청구는 삭제할 수 없다(저장 시점 가드에서도 한 번 더 막는다).
+    if (isMemberRowLocked(claimMemberRows[idx])) {
+      showToast('지급 완료된 청구는 삭제할 수 없어요. 정정이 필요하면 관리자에게 요청해 주세요.');
+      return;
+    }
     const removed = claimMemberRows.splice(idx, 1)[0];
     if (removed && removed.claimId) {
       removedMemberClaimIds.push(removed.claimId);
@@ -1824,8 +1870,10 @@
     bankEl.value = self ? String(self.bankAccount || '') : myBank;
     bankEl.placeholder = myBank ? myBank : '예: 기업 000-000000-00-000 홍길동';
     document.getElementById('clNote').value = self ? self.note : '';
+    const selfPaid = !!(self && self.paid);
+    setSelfClaimLock(selfPaid);
     const selfState = document.getElementById('clSelfState');
-    if (selfState) selfState.textContent = self ? claimStatusBadge(self.paid).text : '';
+    if (selfState) selfState.textContent = self ? (selfPaid ? CLAIM_LOCK_STATE_TEXT : claimStatusBadge(false).text) : '';
 
     // 이미 올린 팀원 청구들을 각각 자기 키·이름·금액 그대로 불러온다.
     claimMemberRows = cs.members.map(m => ({
@@ -1870,12 +1918,24 @@
     const selfBank = String(document.getElementById('clBank').value || '').trim();
     const selfNote = String(document.getElementById('clNote').value || '').trim();
 
-    // 본인 청구: 기존 청구가 있거나 값을 하나라도 넣었으면 검증한다.
-    const selfTouched = !!cs.self || selfDays > 0 || selfAmount > 0 || !!selfNote;
-    if (selfTouched) {
+    // 지급 완료된 기존 건은 저장 시점에 localStorage의 bill_claim_paid:<claimId>를 다시 확인해
+    // 입력값이 달라졌거나 행이 빠졌어도 payload 갱신·삭제·bill_claim_paid 변경을 절대 하지 않는다.
+    const blockedPaidIds = [];
+    const markBlockedPaid = id => { if (id && blockedPaidIds.indexOf(id) < 0) blockedPaidIds.push(id); };
+
+    // 본인 청구: 지급 완료면 무시·보존. 기존 청구가 있거나 값을 하나라도 넣었으면 검증한다.
+    const selfLockedPaid = !!(cs.self && isClaimPaidNow(cs.self.claimId));
+    const selfTouchedRaw = !!cs.self || selfDays > 0 || selfAmount > 0 || !!selfNote;
+    if (selfLockedPaid) {
+      const ex = cs.self;
+      if (ex.workerName !== selfName || ex.days !== selfDays || ex.amount !== selfAmount || ex.bankAccount !== selfBank || ex.note !== selfNote) {
+        markBlockedPaid(ex.claimId);
+      }
+    } else if (selfTouchedRaw) {
       if (!(selfDays > 0)) { showToast('실제 일한 일수를 입력해 주세요.'); try { document.getElementById('clDays').focus(); } catch (_) {} return; }
       if (!(selfAmount > 0)) { showToast('청구 금액을 입력해 주세요.'); try { document.getElementById('clAmount').focus(); } catch (_) {} return; }
     }
+    const selfTouched = !selfLockedPaid && selfTouchedRaw;
 
     // 팀원 청구: 행마다 이름·일수·금액을 따로 검증한다.
     const memberInputs = [];
@@ -1886,6 +1946,15 @@
       const amount = Number(r.amount) || 0;
       const bank = String(r.bank || '').trim();
       const note = String(r.note || '').trim();
+      const existingRow = r.claimId ? findClaimEntryById(cs.entries, r.claimId) : null;
+      if (existingRow && isClaimPaidNow(existingRow.claimId)) {
+        // 지급 완료 팀원 행: 값이 달라졌어도 저장하지 않고 원본을 보존한다.
+        r.paid = true;
+        if (existingRow.workerName !== name || existingRow.days !== days || existingRow.amount !== amount || existingRow.bankAccount !== bank || existingRow.note !== note) {
+          markBlockedPaid(existingRow.claimId);
+        }
+        continue;
+      }
       const blank = !r.claimId && !name && !days && !amount && !bank && !note;
       if (blank) continue; // 추가만 하고 아무것도 안 넣은 빈 행은 건너뛴다
       if (!name) { showToast('팀원 이름을 입력해 주세요.'); try { document.getElementById('memName_' + i).focus(); } catch (_) {} return; }
@@ -1893,8 +1962,13 @@
       if (!(amount > 0)) { showToast('팀원의 청구 금액을 입력해 주세요.'); try { document.getElementById('memAmount_' + i).focus(); } catch (_) {} return; }
       memberInputs.push({ row: r, name, days, amount, bank, note });
     }
+    // 지급 완료된 팀원 청구가 행 목록에서 빠진 채 제출돼도 삭제하지 않고 보존한다.
+    cs.members.forEach(e => {
+      if (!isClaimPaidNow(e.claimId)) return;
+      if (!claimMemberRows.some(r => r.claimId === e.claimId)) markBlockedPaid(e.claimId);
+    });
 
-    if (!selfTouched && !memberInputs.length && !removedMemberClaimIds.length) {
+    if (!selfTouched && !memberInputs.length && !removedMemberClaimIds.length && !blockedPaidIds.length) {
       showToast('청구할 내용을 입력해 주세요.');
       return;
     }
@@ -1923,28 +1997,32 @@
     // 1) 본인 청구: 기존과 같은 키(worker_claim:wc_<jobId>__<workerKey>, 옛 형식은 옛 키 그대로)로 저장
     if (selfTouched) {
       const existing = cs.self;
-      const changed = !existing
-        || existing.workerName !== selfName
-        || existing.days !== selfDays
-        || existing.amount !== selfAmount
-        || existing.bankAccount !== selfBank
-        || existing.note !== selfNote;
-      if (changed) {
-        const claimId = existing ? existing.claimId : makeClaimId(j.id, workerKey);
-        const payload = {
-          ...basePayload,
-          id: claimId,
-          workerName: selfName,
-          bankAccount: selfBank,
-          days: selfDays,
-          amount: selfAmount,
-          note: selfNote,
-          claimKind: 'self',
-          isTeamMember: false
-        };
-        localStorage.setItem('worker_claim:' + claimId, JSON.stringify(payload));
-        savedCount++;
-        savedTotal += selfAmount;
+      if (existing && isClaimPaidNow(existing.claimId)) {
+        markBlockedPaid(existing.claimId); // 지급 완료 본인 건은 절대 덮어쓰지 않는다
+      } else {
+        const changed = !existing
+          || existing.workerName !== selfName
+          || existing.days !== selfDays
+          || existing.amount !== selfAmount
+          || existing.bankAccount !== selfBank
+          || existing.note !== selfNote;
+        if (changed) {
+          const claimId = existing ? existing.claimId : makeClaimId(j.id, workerKey);
+          const payload = {
+            ...basePayload,
+            id: claimId,
+            workerName: selfName,
+            bankAccount: selfBank,
+            days: selfDays,
+            amount: selfAmount,
+            note: selfNote,
+            claimKind: 'self',
+            isTeamMember: false
+          };
+          localStorage.setItem('worker_claim:' + claimId, JSON.stringify(payload));
+          savedCount++;
+          savedTotal += selfAmount;
+        }
       }
     }
 
@@ -1952,6 +2030,7 @@
     memberInputs.forEach(m => {
       const r = m.row;
       const existing = r.claimId ? findClaimEntryById(cs.entries, r.claimId) : null;
+      if (existing && isClaimPaidNow(existing.claimId)) { markBlockedPaid(existing.claimId); return; } // 지급 완료 팀원 건은 절대 덮어쓰지 않는다
       const changed = !existing
         || existing.workerName !== m.name
         || existing.days !== m.days
@@ -1981,23 +2060,33 @@
     });
 
     // 3) 팀원 행에서 삭제한 기존 팀원 청구는 저장할 때 함께 지운다(본인 청구 키는 절대 지우지 않는다).
+    //    지급 완료된 청구는 삭제하지 않고 보존하며 안내한다.
     let removedCount = 0;
     removedMemberClaimIds.forEach(id => {
       if (!isMemberClaimId(id)) return;
+      if (isClaimPaidNow(id)) { markBlockedPaid(id); return; }
       if (localStorage.getItem('worker_claim:' + id) !== null) removedCount++;
       localStorage.removeItem('worker_claim:' + id);
-      localStorage.removeItem('bill_claim_paid:' + id);
+      if (localStorage.getItem('bill_claim_paid:' + id) !== null) localStorage.removeItem('bill_claim_paid:' + id);
     });
 
+    const blockedPaidCount = blockedPaidIds.length;
+    const blockedMsg = blockedPaidCount
+      ? ` 지급 완료된 청구 ${blockedPaidCount}건은 수정·삭제할 수 없어 원래대로 두었어요. 정정은 관리자에게 요청해 주세요.`
+      : '';
     if (!savedCount && !removedCount) {
+      if (blockedPaidCount) {
+        showToast('지급 완료된 청구는 수정·삭제할 수 없어요. 정정이 필요하면 관리자에게 요청해 주세요.');
+        return;
+      }
       showToast('변경된 청구 내용이 없어요.');
       return;
     }
     closeClaimSheet();
     if (savedCount > 1 || removedCount > 0) {
-      showToast(`청구 ${savedCount}건(합계 ${won(savedTotal)})을 보냈어요.` + (removedCount ? ` 팀원 청구 ${removedCount}건을 삭제했어요.` : ''));
+      showToast(`청구 ${savedCount}건(합계 ${won(savedTotal)})을 보냈어요.` + (removedCount ? ` 팀원 청구 ${removedCount}건을 삭제했어요.` : '') + blockedMsg);
     } else {
-      showToast('비용 청구 요청을 보냈어요.');
+      showToast('비용 청구 요청을 보냈어요.' + blockedMsg);
     }
     render();
   });

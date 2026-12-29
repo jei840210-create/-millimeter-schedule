@@ -1157,6 +1157,25 @@ html[data-theme="white"] #workerMapCarNaviBtn [fill="#141414"] { fill: #FFFFFF; 
   -webkit-tap-highlight-color: transparent;
 }
 .claim-row-remove:active { background: var(--t-del-active-bg); color: var(--t-del-active-fg); }
+/* 지급 완료된 청구 건: 입력칸 비활성·수정 불가 안내 */
+.claim-lock-note {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--t-quiet-68);
+}
+.claim-block.is-locked .input-field,
+.claim-block.is-locked .textarea-field {
+  opacity: .7;
+  cursor: not-allowed;
+}
+.input-field:disabled,
+.textarea-field:disabled {
+  -webkit-text-fill-color: var(--t-quiet-68);
+  opacity: .7;
+  cursor: not-allowed;
+}
 .claim-member-rows { display: flex; flex-direction: column; gap: 10px; }
 .claim-total-row {
   display: flex;
