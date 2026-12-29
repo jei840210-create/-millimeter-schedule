@@ -1833,3 +1833,25 @@ html[data-theme="white"] .job-box .badge:not(.confirm):not(.done):not(.billed):n
   max-height: 62vh;
   background: #FFFFFF;
 }
+
+/* ===== 비로그인(예시 모드) 안내 배너: 다크·화이트 테마 모두 자연스럽게 ===== */
+.example-banner {
+  display: none;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid #F5B84D;
+  background: #FFF6E0;
+  color: #7A4100;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+.example-banner.is-on { display: block; }
+:root[data-theme="black"] .example-banner {
+  border-color: rgba(245, 184, 77, 0.62);
+  background: rgba(245, 184, 77, 0.14);
+  color: #FFD58A;
+}

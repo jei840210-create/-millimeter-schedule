@@ -3,8 +3,8 @@
   "short_name": "시공팀",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2563EB",
+  "background_color": "#141414",
+  "theme_color": "#141414",
   "icons": [
     {
       "src": "ci-logo.png",

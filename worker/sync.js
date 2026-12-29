@@ -31,11 +31,16 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const INVITE_KEY = 'mm_worker_pending_invite';
-// worker_claim: (시공팀이 보낸 비용 청구) · bill_claim_paid: (사장님 지급 상태)를 메인 앱과 함께 동기화한다.
+// worker_claim: (시공팀이 보낸 비용 청구) · bill_claim_paid: (사장님 지급 상태) · wjob: (작업자 공정 상태)를
+// 메인 앱과 함께 동기화한다. 메인 auth.js · backup.js의 키 목록과 항상 같게 유지한다.
 const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
-  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|staff_profile|worker_claim|worker_|claim)/.test(k);
+  /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile|wjob):/.test(k) ||
+  /^(worker_|claim)/.test(k);
 
 const origSetItem = localStorage.setItem.bind(localStorage);
+const origRemoveItem = localStorage.removeItem.bind(localStorage);
+const pendingDeletes = new Set();
+let lastSyncErrorAt = 0;
 
 let pendingInvite = null;
 let activeOwnerId = null;
@@ -59,25 +64,61 @@ function readKv() {
   return out;
 }
 
+function syncErrorText(err) {
+  const code = (err && err.code) || '';
+  if (code === 'permission-denied') return '권한 문제로 저장하지 못했어요. 로그인 상태를 확인해 주세요.';
+  if (code === 'resource-exhausted') return '저장 용량이 가득 차 저장하지 못했어요.';
+  if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'failed-precondition') return '인터넷 연결이 끊겨 저장을 기다리는 중이에요. 연결되면 자동 저장돼요.';
+  return '저장에 실패했어요. 인터넷 연결을 확인해 주세요.';
+}
+function notifySyncError(err) {
+  const now = Date.now();
+  if (now - lastSyncErrorAt < 12000) return;
+  lastSyncErrorAt = now;
+  toast(syncErrorText(err));
+}
+// 삭제한 키는 kv에 null(tombstone)로 남겨 merge:true에서도 옛 값이 되살아나지 않게 한다.
+async function flushPush() {
+  if (!activeOwnerId || applyingRemote) return true;
+  if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+  const kv = readKv();
+  const deleted = Array.from(pendingDeletes).filter(k => localStorage.getItem(k) === null);
+  deleted.forEach(k => { kv[k] = null; });
+  try {
+    await setDoc(doc(db, 'workspaces', activeOwnerId, 'data', 'main'), {
+      kv,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    deleted.forEach(k => pendingDeletes.delete(k));
+    return true;
+  } catch (err) {
+    notifySyncError(err);
+    throw err;
+  }
+}
+window.MM_FLUSH_SYNC = async () => {
+  try { return await flushPush(); } catch (_) { return false; }
+};
 function schedulePush() {
   if (!activeOwnerId || applyingRemote) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(async () => {
-    try {
-      await setDoc(doc(db, 'workspaces', activeOwnerId, 'data', 'main'), {
-        kv: readKv(),
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-    } catch (_) {}
+    pushTimer = null;
+    try { await flushPush(); } catch (_) {}
   }, 500);
 }
 localStorage.setItem = function(k, v) {
   origSetItem(k, v);
-  if (isSyncKey(k)) schedulePush();
+  if (isSyncKey(k)) { pendingDeletes.delete(k); schedulePush(); }
+};
+localStorage.removeItem = function(k) {
+  origRemoveItem(k);
+  if (isSyncKey(k)) { pendingDeletes.add(k); schedulePush(); }
 };
 
 function startSync(ownerId) {
   if (unsubWorkspace) { try { unsubWorkspace(); } catch (_) {} unsubWorkspace = null; }
+  pendingDeletes.clear();
   activeOwnerId = ownerId || null;
   if (!ownerId) return;
   unsubWorkspace = onSnapshot(doc(db, 'workspaces', ownerId, 'data', 'main'), (snap) => {
@@ -87,7 +128,17 @@ function startSync(ownerId) {
     applyingRemote = true;
     try {
       Object.entries(remote).forEach(([k, v]) => {
-        if (isSyncKey(k) && typeof v === 'string' && localStorage.getItem(k) !== v) {
+        if (!isSyncKey(k)) return;
+        if (v === null) {
+          // 사장님 앱 등 다른 기기에서 삭제된 키: 로컬에서도 제거해 부활을 막는다.
+          if (localStorage.getItem(k) !== null) { origRemoveItem(k); changed = true; }
+          pendingDeletes.delete(k);
+          return;
+        }
+        if (typeof v !== 'string') return;
+        // 아직 서버에 올리지 못한 이 기기의 삭제는 되살리지 않는다.
+        if (pendingDeletes.has(k)) return;
+        if (localStorage.getItem(k) !== v) {
           origSetItem(k, v);
           changed = true;
         }
@@ -207,6 +258,7 @@ function publishWorkerProfile() {
 function applyWorkerTrades() {
   const list = Array.isArray(authState.trades) ? authState.trades.filter(n => typeof n === 'string' && n) : [];
   window.MM_WORKER_TRADES = (authState.user && list.length) ? list.slice() : null;
+  window.MM_WORKER_CONNECTED = !!(authState.user && authState.connected);
   publishWorkerProfile();
   updateWorkerBrandSub();
   try { window.dispatchEvent(new Event('storage')); } catch (_) {}
@@ -440,7 +492,9 @@ async function submitLogin() {
     // onAuthStateChanged에서 연결·버튼 표시·창 닫기를 처리한다
   } catch (err) {
     const code = err && err.code;
-    const canCreateForInvite = pendingInvite && (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/wrong-password');
+    // 초대 링크로 처음 온 경우에만 계정을 새로 만든다. 이미 있는 계정의 비밀번호 오류
+    // (auth/wrong-password · auth/invalid-credential)에는 절대 자동 가입하지 않는다.
+    const canCreateForInvite = pendingInvite && code === 'auth/user-not-found';
     if (canCreateForInvite) {
       try {
         const name = email.split('@')[0];
@@ -461,6 +515,8 @@ async function submitLogin() {
       } catch (e2) {
         setLoginMsg(loginErrorText(e2), 'err');
       }
+    } else if (pendingInvite && (code === 'auth/wrong-password' || code === 'auth/invalid-credential')) {
+      setLoginMsg('이메일 또는 비밀번호가 맞지 않아요. 처음이면 [회원가입] 탭에서 가입해 주세요.', 'err');
     } else {
       setLoginMsg(loginErrorText(err), 'err');
     }
@@ -934,10 +990,12 @@ onAuthStateChanged(auth, async (user) => {
   if (ownerId) {
     authState.ownerId = ownerId;
     authState.connected = true;
+    window.MM_WORKER_CONNECTED = true;
     startSync(ownerId);
     hideBar();
     closeLoginSheet();
     updateLoginButton();
+    try { window.dispatchEvent(new Event('storage')); } catch (_) {}
     toast('사장님 일정표와 실시간 연결됐어요.');
   } else {
     updateLoginButton();

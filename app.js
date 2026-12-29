@@ -305,7 +305,71 @@
     } catch { return []; }
   }
 
+  // ── 시공팀 앱의 공정 상태(wjob:<jobId>)를 메인 앱 공정에 바로 반영 ──
+  // worker/app.js의 BASE_JOBS id(기본 5개 현장)와 sync:<siteId>:<tag> 일감 id를 메인 공정에 연결한다.
+  const WORKER_BASE_JOB_MAP = {
+    'wooji-ilsan-2611': { '전기': 'j-ilsan-elec', '전기조명': 'j-ilsan-light' },
+    'wooji-baekseok-2611': { '전기': 'j-baekseok-elec', '전기조명': 'j-baekseok-light' },
+    'wooji-jeongbal-2611': { '전기': 'j-jeongbal-elec', '전기조명': 'j-jeongbal-light' },
+    'wooji-tanhyeon-2611': { '전기': 'j-tanhyeon-elec', '전기조명': 'j-tanhyeon-light' },
+    'wooji-paju-2611': { '전기': 'j-paju-elec', '전기조명': 'j-paju-light' }
+  };
+  function readWorkerJobPatches() {
+    const map = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf('wjob:') !== 0) continue;
+      try {
+        const p = JSON.parse(localStorage.getItem(k) || 'null');
+        if (p && typeof p === 'object') map[k.slice(5)] = p;
+      } catch (_) {}
+    }
+    return map;
+  }
+  function workerJobIdsForStep(siteId, st, idx, baseCount) {
+    const ids = [];
+    const m = WORKER_BASE_JOB_MAP[siteId];
+    if (m && st && st.trade && m[st.trade]) ids.push(m[st.trade]);
+    let tag;
+    if (st && st.cid) tag = st.cid;
+    else if (idx >= baseCount) tag = 'c' + (idx - baseCount);
+    else tag = idx;
+    ids.push('sync:' + siteId + ':' + tag);
+    return ids;
+  }
+  function applyWorkerJobPatch(siteId, st, idx, baseCount, patches) {
+    const ids = workerJobIdsForStep(siteId, st, idx, baseCount);
+    let jobId = null;
+    for (let i = 0; i < ids.length; i++) {
+      if (patches[ids[i]]) { jobId = ids[i]; break; }
+    }
+    if (!jobId) return;
+    const patch = patches[jobId];
+    st._workerJobId = jobId;
+    if (!patch.status) return;
+    const pTs = Number(patch.updatedAt) || 0;
+    const sTs = Number(st.updatedAt) || 0;
+    st.workerStatus = patch.status;
+    // 시공팀 체크가 메인 앱 자체 수정보다 최신이거나, 메인 쪽 수정 시각이 없으면 시공팀 상태를 그대로 보여 준다.
+    if (!sTs || pTs > sTs) {
+      st.status = patch.status;
+      st.workerSynced = true;
+    }
+  }
+  // 메인 앱에서 공정 상태를 바꾸면, 시공팀 앱이 이미 쓰고 있는 같은 일감(wjob:)에도 반영해 서로 어긋나지 않게 한다.
+  function mirrorStatusToWorkerJob(jobId, status) {
+    if (!jobId) return;
+    const key = 'wjob:' + jobId;
+    const raw = localStorage.getItem(key);
+    if (raw === null) return;
+    try {
+      const prev = JSON.parse(raw) || {};
+      localStorage.setItem(key, JSON.stringify({ ...prev, status, updatedAt: Date.now() }));
+    } catch (_) {}
+  }
+
   function getAllSites() {
+    const workerPatches = readWorkerJobPatches();
     return [...getCustomSites(), ...BASE_SITES]
       .filter(site => localStorage.getItem('canceled:' + site.id) !== '1')
       .map(site => {
@@ -330,6 +394,7 @@
         if (cRaw) customSteps = JSON.parse(cRaw);
       } catch {}
       merged.steps = [...baseSteps, ...customSteps];
+      merged.steps.forEach((st, i) => applyWorkerJobPatch(site.id, st, i, baseSteps.length, workerPatches));
       const savedNote = localStorage.getItem('note:' + site.id);
       if (savedNote !== null) merged.note = savedNote;
       return merged;
@@ -1070,7 +1135,7 @@
           <span class="step-num">${idx+1}</span>
           <div class="step-main">
             <p class="step-trade">${esc(st.trade)}</p>
-            <p class="step-sub">${esc(st.worker)} · ${esc(st.date)}</p>
+            <p class="step-sub">${esc(st.worker)} · ${esc(st.date)}${st.workerSynced ? ` · <span style="font-weight:700;color:#2563EB;">시공팀 ${esc(STATUS_LABEL[st.workerStatus] || '완료 체크')}</span>` : ''}</p>
           </div>
         </div>
         <div class="step-right">
@@ -1177,7 +1242,8 @@
             const next = btn.dataset.act;
             const prevRaw = localStorage.getItem(`step:${j.site.id}:${j.idx}`);
             const prev = prevRaw ? JSON.parse(prevRaw) : {};
-            localStorage.setItem(`step:${j.site.id}:${j.idx}`, JSON.stringify({ ...prev, status: next }));
+            localStorage.setItem(`step:${j.site.id}:${j.idx}`, JSON.stringify({ ...prev, status: next, updatedAt: Date.now() }));
+            mirrorStatusToWorkerJob(j.step._workerJobId, next);
             showToast(`${j.site.name} ${j.step.trade} → '${STATUS_LABEL[next]}' 반영됐어요.`);
             render();
           });
@@ -1741,7 +1807,7 @@
           seg.style.fontSize = `${Math.max(7, Math.floor(oneLineSize * 10) / 10)}px`;
           seg.style.letterSpacing = '-0.06em';
         }
-        seg.title = `${s.name} (${isPreSite ? '계약 전' : SITE_STATUS_LABEL[s.status]}) · ${st.trade} (${st.date}) · ${STATUS_LABEL[st.status]}`;
+        seg.title = `${s.name} (${isPreSite ? '계약 전' : SITE_STATUS_LABEL[s.status]}) · ${st.trade} (${st.date}) · ${STATUS_LABEL[st.status]}${st.workerSynced ? ' · 시공팀 체크' : ''}`;
         const stageClipped = barLabel !== shortTrade || (textW * 11 > availW);
         seg.addEventListener('click', () => {
           if (stageClipped) openBarPreview(shortTrade, () => openStepSheet(s, idx));
@@ -2010,6 +2076,7 @@
     const prevScroll = appEl.querySelector('.gantt-scroll')?.scrollLeft || 0;
     const sites = getAllSites();
     updateHero(sites);
+    updateClaimBadge();
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === activeTab));
     appEl.innerHTML = '';
     if (activeTab === 'calendar') {
@@ -2089,7 +2156,8 @@
     document.getElementById('stWorker').value = '';
     document.getElementById('stDate').value = presetDateStr;
     document.getElementById('stDays').value = 1;
-    document.getElementById('stRate').value = fmtNumInput(300000);
+    // 일당을 몰래 기본값으로 채우지 않고 빈칸(플레이스홀더 "예: 300,000")으로 두어 직접 입력하게 한다.
+    document.getElementById('stRate').value = '';
     document.getElementById('stMemo').value = '';
     document.getElementById('copyWorkerMsg').style.display = 'none';
     document.getElementById('deleteStepBtn').style.display = 'none';
@@ -2120,7 +2188,7 @@
     document.getElementById('stWorker').value = st.worker || '';
     document.getElementById('stDate').value = st.date || '';
     document.getElementById('stDays').value = st.days ?? 1;
-    document.getElementById('stRate').value = fmtNumInput(st.rate ?? 0);
+    document.getElementById('stRate').value = (st.rate !== undefined && st.rate !== null && st.rate !== '') ? fmtNumInput(st.rate) : '';
     document.getElementById('stMemo').value = st.memo || '';
     document.getElementById('copyWorkerMsg').style.display = '';
     document.getElementById('deleteStepBtn').style.display = '';
@@ -2284,6 +2352,17 @@
   document.getElementById('saveStepBtn').addEventListener('click', () => {
     if (!editingRef) return;
     const { site, idx, mode, stepObj } = editingRef;
+    if (mode === 'add' && !document.getElementById('stTradeInput').value.trim()) {
+      showToast('공정을 선택하거나 이름을 입력해 주세요.');
+      return;
+    }
+    const rateEl = document.getElementById('stRate');
+    const rateVal = parseNumInput(rateEl ? rateEl.value : '');
+    if (!rateVal) {
+      showToast('1일 일당을 입력해 주세요.');
+      if (rateEl) { try { rateEl.focus(); } catch (_) {} }
+      return;
+    }
     if (mode === 'add') {
       const trade = document.getElementById('stTradeInput').value.trim();
       if (!trade) { showToast('공정을 선택하거나 이름을 입력해 주세요.'); return; }
@@ -2295,7 +2374,7 @@
         worker: document.getElementById('stWorker').value.trim() || (trade + '팀'),
         date: document.getElementById('stDate').value.trim() || '미정',
         days: Number(document.getElementById('stDays').value) || 0,
-        rate: parseNumInput(document.getElementById('stRate').value),
+        rate: rateVal,
         memo: document.getElementById('stMemo').value.trim()
       };
       let list = [];
@@ -2312,8 +2391,9 @@
       worker: document.getElementById('stWorker').value.trim() || stepObj.worker,
       date: document.getElementById('stDate').value.trim() || '미정',
       days: Number(document.getElementById('stDays').value) || 0,
-      rate: parseNumInput(document.getElementById('stRate').value),
-      memo: document.getElementById('stMemo').value.trim()
+      rate: rateVal,
+      memo: document.getElementById('stMemo').value.trim(),
+      updatedAt: Date.now()
     };
     if (stepObj && stepObj.cid) {
       let list = [];
@@ -2327,6 +2407,7 @@
       const saveIdx = (stepObj && stepObj.origIdx !== undefined) ? stepObj.origIdx : idx;
       localStorage.setItem(`step:${site.id}:${saveIdx}`, JSON.stringify(payload));
     }
+    if (stepObj && stepObj._workerJobId) mirrorStatusToWorkerJob(stepObj._workerJobId, editingStatus);
     stepSheet.classList.remove('open');
     showToast(`${stepObj.trade} 공정을 저장했어요.`);
     render();
@@ -2701,9 +2782,14 @@
     return out;
   }
 
-  // 청구 목록 전체 = 실제 시공팀 청구(최신순) + 기존 예시 BASE_CLAIMS
+  // 청구 목록 전체 = 실제 시공팀 청구(최신순).
+  // 실제 청구가 있거나 로그인 상태이면 예시 청구(BASE_CLAIMS)를 합치지 않는다.
+  // (예시 데이터로 배지·합계가 부풀려지지 않게 분리. 비로그인 화면 미리보기에서만 예시를 보여 준다.)
   function getAllClaims() {
-    return [...getWorkerClaims(), ...BASE_CLAIMS];
+    const real = getWorkerClaims();
+    if (real.length) return real;
+    if (window.MM_AUTH_ACTIVE) return [];
+    return BASE_CLAIMS.slice();
   }
 
   // 청구 창 공정 필터(⋯)에 보여 줄 공정: 기본·커스텀 표시 공정 전체(삭제한 기본 공정 제외).

@@ -21,7 +21,7 @@
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261229w7">
+<link rel="stylesheet" href="styles.css?v=20261229w8">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -50,6 +50,8 @@
       </button>
     </div>
   </header>
+
+  <div class="example-banner" id="exampleModeBanner" role="status" aria-live="polite">예시 화면입니다 · 로그인하면 실제 현장이 표시됩니다</div>
 
   <section class="map-hero" aria-label="내 현장 지도">
     <div class="map-hero-head">
@@ -110,11 +112,11 @@
     <div class="field-2">
       <div class="field">
         <label for="clDays">실제 일한 일수</label>
-        <input class="input-field" id="clDays" type="number" min="0" step="0.5">
+        <input class="input-field" id="clDays" type="number" min="0" step="0.5" placeholder="예: 2">
       </div>
       <div class="field">
         <label for="clAmount">청구 금액(원)</label>
-        <input class="input-field" id="clAmount" type="number" min="0" step="10000">
+        <input class="input-field" id="clAmount" type="number" min="0" step="10000" placeholder="예: 300,000">
       </div>
     </div>
     <div class="field">
@@ -304,8 +306,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261229w7"></script>
-<script type="module" src="sync.js?v=20261228w5"></script>
+<script src="app.js?v=20261229w8"></script>
+<script type="module" src="sync.js?v=20261229w8"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (비용 청구 · 로그인/회원가입 · 설정 · 개인정보 수정 창 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,

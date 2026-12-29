@@ -1,6 +1,8 @@
 (() => {
+  // auth.js · worker/sync.js의 isSyncKey와 같은 목록을 백업·복원한다.
   const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
-    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile):/.test(k);
+    /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile|wjob):/.test(k) ||
+    /^(worker_|claim)/.test(k);
   const snapshot = () => Object.fromEntries(
     Object.keys(localStorage).filter(isAppKey).map(k => [k, localStorage.getItem(k)]));
   const write = data => {
@@ -35,6 +37,16 @@
     if (!confirm('지금 저장된 내용을 지우고 백업 파일 내용으로 바꿀까요?')) return;
     const before = snapshot();
     try { write(data); } catch { write(before); alert('불러오지 못했어요. 기존 내용은 그대로예요.'); return; }
+    // 바로 새로고침하면 디바운스 푸시가 끝나기 전에 페이지가 내려가 서버(Firestore)에 복원 내용이 빠진다.
+    // 동기화 푸시 완료를 기다린 뒤에 새로고침한다.
+    if (typeof window.MM_FLUSH_SYNC === 'function') {
+      let ok = false;
+      try { ok = await window.MM_FLUSH_SYNC(); } catch (_) { ok = false; }
+      if (!ok) {
+        alert('복원한 내용을 서버에 저장하지 못했어요.\n인터넷 연결을 확인한 뒤 다시 복원해 주세요.');
+        return;
+      }
+    }
     location.reload();
   });
 

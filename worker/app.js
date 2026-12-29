@@ -26,7 +26,30 @@
     const list = Array.isArray(arr) ? arr.filter(n => typeof n === 'string' && n) : [];
     MY_TRADES = new Set(list.length ? list : DEFAULT_MY_TRADES);
   }
+  // 화면에 보여 주는 내 공정 이름: 실제 설정값이 없으면 '미설정'을 표시한다.
+  function getMyTradesLabel() {
+    const arr = window.MM_WORKER_TRADES;
+    const list = Array.isArray(arr) ? arr.filter(n => typeof n === 'string' && n) : [];
+    return list.length ? list.join('·') : '미설정';
+  }
   refreshMyTrades();
+
+  // 비로그인(예시 모드) 안내 배너: 예시 현장·금액이 실제 화면처럼 보이지 않도록 상단에 분명히 알린다.
+  function updateExampleBanner() {
+    const el = document.getElementById('exampleModeBanner');
+    if (!el) return;
+    const loggedIn = !!window.MM_WORKER_PROFILE;
+    const connected = !!window.MM_WORKER_CONNECTED;
+    if (!loggedIn) {
+      el.textContent = '예시 화면입니다 · 로그인하면 실제 현장이 표시됩니다';
+      el.classList.add('is-on');
+    } else if (!connected) {
+      el.textContent = '연결 대기 중입니다 · 사장님 초대 링크로 연결하면 실제 현장이 표시됩니다';
+      el.classList.add('is-on');
+    } else {
+      el.classList.remove('is-on');
+    }
+  }
 
   // 한국 공휴일 (2025~2027): 메인 앱 KR_HOLIDAYS와 동일한 목록
   const KR_HOLIDAYS = new Set([
@@ -231,21 +254,86 @@
   function saveJobPatch(id, patch) {
     const raw = localStorage.getItem('wjob:' + id);
     const prev = raw ? JSON.parse(raw) : {};
-    localStorage.setItem('wjob:' + id, JSON.stringify({ ...prev, ...patch }));
+    // updatedAt: 메인 앱이 자기 수정과 시공팀 체크 중 어느 것이 최신인지 비교할 수 있게 남긴다.
+    localStorage.setItem('wjob:' + id, JSON.stringify({ ...prev, ...patch, updatedAt: Date.now() }));
   }
 
   // ── 메인 앱(사장님)과 실시간으로 주고받는 비용 청구 키 ──
   // worker_claim:<claimId> : 이 작업자가 보낸 청구 내용(JSON). 메인 앱 getAllClaims()가 읽는다.
   // bill_claim_paid:<claimId> : 사장님이 지급 완료를 누르면 '1', 지급 대기로 되돌리면 '0'.
-  function makeClaimId(jobId) {
+  // 같은 현장·공정에 여러 작업자가 청구해도 덮어쓰지 않도록 claimId에 작업자 고유 키를 붙인다:
+  //   worker_claim:wc_<jobId>__<workerKey>
+  // 옛 형식 worker_claim:wc_<jobId>도 계속 읽고 수정(지급 토글 포함)한다.
+  function safeKeyPart(v) { return String(v || '').replace(/[^A-Za-z0-9_-]/g, '_'); }
+  function getWorkerDeviceId() {
+    try {
+      let id = localStorage.getItem('mm_worker_device_id');
+      if (!id) {
+        id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem('mm_worker_device_id', id);
+      }
+      return id;
+    } catch (_) { return 'dev-node'; }
+  }
+  function hashStr(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function getWorkerKey() {
+    const prof = window.MM_WORKER_PROFILE || {};
+    const uid = String(prof.workerUid || prof.uid || '').trim();
+    if (uid) return 'u_' + safeKeyPart(uid).slice(0, 48);
+    const name = String(prof.workerName || prof.name || '').replace(/\s+/g, '').trim();
+    if (name) return 'n_' + hashStr(name);
+    return 'd_' + safeKeyPart(getWorkerDeviceId()).slice(0, 40);
+  }
+  function makeLegacyClaimId(jobId) {
     const safe = String(jobId || 'job').replace(/[^A-Za-z0-9_-]/g, '_');
     return 'wc_' + safe;
   }
+  function makeClaimId(jobId, workerKey) {
+    const safe = String(jobId || 'job').replace(/[^A-Za-z0-9_-]/g, '_');
+    return 'wc_' + safe + '__' + (workerKey || getWorkerKey());
+  }
+  function normalizeWorkerName(v) { return String(v || '').replace(/\s+/g, '').trim(); }
+  function isOwnClaimPayload(p, claimId) {
+    if (!p || typeof p !== 'object') return false;
+    const prof = window.MM_WORKER_PROFILE || {};
+    const myUid = String(prof.workerUid || prof.uid || '').trim();
+    const myName = normalizeWorkerName(prof.workerName || prof.name || '');
+    const pUid = String(p.workerUid || '').trim();
+    const pName = normalizeWorkerName(p.workerName || p.worker || '');
+    if (myUid && pUid) return myUid === pUid;
+    if (myName && pName) return myName === pName;
+    if (!pUid && !pName) return true; // 옛 청구(작성자 정보 없음)는 이 기기 주인 것으로 본다
+    if (!myUid && !myName) return claimId === makeLegacyClaimId((p.jobId) || '');
+    return false;
+  }
   function getClaimState(j) {
-    const claimId = makeClaimId(j.id);
-    const hasClaim = !!localStorage.getItem('worker_claim:' + claimId);
+    const workerKey = getWorkerKey();
+    const newId = makeClaimId(j.id, workerKey);
+    const legacyId = makeLegacyClaimId(j.id);
+    let claimId = newId;
+    let hasClaim = false;
+    let legacy = false;
+    if (localStorage.getItem('worker_claim:' + newId)) {
+      hasClaim = true;
+    } else {
+      const rawLegacy = localStorage.getItem('worker_claim:' + legacyId);
+      if (rawLegacy) {
+        let lp = null;
+        try { lp = JSON.parse(rawLegacy); } catch (_) { lp = null; }
+        const legacyJob = (lp && lp.jobId) ? lp.jobId : j.id;
+        if (legacyJob === j.id && isOwnClaimPayload(lp, legacyId)) {
+          claimId = legacyId;
+          hasClaim = true;
+          legacy = true;
+        }
+      }
+    }
     const paid = localStorage.getItem('bill_claim_paid:' + claimId) === '1';
-    return { claimId, hasClaim, paid };
+    return { claimId, hasClaim, paid, legacy, workerKey };
   }
   function localIsoNow() {
     const d = new Date();
@@ -600,7 +688,7 @@
           date: st.date || '미정',
           dateKeys: ds,
           days: ds.length || Number(st.days) || 1,
-          rate: Number(st.rate) || 300000,
+          rate: Number(st.rate) || 0,
           status: st.status || 'wait',
           bill: 'unbilled',
           memo: st.memo || '',
@@ -774,21 +862,30 @@
     const badgeCls = allowClaim ? (cs.hasClaim ? claimBadgeCls : j.bill) : j.status;
     const badgeText = allowClaim ? (cs.hasClaim ? claimBadgeText : BILL_LABEL[j.bill]) : STATUS_LABEL[j.status];
     const showClaimBtn = allowClaim && !cs.paid && j.bill !== 'paid';
-    const claimBtnLabel = (cs.hasClaim || j.bill === 'billed') ? '청구 내역 수정' : '비용 청구하기';
+    const hasExistingClaim = cs.hasClaim || j.bill === 'billed';
+    // 작업 완료(done) 상태일 때만 새로 청구할 수 있다. 이미 올린 청구는 수정할 수 있다.
+    const claimAllowed = j.status === 'done' || hasExistingClaim;
+    const claimBtnLabel = hasExistingClaim ? '청구 내역 수정' : '비용 청구하기';
+    const amtText = amt > 0 ? won(amt) : '일당 미정';
     const box = document.createElement('div');
     box.className = 'job-box';
     box.innerHTML = `
       <div class="job-head">
         <div>
           <p class="job-name">${esc(j.site)} · ${esc(j.trade)}</p>
-          <p class="job-sub">${esc(j.date)} · ${j.days}일 · ${won(amt)}</p>
+          <p class="job-sub">${esc(j.date)} · ${j.days}일 · ${amtText}</p>
         </div>
         <span class="badge ${badgeCls}">${badgeText}</span>
       </div>
       ${(!allowClaim && cs.hasClaim) ? `<p class="claim-state-line"><span class="badge ${claimBadgeCls}">${claimBadgeText}</span></p>` : ''}
       ${j.claimNote ? `<p class="note-box">청구 메모: ${esc(j.claimNote)}</p>` : (j.memo ? `<p class="note-box">${esc(j.memo)}</p>` : '')}
       ${allowClaim
-        ? (showClaimBtn ? `<button class="btn ${j.bill==='billed'||cs.hasClaim?'':'primary'}" data-claim="1" type="button">${claimBtnLabel}</button>` : '')
+        ? (showClaimBtn
+            ? (claimAllowed
+                ? `<button class="btn ${hasExistingClaim?'':'primary'}" data-claim="1" type="button">${claimBtnLabel}</button>`
+                : `<button class="btn" type="button" disabled aria-disabled="true" style="opacity:.5;cursor:not-allowed;" data-claim-locked="1">완료 후 청구 가능</button>
+                   <p class="note-box" style="margin-top:2px;">'작업 완료'로 바꾸면 청구할 수 있어요.</p>`)
+            : '')
         : `<div class="btn-row">
             <button class="btn ${j.status==='confirm'?'active-state':''}" data-st="confirm" type="button">확인</button>
             <button class="btn ${j.status==='ready'?'active-state':''}" data-st="ready" type="button">준비 완료</button>
@@ -796,7 +893,7 @@
           </div>`
       }
     `;
-    if (showClaimBtn) {
+    if (showClaimBtn && claimAllowed) {
       box.querySelector('[data-claim]').addEventListener('click', () => openClaim(j));
     }
     if (!allowClaim) {
@@ -1112,7 +1209,7 @@
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
         ${legendTrades.map(t => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('')}
       </div>
-      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 내 공정이 걸린 현장만</b> 왼쪽에 뜹니다. <b>계약 전</b> 현장은 점선 테두리로 보여요. 본인 공정(${esc([...MY_TRADES].join('·'))}) 칸만 눌러 상태를 바꿀 수 있습니다.</p>
+      <p class="note-box"><b>${ganttYear}년 1년 치</b>가 한 줄로 펼쳐져 있고, <b>지금 화면에 보이는 달에 내 공정이 걸린 현장만</b> 왼쪽에 뜹니다. <b>계약 전</b> 현장은 점선 테두리로 보여요. 본인 공정(${esc(getMyTradesLabel())}) 칸만 눌러 상태를 바꿀 수 있습니다.${getMyTradesLabel() === '미설정' ? ' 로그인하면 내 공정만 표시됩니다.' : ''}</p>
     `;
     wireYearChips(card);
 
@@ -1237,7 +1334,7 @@
     card.style.padding = '16px 10px';
     card.innerHTML = `
       <div class="cal-head" style="padding:0 6px">
-        <h2>내 공정만 보기 (${esc([...MY_TRADES].join('·'))})</h2>
+        <h2>내 공정만 보기 (${esc(getMyTradesLabel())})</h2>
         <span id="myVisCount" style="font-size:12px;color:var(--quiet);font-weight:600;">좌우로 밀어 보기</span>
       </div>
       ${buildYearChipsHtml(years)}
@@ -1263,8 +1360,7 @@
         <span class="cal-legend-item"><span class="cal-dot" style="background:transparent;border:2px dashed #2563EB;"></span>계약 전(테두리)</span>
         <span class="cal-legend-item"><span class="cal-dot status-ready" style="--dot-color:#2563EB"></span>준비 완료(테두리 강조)</span>
         <span class="cal-legend-item"><span class="cal-dot status-done"></span>완료(무채색)</span>
-        <span class="cal-legend-item"><span class="cal-dot" style="--dot-color:#2563EB"></span>전기</span>
-        <span class="cal-legend-item"><span class="cal-dot" style="--dot-color:#0284C7"></span>전기조명</span>
+        ${[...MY_TRADES].map(name => `<span class="cal-legend-item"><span class="cal-dot" style="--dot-color:${esc(tradeColor(name))}"></span>${esc(name)}</span>`).join('')}
       </div>
       <p class="note-box"><b>${ganttYear}년</b> 내 공정만 쏙 골라 보여 줍니다. 막대 칸을 누르면 바로 상태가 바뀌어요.</p>
     `;
@@ -1406,6 +1502,7 @@
 
   function render() {
     refreshMyTrades();
+    updateExampleBanner();
     const prevScroll = appEl.querySelector('.gantt-scroll')?.scrollLeft || 0;
     const schedules = getSchedules();
     const jobs = getJobs(schedules);
@@ -1424,10 +1521,19 @@
     if (typeof window.MM_SYNC_MODAL_LOCK === 'function') window.MM_SYNC_MODAL_LOCK();
   }
   function openClaim(j) {
+    const cs = getClaimState(j);
+    if (j.status !== 'done' && !cs.hasClaim && j.bill !== 'billed') {
+      showToast('작업 완료 후 청구할 수 있어요.');
+      return;
+    }
     claimingJob = j;
     document.getElementById('claimTitle').textContent = `${j.site} · ${j.trade}`;
     document.getElementById('clDays').value = j.days ?? 1;
-    document.getElementById('clAmount').value = j.claimAmount || (Number(j.days)||0)*(Number(j.rate)||0);
+    const amtEl = document.getElementById('clAmount');
+    // 일당이 미정(0)이면 금액을 아무 값(300,000원 등)으로 채우지 않고 빈칸으로 둔다.
+    const presetAmt = Number(j.claimAmount) || ((Number(j.days) || 0) * (Number(j.rate) || 0));
+    amtEl.value = presetAmt > 0 ? presetAmt : '';
+    amtEl.placeholder = '예: 300,000';
     document.getElementById('clNote').value = j.claimNote || '';
     claimSheet.classList.add('open');
     syncModalBgLock();
@@ -1441,8 +1547,16 @@
   document.getElementById('submitClaim').addEventListener('click', () => {
     if (!claimingJob) return;
     const j = claimingJob;
+    const cs = getClaimState(j);
+    if (j.status !== 'done' && !cs.hasClaim && j.bill !== 'billed') {
+      showToast('작업 완료 후 청구할 수 있어요.');
+      closeClaimSheet();
+      return;
+    }
     const days = Number(document.getElementById('clDays').value) || 0;
     const amount = Number(document.getElementById('clAmount').value) || 0;
+    if (!(days > 0)) { showToast('실제 일한 일수를 입력해 주세요.'); try { document.getElementById('clDays').focus(); } catch (_) {} return; }
+    if (!(amount > 0)) { showToast('청구 금액을 입력해 주세요.'); try { document.getElementById('clAmount').focus(); } catch (_) {} return; }
     const note = document.getElementById('clNote').value.trim();
     saveJobPatch(j.id, {
       days,
@@ -1451,7 +1565,8 @@
       bill: 'billed'
     });
     // 메인 앱(사장님)으로 바로 올라가는 실제 청구 요청 (worker/sync.js가 Firestore kv로 동기화)
-    const claimId = makeClaimId(j.id);
+    // 작업자마다 고유 claimId를 써서 같은 공정에 여러 명이 청구해도 덮어쓰지 않는다.
+    const claimId = cs.hasClaim ? cs.claimId : makeClaimId(j.id, cs.workerKey);
     const now = new Date();
     const pad = n => String(n).padStart(2, '0');
     const requestedAt = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
@@ -1463,6 +1578,7 @@
       trade: j.trade,
       workerName: String(prof.workerName || prof.name || '').trim(),
       workerUid: String(prof.workerUid || prof.uid || '').trim(),
+      workerKey: cs.workerKey,
       bankAccount: String(prof.bankAccount || '').trim(),
       days,
       amount,
