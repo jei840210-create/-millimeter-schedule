@@ -262,7 +262,8 @@
   // worker_claim:<claimId> : 이 작업자가 보낸 청구 내용(JSON). 메인 앱 getAllClaims()가 읽는다.
   // bill_claim_paid:<claimId> : 사장님이 지급 완료를 누르면 '1', 지급 대기로 되돌리면 '0'.
   // 같은 현장·공정에 여러 작업자가 청구해도 덮어쓰지 않도록 claimId에 작업자 고유 키를 붙인다:
-  //   worker_claim:wc_<jobId>__<workerKey>
+  //   본인      worker_claim:wc_<jobId>__<workerKey>
+  //   팀원 추가 worker_claim:wc_<jobId>__<workerKey>__m_<memberId>  (팀장 한 계정으로 팀원 여러 명분을 각각 따로)
   // 옛 형식 worker_claim:wc_<jobId>도 계속 읽고 수정(지급 토글 포함)한다.
   function safeKeyPart(v) { return String(v || '').replace(/[^A-Za-z0-9_-]/g, '_'); }
   function getWorkerDeviceId() {
@@ -296,72 +297,147 @@
     const safe = String(jobId || 'job').replace(/[^A-Za-z0-9_-]/g, '_');
     return 'wc_' + safe + '__' + (workerKey || getWorkerKey());
   }
+  // 팀원 한 명분의 고유 id: 'm_' + 영문·숫자(키에 쓸 수 있는 안전한 문자만)
+  function makeMemberId() {
+    const rnd = (Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 5)).replace(/[^a-z0-9]/g, '');
+    return 'm_' + (rnd || 'x');
+  }
+  function makeMemberClaimId(jobId, workerKey, memberId) {
+    return makeClaimId(jobId, workerKey) + '__' + safeKeyPart(memberId || makeMemberId());
+  }
+  // 같은 현장·공정·계정 안에서 팀원 키가 겹치지 않는 새 memberId를 만든다.
+  function makeUniqueMemberId(jobId, workerKey) {
+    let id = makeMemberId();
+    let guard = 0;
+    while (guard++ < 30 && localStorage.getItem('worker_claim:' + makeMemberClaimId(jobId, workerKey, id)) !== null) {
+      id = makeMemberId();
+    }
+    return id;
+  }
+  function isMemberClaimId(claimId) {
+    return /__m_[A-Za-z0-9_-]+$/.test(String(claimId || ''));
+  }
+  // 같은 공정 안에서 키가 'wc_<jobId>__<workerKey>__m_...' 형식인지(팀원 청구인지) 판별
+  function isMemberClaimKey(claimId, safeJob) {
+    const prefix = 'wc_' + String(safeJob || 'job').replace(/[^A-Za-z0-9_-]/g, '_') + '__';
+    const cid = String(claimId || '');
+    if (cid.indexOf(prefix) !== 0) return false;
+    const rest = cid.slice(prefix.length);
+    const i = rest.indexOf('__m_');
+    return i > 0 && rest.length > i + 4;
+  }
+  function claimMemberIdOf(claimId, payload, safeJob) {
+    if (payload && typeof payload.memberId === 'string' && payload.memberId) {
+      return safeKeyPart(payload.memberId);
+    }
+    const prefix = 'wc_' + String(safeJob || 'job').replace(/[^A-Za-z0-9_-]/g, '_') + '__';
+    const rest = String(claimId || '').slice(prefix.length);
+    const i = rest.indexOf('__m_');
+    if (i >= 0) return rest.slice(i + 2);
+    return 'm_' + hashStr(String(claimId || ''));
+  }
   function normalizeWorkerName(v) { return String(v || '').replace(/\s+/g, '').trim(); }
   function parseJsonSafe(raw) {
     if (!raw) return null;
     try { return JSON.parse(raw); } catch (_) { return null; }
   }
-  // 이 청구(worker_claim 값)가 지금 로그인한 작업자 본인의 것인지 판별한다.
-  // 다른 작업자의 청구 키가 동기화로 이 기기에 내려와도 절대 내 청구로 취급하지 않는다.
+  // 이 청구(worker_claim 값)가 지금 로그인한 작업자 계정이 올린 것인지 판별한다.
+  // 다른 작업자 계정의 청구 키가 동기화로 이 기기에 내려와도 절대 내 청구로 취급하지 않는다.
+  // 팀원 추가 청구는 팀장 계정의 uid·workerKey·submittedByName을 그대로 쓰므로 팀장 화면에만 보인다.
   function isOwnClaimPayload(p, claimId) {
     if (!p || typeof p !== 'object') return false;
     const prof = window.MM_WORKER_PROFILE || {};
     const myUid = String(prof.workerUid || prof.uid || '').trim();
     const myName = normalizeWorkerName(prof.workerName || prof.name || '');
-    const pUid = String(p.workerUid || '').trim();
-    const pName = normalizeWorkerName(p.workerName || p.worker || '');
+    const pUid = String(p.workerUid || p.submittedByUid || '').trim();
+    const pName = normalizeWorkerName(p.submittedByName || p.workerName || p.worker || '');
     if (myUid && pUid) return myUid === pUid;
     if (myName && pName) return myName === pName;
-    if (!myUid && !myName) return claimId === makeLegacyClaimId(p.jobId || ''); // 비로그인 미리보기: 옛 형식만
     const pKey = String(p.workerKey || '').trim();
+    if (!myUid && !myName) {
+      // 비로그인 미리보기: 옛 형식 키이거나 이 기기(device workerKey)로 만든 청구만 내 것으로 본다
+      if (claimId === makeLegacyClaimId(p.jobId || '')) return true;
+      return !!pKey && pKey === getWorkerKey();
+    }
     if (pKey) return pKey === getWorkerKey();
     if (pUid || pName) return false; // 남의 작성자 정보가 있으면 내 것이 아니다
     // 작성자 정보가 없는 아주 옛 청구는 옛 형식 키일 때만 이 기기 주인 것으로 본다
     return claimId === makeLegacyClaimId(p.jobId || '');
   }
-  function getClaimState(j) {
+  // 한 공정(job)에 이 계정으로 올린 내 청구 전부(본인 + 추가한 팀원 건들)를 저장된 키마다 따로 찾는다.
+  // 옛 형식 worker_claim:wc_<jobId> · 본인 고유 키 · 팀원 키(__m_...)를 모두 포함한다.
+  function getClaimEntries(j) {
     const workerKey = getWorkerKey();
-    const newId = makeClaimId(j.id, workerKey);
-    const legacyId = makeLegacyClaimId(j.id);
     const safeJob = String(j.id || 'job').replace(/[^A-Za-z0-9_-]/g, '_');
-    let claimId = newId;
-    let hasClaim = false;
-    let legacy = false;
-    let payload = null;
-    const ownPayload = (claimKey) => {
-      const p = parseJsonSafe(localStorage.getItem('worker_claim:' + claimKey));
-      if (!p || typeof p !== 'object') return null;
-      if (p.jobId && p.jobId !== j.id) return null;
-      if (!isOwnClaimPayload(p, claimKey)) return null;
-      return p;
-    };
-    // 1) 현재 작업자 고유 키의 새 형식 청구
-    let p = ownPayload(newId);
-    if (p) { hasClaim = true; payload = p; }
-    // 2) 옛 형식 worker_claim:wc_<jobId> (작성자가 나와 일치할 때만)
-    if (!hasClaim) {
-      p = ownPayload(legacyId);
-      if (p) { claimId = legacyId; hasClaim = true; legacy = true; payload = p; }
+    const selfNewId = makeClaimId(j.id, workerKey);
+    const legacyId = makeLegacyClaimId(j.id);
+    const prefix = 'wc_' + safeJob + '__';
+    const selfCandidates = [];
+    const members = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf('worker_claim:') !== 0) continue;
+      const claimId = k.slice('worker_claim:'.length);
+      if (claimId !== legacyId && claimId.indexOf(prefix) !== 0) continue;
+      const p = parseJsonSafe(localStorage.getItem(k));
+      if (!p || typeof p !== 'object') continue;
+      if (p.jobId && p.jobId !== j.id) continue;
+      if (!isOwnClaimPayload(p, claimId)) continue;
+      const memberByKey = isMemberClaimKey(claimId, safeJob);
+      const isMember = memberByKey || p.isTeamMember === true || p.claimKind === 'member';
+      const entry = {
+        claimId,
+        kind: isMember ? 'member' : 'self',
+        legacy: !isMember && claimId === legacyId,
+        memberId: isMember ? claimMemberIdOf(claimId, p, safeJob) : '',
+        paid: localStorage.getItem('bill_claim_paid:' + claimId) === '1',
+        workerName: String(p.workerName || p.worker || '').trim(),
+        amount: Number(p.amount) || 0,
+        days: Number(p.days) || 0,
+        note: String(p.note || p.memo || '').trim(),
+        bankAccount: String(p.bankAccount || '').trim(),
+        requestedAt: String(p.requestedAt || ''),
+        requestedIso: String(p.requestedIso || ''),
+        payload: p
+      };
+      if (isMember) members.push(entry);
+      else selfCandidates.push(entry);
     }
-    // 3) 로그인 정보가 바뀌어 workerKey가 달라진 경우까지 같은 jobId의 내 청구를 찾는다
-    if (!hasClaim) {
-      const prefix = 'worker_claim:wc_' + safeJob + '__';
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || k.indexOf(prefix) !== 0) continue;
-        const otherId = k.slice('worker_claim:'.length);
-        const op = ownPayload(otherId);
-        if (op) { claimId = otherId; hasClaim = true; payload = op; break; }
-      }
-    }
-    const paid = hasClaim && localStorage.getItem('bill_claim_paid:' + claimId) === '1';
+    // 본인 청구는 기존과 같은 우선순위(새 고유 키 → 옛 형식 → 그 밖의 내 키)로 1건만 대표로 쓴다.
+    selfCandidates.sort((a, b) => {
+      const rank = e => (e.claimId === selfNewId ? 0 : (e.claimId === legacyId ? 1 : 2));
+      return rank(a) - rank(b);
+    });
+    const entries = [];
+    if (selfCandidates.length) entries.push(selfCandidates[0]);
+    members.forEach(m => entries.push(m));
+    return entries;
+  }
+  function getClaimState(j) {
+    const entries = getClaimEntries(j);
+    const self = entries.find(e => e.kind === 'self') || null;
+    const members = entries.filter(e => e.kind === 'member');
+    const hasClaim = entries.length > 0;
+    const paidCount = entries.filter(e => e.paid).length;
+    const paid = hasClaim && paidCount === entries.length;
+    const totalAmount = entries.reduce((a, e) => a + (e.amount > 0 ? e.amount : 0), 0);
+    const totalDays = entries.reduce((a, e) => a + (e.days > 0 ? e.days : 0), 0);
+    const pendingAmount = entries.reduce((a, e) => a + (!e.paid && e.amount > 0 ? e.amount : 0), 0);
     return {
-      claimId, hasClaim, paid, legacy, workerKey,
-      amount: hasClaim ? (Number(payload.amount) || 0) : 0,
-      days: hasClaim ? (Number(payload.days) || 0) : 0,
-      note: hasClaim ? String(payload.note || payload.memo || '') : '',
-      requestedAt: hasClaim ? String(payload.requestedAt || '') : ''
+      claimId: self ? self.claimId : (members[0] ? members[0].claimId : makeClaimId(j.id, getWorkerKey())),
+      hasClaim, paid, paidCount, pendingCount: entries.length - paidCount,
+      totalAmount, totalDays, pendingAmount,
+      legacy: !!(self && self.legacy),
+      workerKey: getWorkerKey(),
+      entries, self, members,
+      amount: self ? self.amount : totalAmount,
+      days: self ? self.days : totalDays,
+      note: self ? self.note : '',
+      requestedAt: self ? self.requestedAt : (entries[0] ? entries[0].requestedAt : '')
     };
+  }
+  function findClaimEntryById(entries, id) {
+    return (entries || []).find(e => e.claimId === id) || null;
   }
   function localIsoNow() {
     const d = new Date();
@@ -891,15 +967,20 @@
     });
   }
 
+  function claimStatusBadge(paid) {
+    return paid ? { cls: 'paid', text: '지급 완료' } : { cls: 'billed', text: '청구 중 (지급 대기)' };
+  }
+
   function renderJobCard(j, allowClaim) {
     const cs = getClaimState(j);
-    // 금액·메모·청구 일수는 내 청구(worker_claim, 작업자 고유 키)가 있을 때만 그 값을 쓴다.
-    // 다른 작업자가 같은 공정에 청구한 금액·메모·상태는 내 화면에 절대 보이지 않는다.
+    const entries = cs.entries;
+    // 금액·메모·청구 일수는 내 청구(worker_claim, 작업자 고유 키·팀원 키)가 있을 때만 그 값을 쓴다.
+    // 다른 작업자 계정이 같은 공정에 청구한 금액·메모·상태는 내 화면에 절대 보이지 않는다.
     const baseAmt = (Number(j.days) || 0) * (Number(j.rate) || 0);
-    const amt = cs.hasClaim ? (cs.amount > 0 ? cs.amount : baseAmt) : baseAmt;
-    const daysText = (cs.hasClaim && cs.days > 0) ? cs.days : j.days;
+    const totalClaim = cs.totalAmount;
+    const amt = cs.hasClaim ? (totalClaim > 0 ? totalClaim : baseAmt) : baseAmt;
     // 비용 청구 탭에서는 사장님이 지급 완료('1')했는지, 청구만 올라가 대기 중인지 배지로 보여 준다.
-    const claimBadgeText = cs.paid ? '지급 완료' : '청구 중 (지급 대기)';
+    const claimBadgeText = cs.paid ? '지급 완료' : (cs.paidCount > 0 ? `일부 지급 (${cs.paidCount}/${entries.length})` : '청구 중 (지급 대기)');
     const claimBadgeCls = cs.paid ? 'paid' : 'billed';
     const settled = !cs.hasClaim && j.bill === 'paid'; // 기본 예시의 정산 완료 공정
     const badgeCls = allowClaim ? (cs.hasClaim ? claimBadgeCls : (settled ? 'paid' : 'unbilled')) : j.status;
@@ -910,19 +991,56 @@
     const claimAllowed = j.status === 'done' || hasExistingClaim;
     const claimBtnLabel = hasExistingClaim ? '청구 내역 수정' : '비용 청구하기';
     const amtText = amt > 0 ? won(amt) : '일당 미정';
-    const claimNote = cs.hasClaim ? cs.note : '';
+    const jobSubText = cs.hasClaim
+      ? `${esc(j.date)} · 청구 ${entries.length}건 · 합계 ${won(totalClaim)}`
+      : `${esc(j.date)} · ${j.days}일 · ${amtText}`;
+    const claimNote = cs.self ? cs.self.note : '';
+    // 비용 청구 탭: 내가 올린 모든 건(본인 + 추가한 팀원 건들)을 건별로 상태·금액과 함께 따로 보여 준다.
+    const entryListHtml = (allowClaim && entries.length) ? `
+      <div class="claim-entry-list">
+        ${entries.map(e => {
+          const st = claimStatusBadge(e.paid);
+          const who = (e.kind === 'member' ? '팀원' : '본인') + (e.workerName ? ' · ' + esc(e.workerName) : '');
+          const metaParts = [];
+          if (e.days > 0) metaParts.push(e.days + '일');
+          if (e.bankAccount) metaParts.push('입금 계좌: ' + esc(e.bankAccount));
+          return `<div class="claim-entry" data-entry-id="${esc(e.claimId)}">
+            <div class="claim-entry-top">
+              <span class="claim-entry-who">${who}</span>
+              <span class="claim-entry-amt">${won(e.amount)}</span>
+            </div>
+            <div class="claim-entry-meta">
+              <span class="claim-entry-info">${metaParts.join(' · ')}</span>
+              <span class="badge ${st.cls}">${st.text}</span>
+            </div>
+            ${e.note ? `<p class="claim-entry-note">청구 메모: ${esc(e.note)}</p>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+      ${entries.length > 1 ? `<div class="claim-entry-total"><span>합계</span><b>${won(totalClaim)}</b></div>` : ''}
+    ` : '';
+    // 다른 탭(전체 공정표·내 공정)에서는 기존처럼 청구 상태 줄만 간단히 보여 준다.
+    const stateLineHtml = (!allowClaim && cs.hasClaim)
+      ? (entries.length === 1
+          ? `<p class="claim-state-line"><span class="badge ${claimBadgeCls}">${claimBadgeText}</span></p>`
+          : `<p class="claim-state-line"><span class="badge ${claimBadgeCls}">${claimBadgeText}</span><span class="claim-count-text">청구 ${entries.length}건 · 합계 ${won(totalClaim)}</span></p>`)
+      : '';
+    const selfNoteHtml = (!allowClaim && claimNote) ? `<p class="note-box">청구 메모: ${esc(claimNote)}</p>` : '';
+    const jobMemoHtml = (j.memo && !(cs.hasClaim && entries.some(e => e.note))) ? `<p class="note-box">${esc(j.memo)}</p>` : '';
     const box = document.createElement('div');
     box.className = 'job-box';
     box.innerHTML = `
       <div class="job-head">
         <div>
           <p class="job-name">${esc(j.site)} · ${esc(j.trade)}</p>
-          <p class="job-sub">${esc(j.date)} · ${daysText}일 · ${amtText}</p>
+          <p class="job-sub">${jobSubText}</p>
         </div>
         <span class="badge ${badgeCls}">${badgeText}</span>
       </div>
-      ${(!allowClaim && cs.hasClaim) ? `<p class="claim-state-line"><span class="badge ${claimBadgeCls}">${claimBadgeText}</span></p>` : ''}
-      ${claimNote ? `<p class="note-box">청구 메모: ${esc(claimNote)}</p>` : (j.memo ? `<p class="note-box">${esc(j.memo)}</p>` : '')}
+      ${stateLineHtml}
+      ${entryListHtml}
+      ${selfNoteHtml}
+      ${jobMemoHtml}
       ${allowClaim
         ? (showClaimBtn
             ? (claimAllowed
@@ -1511,15 +1629,17 @@
   function renderBill(jobs) {
     // 청구 대기 금액: 아직 청구하지 않았고 실제로 청구할 수 있는 완료(done) 공정만 합산한다.
     // 미완료(대기·확인·준비 완료) 공정은 청구할 수 없으므로 합계에서 제외한다.
-    const unbilled = jobs.filter(j => {
-      if (j.past || j.bill === 'paid') return false;
-      return j.status === 'done' && !getClaimState(j).hasClaim;
-    }).reduce((a, j) => a + ownClaimAmount(j, getClaimState(j)), 0);
-    // 청구 요청 중: 내가 제출한 청구 중 아직 지급 대기인 것만(다른 작업자 청구는 제외)
-    const billed = jobs.filter(j => {
+    // 본인·팀원 청구 중 하나라도 올라간 공정은 '청구함'으로 보고 청구 대기 금액에서 뺀다.
+    let unbilled = 0;
+    let billed = 0;
+    jobs.forEach(j => {
       const cs = getClaimState(j);
-      return cs.hasClaim && !cs.paid;
-    }).reduce((a, j) => a + ownClaimAmount(j, getClaimState(j)), 0);
+      if (!j.past && j.bill !== 'paid' && j.status === 'done' && !cs.hasClaim) {
+        unbilled += ownClaimAmount(j, cs);
+      }
+      // 청구 요청 중: 내가 제출한 청구 중 아직 지급 대기인 것만 건별로 합산(다른 작업자 청구는 제외)
+      billed += cs.pendingAmount;
+    });
 
     const sumCard = document.createElement('div');
     sumCard.className = 'card';
@@ -1569,9 +1689,104 @@
   }
 
   const claimSheet = document.getElementById('claimSheet');
+  let claimMemberRows = []; // 청구 창의 팀원 행들: [{ memberId, claimId, paid, name, days, amount, bank, note }]
+  let removedMemberClaimIds = []; // 이번 수정에서 삭제한 기존 팀원 청구 키
   function syncModalBgLock() {
     if (typeof window.MM_SYNC_MODAL_LOCK === 'function') window.MM_SYNC_MODAL_LOCK();
   }
+
+  function updateClaimTotal() {
+    const el = document.getElementById('claimTotal');
+    if (!el) return;
+    let total = Number(document.getElementById('clAmount').value) || 0;
+    claimMemberRows.forEach(r => { total += Number(r.amount) || 0; });
+    el.textContent = won(total);
+  }
+
+  function bindMemberRowEvents() {
+    claimMemberRows.forEach((r, i) => {
+      const bind = (id, field) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.oninput = () => { r[field] = String(el.value || ''); updateClaimTotal(); };
+      };
+      bind('memName_' + i, 'name');
+      bind('memDays_' + i, 'days');
+      bind('memAmount_' + i, 'amount');
+      bind('memBank_' + i, 'bank');
+      bind('memNote_' + i, 'note');
+      const rm = document.getElementById('memRemove_' + i);
+      if (rm) rm.onclick = () => removeMemberRow(i);
+    });
+  }
+
+  function renderMemberRows() {
+    const host = document.getElementById('memberRows');
+    if (!host) return;
+    host.innerHTML = claimMemberRows.map((r, i) => {
+      const stateText = r.claimId ? (r.paid ? '지급 완료' : '청구 중 (지급 대기)') : '';
+      return `<div class="claim-block claim-member-block" data-member-idx="${i}">
+        <div class="claim-block-head">
+          <span class="claim-block-title">팀원 ${i + 1}</span>
+          <span class="claim-row-state">${esc(stateText)}</span>
+          <button class="claim-row-remove" id="memRemove_${i}" type="button" aria-label="팀원 ${i + 1} 삭제">삭제</button>
+        </div>
+        <div class="field">
+          <label for="memName_${i}">이름</label>
+          <input class="input-field" id="memName_${i}" type="text" value="${esc(r.name)}" placeholder="팀원 이름">
+        </div>
+        <div class="field-2">
+          <div class="field">
+            <label for="memDays_${i}">일수</label>
+            <input class="input-field" id="memDays_${i}" type="number" min="0" step="0.5" value="${esc(r.days)}" placeholder="예: 2">
+          </div>
+          <div class="field">
+            <label for="memAmount_${i}">청구 금액(원)</label>
+            <input class="input-field" id="memAmount_${i}" type="number" min="0" step="10000" value="${esc(r.amount)}" placeholder="예: 240,000">
+          </div>
+        </div>
+        <div class="field">
+          <label for="memBank_${i}">입금 계좌 <span class="opt">선택</span></label>
+          <input class="input-field" id="memBank_${i}" type="text" value="${esc(r.bank)}" placeholder="팀원 본인 계좌 (선택)">
+        </div>
+        <div class="field">
+          <label for="memNote_${i}">메모 <span class="opt">선택</span></label>
+          <input class="input-field" id="memNote_${i}" type="text" value="${esc(r.note)}" placeholder="예: 추가 자재비, 주차비, 특이사항">
+        </div>
+      </div>`;
+    }).join('');
+    bindMemberRowEvents();
+    updateClaimTotal();
+  }
+
+  function addMemberRow() {
+    if (!claimingJob) return;
+    const workerKey = getWorkerKey();
+    claimMemberRows.push({
+      memberId: makeUniqueMemberId(claimingJob.id, workerKey),
+      claimId: '', paid: false,
+      name: '', days: '', amount: '', bank: '', note: ''
+    });
+    renderMemberRows();
+    try { const el = document.getElementById('memName_' + (claimMemberRows.length - 1)); if (el && el.focus) el.focus(); } catch (_) {}
+  }
+
+  function removeMemberRow(idx) {
+    if (idx < 0 || idx >= claimMemberRows.length) return;
+    const removed = claimMemberRows.splice(idx, 1)[0];
+    if (removed && removed.claimId) {
+      removedMemberClaimIds.push(removed.claimId);
+      showToast('청구 요청을 보내면 이 팀원 청구는 삭제돼요.');
+    }
+    renderMemberRows();
+  }
+
+  ['clAmount', 'clDays'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', updateClaimTotal);
+  });
+  document.getElementById('addMemberBtn').addEventListener('click', addMemberRow);
+
   function openClaim(j) {
     const cs = getClaimState(j);
     if (j.status !== 'done' && !cs.hasClaim) {
@@ -1580,15 +1795,52 @@
     }
     claimingJob = j;
     document.getElementById('claimTitle').textContent = `${j.site} · ${j.trade}`;
-    document.getElementById('clDays').value = (cs.hasClaim && cs.days > 0) ? cs.days : (j.days ?? 1);
-    const amtEl = document.getElementById('clAmount');
-    // 일당이 미정(0)이면 금액을 아무 값(300,000원 등)으로 채우지 않고 빈칸으로 둔다.
-    // 이미 내 청구가 있으면 내 청구 금액·메모를 그대로 보여 준다(다른 작업자 청구 아님).
+    const prof = window.MM_WORKER_PROFILE || {};
+    const myName = String(prof.workerName || prof.name || '').trim();
+    const myBank = String(prof.bankAccount || '').trim();
+    const self = cs.self;
     const baseAmt = (Number(j.days) || 0) * (Number(j.rate) || 0);
-    const presetAmt = cs.hasClaim ? (cs.amount > 0 ? cs.amount : baseAmt) : baseAmt;
-    amtEl.value = presetAmt > 0 ? presetAmt : '';
+
+    // 본인 행: 이미 올린 본인 청구가 있으면 그 내용으로, 없으면 로그인한 본인 이름·계좌를 자동으로 채운다.
+    const nameEl = document.getElementById('clName');
+    nameEl.value = (self && self.workerName) ? self.workerName : myName;
+    nameEl.placeholder = myName || '이름';
+    const daysEl = document.getElementById('clDays');
+    const amtEl = document.getElementById('clAmount');
+    if (self) {
+      daysEl.value = self.days > 0 ? self.days : (j.days ?? 1);
+      amtEl.value = self.amount > 0 ? self.amount : '';
+    } else if (cs.hasClaim) {
+      // 이미 팀원 청구만 올라간 공정: 본인 청구를 새로 만들지 않도록 빈칸으로 둔다.
+      daysEl.value = '';
+      amtEl.value = '';
+    } else {
+      daysEl.value = j.days ?? 1;
+      // 일당이 미정(0)이면 금액을 아무 값(300,000원 등)으로 채우지 않고 빈칸으로 둔다.
+      amtEl.value = baseAmt > 0 ? baseAmt : '';
+    }
     amtEl.placeholder = '예: 300,000';
-    document.getElementById('clNote').value = cs.hasClaim ? cs.note : '';
+    const bankEl = document.getElementById('clBank');
+    bankEl.value = self ? String(self.bankAccount || '') : myBank;
+    bankEl.placeholder = myBank ? myBank : '예: 기업 000-000000-00-000 홍길동';
+    document.getElementById('clNote').value = self ? self.note : '';
+    const selfState = document.getElementById('clSelfState');
+    if (selfState) selfState.textContent = self ? claimStatusBadge(self.paid).text : '';
+
+    // 이미 올린 팀원 청구들을 각각 자기 키·이름·금액 그대로 불러온다.
+    claimMemberRows = cs.members.map(m => ({
+      memberId: m.memberId,
+      claimId: m.claimId,
+      paid: m.paid,
+      name: m.workerName || '',
+      days: m.days > 0 ? m.days : '',
+      amount: m.amount > 0 ? m.amount : '',
+      bank: m.bankAccount || '',
+      note: m.note || ''
+    }));
+    removedMemberClaimIds = [];
+    renderMemberRows();
+
     claimSheet.classList.add('open');
     syncModalBgLock();
   }
@@ -1607,41 +1859,146 @@
       closeClaimSheet();
       return;
     }
-    const days = Number(document.getElementById('clDays').value) || 0;
-    const amount = Number(document.getElementById('clAmount').value) || 0;
-    if (!(days > 0)) { showToast('실제 일한 일수를 입력해 주세요.'); try { document.getElementById('clDays').focus(); } catch (_) {} return; }
-    if (!(amount > 0)) { showToast('청구 금액을 입력해 주세요.'); try { document.getElementById('clAmount').focus(); } catch (_) {} return; }
-    const note = document.getElementById('clNote').value.trim();
-    // 공용 wjob:<jobId>에는 청구 금액·메모·청구 상태·일수를 쓰지 않는다.
-    // 다른 작업자가 같은 공정을 보고 있어도 내 청구 내용이 그 화면에 섞이지 않게,
-    // 내 청구는 아래 worker_claim(작업자 고유 claimId)에만 저장한다.
-    // 메인 앱(사장님)으로 바로 올라가는 실제 청구 요청 (worker/sync.js가 Firestore kv로 동기화)
-    // 작업자마다 고유 claimId를 써서 같은 공정에 여러 명이 청구해도 덮어쓰지 않는다.
-    const claimId = cs.hasClaim ? cs.claimId : makeClaimId(j.id, cs.workerKey);
+    const prof = window.MM_WORKER_PROFILE || {};
+    const myUid = String(prof.workerUid || prof.uid || '').trim();
+    const myName = String(prof.workerName || prof.name || '').trim();
+    const workerKey = cs.workerKey || getWorkerKey();
+
+    const selfName = String(document.getElementById('clName').value || '').trim() || myName;
+    const selfDays = Number(document.getElementById('clDays').value) || 0;
+    const selfAmount = Number(document.getElementById('clAmount').value) || 0;
+    const selfBank = String(document.getElementById('clBank').value || '').trim();
+    const selfNote = String(document.getElementById('clNote').value || '').trim();
+
+    // 본인 청구: 기존 청구가 있거나 값을 하나라도 넣었으면 검증한다.
+    const selfTouched = !!cs.self || selfDays > 0 || selfAmount > 0 || !!selfNote;
+    if (selfTouched) {
+      if (!(selfDays > 0)) { showToast('실제 일한 일수를 입력해 주세요.'); try { document.getElementById('clDays').focus(); } catch (_) {} return; }
+      if (!(selfAmount > 0)) { showToast('청구 금액을 입력해 주세요.'); try { document.getElementById('clAmount').focus(); } catch (_) {} return; }
+    }
+
+    // 팀원 청구: 행마다 이름·일수·금액을 따로 검증한다.
+    const memberInputs = [];
+    for (let i = 0; i < claimMemberRows.length; i++) {
+      const r = claimMemberRows[i];
+      const name = String(r.name || '').trim();
+      const days = Number(r.days) || 0;
+      const amount = Number(r.amount) || 0;
+      const bank = String(r.bank || '').trim();
+      const note = String(r.note || '').trim();
+      const blank = !r.claimId && !name && !days && !amount && !bank && !note;
+      if (blank) continue; // 추가만 하고 아무것도 안 넣은 빈 행은 건너뛴다
+      if (!name) { showToast('팀원 이름을 입력해 주세요.'); try { document.getElementById('memName_' + i).focus(); } catch (_) {} return; }
+      if (!(days > 0)) { showToast('팀원의 일수를 입력해 주세요.'); try { document.getElementById('memDays_' + i).focus(); } catch (_) {} return; }
+      if (!(amount > 0)) { showToast('팀원의 청구 금액을 입력해 주세요.'); try { document.getElementById('memAmount_' + i).focus(); } catch (_) {} return; }
+      memberInputs.push({ row: r, name, days, amount, bank, note });
+    }
+
+    if (!selfTouched && !memberInputs.length && !removedMemberClaimIds.length) {
+      showToast('청구할 내용을 입력해 주세요.');
+      return;
+    }
+
     const now = new Date();
     const pad = n => String(n).padStart(2, '0');
     const requestedAt = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}`;
-    const prof = window.MM_WORKER_PROFILE || {};
-    const payload = {
-      id: claimId,
+    const requestedIso = localIsoNow();
+    const basePayload = {
       jobId: j.id,
       site: j.site,
       trade: j.trade,
-      workerName: String(prof.workerName || prof.name || '').trim(),
-      workerUid: String(prof.workerUid || prof.uid || '').trim(),
-      workerKey: cs.workerKey,
-      bankAccount: String(prof.bankAccount || '').trim(),
-      days,
-      amount,
-      note,
+      workerUid: myUid,
+      workerKey,
       requestedAt,
-      requestedIso: localIsoNow(),
-      workDate: j.date || ''
+      requestedIso,
+      workDate: j.date || '',
+      submittedBy: myName || myUid,
+      submittedByUid: myUid,
+      submittedByName: myName
     };
-    // 같은 일감을 다시 청구하면 같은 키를 덮어써 최신 금액·메모로 갱신된다.
-    localStorage.setItem('worker_claim:' + claimId, JSON.stringify(payload));
+
+    let savedCount = 0;
+    let savedTotal = 0;
+
+    // 1) 본인 청구: 기존과 같은 키(worker_claim:wc_<jobId>__<workerKey>, 옛 형식은 옛 키 그대로)로 저장
+    if (selfTouched) {
+      const existing = cs.self;
+      const changed = !existing
+        || existing.workerName !== selfName
+        || existing.days !== selfDays
+        || existing.amount !== selfAmount
+        || existing.bankAccount !== selfBank
+        || existing.note !== selfNote;
+      if (changed) {
+        const claimId = existing ? existing.claimId : makeClaimId(j.id, workerKey);
+        const payload = {
+          ...basePayload,
+          id: claimId,
+          workerName: selfName,
+          bankAccount: selfBank,
+          days: selfDays,
+          amount: selfAmount,
+          note: selfNote,
+          claimKind: 'self',
+          isTeamMember: false
+        };
+        localStorage.setItem('worker_claim:' + claimId, JSON.stringify(payload));
+        savedCount++;
+        savedTotal += selfAmount;
+      }
+    }
+
+    // 2) 팀원 청구: 팀원마다 자기 키(worker_claim:wc_<jobId>__<workerKey>__m_<memberId>)로 각각 저장
+    memberInputs.forEach(m => {
+      const r = m.row;
+      const existing = r.claimId ? findClaimEntryById(cs.entries, r.claimId) : null;
+      const changed = !existing
+        || existing.workerName !== m.name
+        || existing.days !== m.days
+        || existing.amount !== m.amount
+        || existing.bankAccount !== m.bank
+        || existing.note !== m.note;
+      if (!changed) return;
+      const memberId = r.memberId || makeUniqueMemberId(j.id, workerKey);
+      r.memberId = memberId;
+      const claimId = existing ? existing.claimId : makeMemberClaimId(j.id, workerKey, memberId);
+      r.claimId = claimId;
+      const payload = {
+        ...basePayload,
+        id: claimId,
+        workerName: m.name,
+        bankAccount: m.bank,
+        days: m.days,
+        amount: m.amount,
+        note: m.note,
+        isTeamMember: true,
+        claimKind: 'member',
+        memberId
+      };
+      localStorage.setItem('worker_claim:' + claimId, JSON.stringify(payload));
+      savedCount++;
+      savedTotal += m.amount;
+    });
+
+    // 3) 팀원 행에서 삭제한 기존 팀원 청구는 저장할 때 함께 지운다(본인 청구 키는 절대 지우지 않는다).
+    let removedCount = 0;
+    removedMemberClaimIds.forEach(id => {
+      if (!isMemberClaimId(id)) return;
+      if (localStorage.getItem('worker_claim:' + id) !== null) removedCount++;
+      localStorage.removeItem('worker_claim:' + id);
+      localStorage.removeItem('bill_claim_paid:' + id);
+    });
+
+    if (!savedCount && !removedCount) {
+      showToast('변경된 청구 내용이 없어요.');
+      return;
+    }
     closeClaimSheet();
-    showToast('비용 청구 요청을 보냈어요.');
+    if (savedCount > 1 || removedCount > 0) {
+      showToast(`청구 ${savedCount}건(합계 ${won(savedTotal)})을 보냈어요.` + (removedCount ? ` 팀원 청구 ${removedCount}건을 삭제했어요.` : ''));
+    } else {
+      showToast('비용 청구 요청을 보냈어요.');
+    }
     render();
   });
 

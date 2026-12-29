@@ -21,7 +21,7 @@
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261229w9">
+<link rel="stylesheet" href="styles.css?v=20261229w10">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -109,20 +109,46 @@
         <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
       </button>
     </div>
-    <div class="field-2">
-      <div class="field">
-        <label for="clDays">실제 일한 일수</label>
-        <input class="input-field" id="clDays" type="number" min="0" step="0.5" placeholder="예: 2">
+    <p class="claim-sheet-desc">본인 청구 아래 <b>+ 팀원 추가</b>로 팀원 여러 명분을 각각 따로 올릴 수 있어요.</p>
+
+    <div class="claim-block" data-kind="self">
+      <div class="claim-block-head">
+        <span class="claim-block-title">본인</span>
+        <span class="claim-row-state" id="clSelfState"></span>
       </div>
       <div class="field">
-        <label for="clAmount">청구 금액(원)</label>
-        <input class="input-field" id="clAmount" type="number" min="0" step="10000" placeholder="예: 300,000">
+        <label for="clName">이름</label>
+        <input class="input-field" id="clName" type="text" placeholder="이름">
+      </div>
+      <div class="field-2">
+        <div class="field">
+          <label for="clDays">실제 일한 일수</label>
+          <input class="input-field" id="clDays" type="number" min="0" step="0.5" placeholder="예: 2">
+        </div>
+        <div class="field">
+          <label for="clAmount">청구 금액(원)</label>
+          <input class="input-field" id="clAmount" type="number" min="0" step="10000" placeholder="예: 300,000">
+        </div>
+      </div>
+      <div class="field">
+        <label for="clBank">입금 계좌 <span class="opt">선택</span></label>
+        <input class="input-field" id="clBank" type="text" placeholder="예: 기업 000-000000-00-000 홍길동">
+      </div>
+      <div class="field">
+        <label for="clNote">추가 비용·메모</label>
+        <textarea class="textarea-field" id="clNote" placeholder="예: 추가 자재비, 주차비, 특이사항"></textarea>
       </div>
     </div>
-    <div class="field">
-      <label for="clNote">추가 비용·메모</label>
-      <textarea class="textarea-field" id="clNote" placeholder="예: 추가 자재비, 주차비, 특이사항"></textarea>
+
+    <div class="claim-member-rows" id="memberRows"></div>
+
+    <button class="btn" id="addMemberBtn" type="button" style="width:100%">+ 팀원 추가</button>
+
+    <div class="claim-total-row">
+      <span>총 청구 금액</span>
+      <b id="claimTotal">0원</b>
     </div>
+
     <button class="btn primary" id="submitClaim" type="button" style="width:100%">청구 요청 보내기</button>
   </div>
 </div>
@@ -306,8 +332,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261229w9"></script>
-<script type="module" src="sync.js?v=20261229w9"></script>
+<script src="app.js?v=20261229w10"></script>
+<script type="module" src="sync.js?v=20261229w10"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (비용 청구 · 로그인/회원가입 · 설정 · 개인정보 수정 창 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,

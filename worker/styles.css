@@ -1077,7 +1077,97 @@ html[data-theme="white"] #workerMapCarNaviBtn [fill="#141414"] { fill: #FFFFFF; 
   border-color: var(--t-badge-active-border);
 }
 /* 내 공정 카드에 함께 보여 주는 청구 상태 줄 (청구 중 (지급 대기) · 지급 완료) */
-.claim-state-line { margin: 0; display: flex; }
+.claim-state-line { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.claim-count-text { font-size: 12px; color: var(--t-quiet-68); }
+
+/* 청구 대상별 건 목록: 본인 + 추가한 팀원 청구를 건별로 따로 표시 */
+.claim-entry-list { display: flex; flex-direction: column; gap: 8px; }
+.claim-entry {
+  background: var(--t-subcard-input);
+  border: 0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.claim-entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.claim-entry-who { font-size: 13.5px; font-weight: 700; color: var(--t-text); }
+.claim-entry-amt { font-size: 14.5px; font-weight: 800; color: var(--t-text); white-space: nowrap; }
+.claim-entry-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.claim-entry-info { font-size: 12px; color: var(--t-quiet-68); }
+.claim-entry-note { margin: 0; font-size: 12.5px; color: var(--t-note-fg); line-height: 1.45; }
+.claim-entry-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 2px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t-quiet-68);
+}
+.claim-entry-total b { font-size: 15px; font-weight: 800; color: var(--t-text); letter-spacing: -0.01em; }
+
+/* 청구 창: 본인·팀원 입력 블록 */
+.claim-sheet-desc { margin: 0; font-size: 12px; color: var(--t-quiet-68); line-height: 1.45; }
+.claim-sheet-desc b { color: var(--t-text); }
+.claim-block {
+  background: var(--t-subcard);
+  border: 0;
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* 서브카드(.claim-block) 안 입력칸은 서브카드 입력 토큰으로 구분 (블랙 #1C1C1E · 화이트 #FFFFFF) */
+.claim-block .input-field,
+.claim-block .textarea-field {
+  background: var(--t-subcard-input);
+}
+.claim-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.claim-block-title { font-size: 14px; font-weight: 800; color: var(--t-text); }
+.claim-row-state { font-size: 11.5px; font-weight: 600; color: var(--t-quiet-68); }
+.claim-row-remove {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--t-del-fg);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.claim-row-remove:active { background: var(--t-del-active-bg); color: var(--t-del-active-fg); }
+.claim-member-rows { display: flex; flex-direction: column; gap: 10px; }
+.claim-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--t-quiet-68);
+}
+.claim-total-row b { font-size: 17px; font-weight: 800; color: var(--t-text); letter-spacing: -0.01em; }
 
 /* ===== 버튼 ===== */
 .btn-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
