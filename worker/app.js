@@ -297,6 +297,12 @@
     return 'wc_' + safe + '__' + (workerKey || getWorkerKey());
   }
   function normalizeWorkerName(v) { return String(v || '').replace(/\s+/g, '').trim(); }
+  function parseJsonSafe(raw) {
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (_) { return null; }
+  }
+  // 이 청구(worker_claim 값)가 지금 로그인한 작업자 본인의 것인지 판별한다.
+  // 다른 작업자의 청구 키가 동기화로 이 기기에 내려와도 절대 내 청구로 취급하지 않는다.
   function isOwnClaimPayload(p, claimId) {
     if (!p || typeof p !== 'object') return false;
     const prof = window.MM_WORKER_PROFILE || {};
@@ -306,34 +312,56 @@
     const pName = normalizeWorkerName(p.workerName || p.worker || '');
     if (myUid && pUid) return myUid === pUid;
     if (myName && pName) return myName === pName;
-    if (!pUid && !pName) return true; // 옛 청구(작성자 정보 없음)는 이 기기 주인 것으로 본다
-    if (!myUid && !myName) return claimId === makeLegacyClaimId((p.jobId) || '');
-    return false;
+    if (!myUid && !myName) return claimId === makeLegacyClaimId(p.jobId || ''); // 비로그인 미리보기: 옛 형식만
+    const pKey = String(p.workerKey || '').trim();
+    if (pKey) return pKey === getWorkerKey();
+    if (pUid || pName) return false; // 남의 작성자 정보가 있으면 내 것이 아니다
+    // 작성자 정보가 없는 아주 옛 청구는 옛 형식 키일 때만 이 기기 주인 것으로 본다
+    return claimId === makeLegacyClaimId(p.jobId || '');
   }
   function getClaimState(j) {
     const workerKey = getWorkerKey();
     const newId = makeClaimId(j.id, workerKey);
     const legacyId = makeLegacyClaimId(j.id);
+    const safeJob = String(j.id || 'job').replace(/[^A-Za-z0-9_-]/g, '_');
     let claimId = newId;
     let hasClaim = false;
     let legacy = false;
-    if (localStorage.getItem('worker_claim:' + newId)) {
-      hasClaim = true;
-    } else {
-      const rawLegacy = localStorage.getItem('worker_claim:' + legacyId);
-      if (rawLegacy) {
-        let lp = null;
-        try { lp = JSON.parse(rawLegacy); } catch (_) { lp = null; }
-        const legacyJob = (lp && lp.jobId) ? lp.jobId : j.id;
-        if (legacyJob === j.id && isOwnClaimPayload(lp, legacyId)) {
-          claimId = legacyId;
-          hasClaim = true;
-          legacy = true;
-        }
+    let payload = null;
+    const ownPayload = (claimKey) => {
+      const p = parseJsonSafe(localStorage.getItem('worker_claim:' + claimKey));
+      if (!p || typeof p !== 'object') return null;
+      if (p.jobId && p.jobId !== j.id) return null;
+      if (!isOwnClaimPayload(p, claimKey)) return null;
+      return p;
+    };
+    // 1) 현재 작업자 고유 키의 새 형식 청구
+    let p = ownPayload(newId);
+    if (p) { hasClaim = true; payload = p; }
+    // 2) 옛 형식 worker_claim:wc_<jobId> (작성자가 나와 일치할 때만)
+    if (!hasClaim) {
+      p = ownPayload(legacyId);
+      if (p) { claimId = legacyId; hasClaim = true; legacy = true; payload = p; }
+    }
+    // 3) 로그인 정보가 바뀌어 workerKey가 달라진 경우까지 같은 jobId의 내 청구를 찾는다
+    if (!hasClaim) {
+      const prefix = 'worker_claim:wc_' + safeJob + '__';
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(prefix) !== 0) continue;
+        const otherId = k.slice('worker_claim:'.length);
+        const op = ownPayload(otherId);
+        if (op) { claimId = otherId; hasClaim = true; payload = op; break; }
       }
     }
-    const paid = localStorage.getItem('bill_claim_paid:' + claimId) === '1';
-    return { claimId, hasClaim, paid, legacy, workerKey };
+    const paid = hasClaim && localStorage.getItem('bill_claim_paid:' + claimId) === '1';
+    return {
+      claimId, hasClaim, paid, legacy, workerKey,
+      amount: hasClaim ? (Number(payload.amount) || 0) : 0,
+      days: hasClaim ? (Number(payload.days) || 0) : 0,
+      note: hasClaim ? String(payload.note || payload.memo || '') : '',
+      requestedAt: hasClaim ? String(payload.requestedAt || '') : ''
+    };
   }
   function localIsoNow() {
     const d = new Date();
@@ -671,10 +699,7 @@
         if (linked.st.trade) base.trade = linked.st.trade;
         if (ds.length) { base.days = ds.length; base.dateKeys = ds; }
       }
-      const raw = localStorage.getItem('wjob:' + j.id);
-      let patch = null;
-      try { patch = raw ? JSON.parse(raw) : null; } catch (_) { patch = null; }
-      return patch ? { ...base, ...patch } : base;
+      return applyJobPatch(base, 'wjob:' + j.id);
     });
     schedules.forEach(s => {
       (s.steps || []).forEach(st => {
@@ -694,13 +719,26 @@
           memo: st.memo || '',
           past: s.contractStatus === 'past' || s.mainStatus === 'past'
         };
-        const raw = localStorage.getItem('wjob:' + st.jobId);
-        let patch = null;
-        try { patch = raw ? JSON.parse(raw) : null; } catch (_) { patch = null; }
-        out.push(patch ? { ...base, ...patch } : base);
+        out.push(applyJobPatch(base, 'wjob:' + st.jobId));
       });
     });
     return out;
+  }
+
+  // wjob:<jobId>는 여러 작업자가 함께 읽는 공용 값이라 상태(status)만 반영한다.
+  // 청구 금액·메모·청구 상태·청구 일수는 작업자마다 다르므로 공용 패치에서 읽지 않고
+  // 본인 worker_claim(작업자 고유 키)에서만 읽는다(getClaimState).
+  function applyJobPatch(base, key) {
+    const raw = localStorage.getItem(key);
+    if (!raw) return base;
+    const patch = parseJsonSafe(raw);
+    if (!patch || typeof patch !== 'object') return base;
+    const clean = { ...patch };
+    delete clean.bill;
+    delete clean.claimAmount;
+    delete clean.claimNote;
+    delete clean.days;
+    return { ...base, ...clean };
   }
 
   function getScheduleGeo(s) {
@@ -854,31 +892,37 @@
   }
 
   function renderJobCard(j, allowClaim) {
-    const amt = Number(j.claimAmount) || (Number(j.days)||0)*(Number(j.rate)||0);
     const cs = getClaimState(j);
+    // 금액·메모·청구 일수는 내 청구(worker_claim, 작업자 고유 키)가 있을 때만 그 값을 쓴다.
+    // 다른 작업자가 같은 공정에 청구한 금액·메모·상태는 내 화면에 절대 보이지 않는다.
+    const baseAmt = (Number(j.days) || 0) * (Number(j.rate) || 0);
+    const amt = cs.hasClaim ? (cs.amount > 0 ? cs.amount : baseAmt) : baseAmt;
+    const daysText = (cs.hasClaim && cs.days > 0) ? cs.days : j.days;
     // 비용 청구 탭에서는 사장님이 지급 완료('1')했는지, 청구만 올라가 대기 중인지 배지로 보여 준다.
     const claimBadgeText = cs.paid ? '지급 완료' : '청구 중 (지급 대기)';
     const claimBadgeCls = cs.paid ? 'paid' : 'billed';
-    const badgeCls = allowClaim ? (cs.hasClaim ? claimBadgeCls : j.bill) : j.status;
-    const badgeText = allowClaim ? (cs.hasClaim ? claimBadgeText : BILL_LABEL[j.bill]) : STATUS_LABEL[j.status];
-    const showClaimBtn = allowClaim && !cs.paid && j.bill !== 'paid';
-    const hasExistingClaim = cs.hasClaim || j.bill === 'billed';
+    const settled = !cs.hasClaim && j.bill === 'paid'; // 기본 예시의 정산 완료 공정
+    const badgeCls = allowClaim ? (cs.hasClaim ? claimBadgeCls : (settled ? 'paid' : 'unbilled')) : j.status;
+    const badgeText = allowClaim ? (cs.hasClaim ? claimBadgeText : (settled ? BILL_LABEL.paid : BILL_LABEL.unbilled)) : STATUS_LABEL[j.status];
+    const showClaimBtn = allowClaim && !cs.paid && !settled;
+    const hasExistingClaim = cs.hasClaim;
     // 작업 완료(done) 상태일 때만 새로 청구할 수 있다. 이미 올린 청구는 수정할 수 있다.
     const claimAllowed = j.status === 'done' || hasExistingClaim;
     const claimBtnLabel = hasExistingClaim ? '청구 내역 수정' : '비용 청구하기';
     const amtText = amt > 0 ? won(amt) : '일당 미정';
+    const claimNote = cs.hasClaim ? cs.note : '';
     const box = document.createElement('div');
     box.className = 'job-box';
     box.innerHTML = `
       <div class="job-head">
         <div>
           <p class="job-name">${esc(j.site)} · ${esc(j.trade)}</p>
-          <p class="job-sub">${esc(j.date)} · ${j.days}일 · ${amtText}</p>
+          <p class="job-sub">${esc(j.date)} · ${daysText}일 · ${amtText}</p>
         </div>
         <span class="badge ${badgeCls}">${badgeText}</span>
       </div>
       ${(!allowClaim && cs.hasClaim) ? `<p class="claim-state-line"><span class="badge ${claimBadgeCls}">${claimBadgeText}</span></p>` : ''}
-      ${j.claimNote ? `<p class="note-box">청구 메모: ${esc(j.claimNote)}</p>` : (j.memo ? `<p class="note-box">${esc(j.memo)}</p>` : '')}
+      ${claimNote ? `<p class="note-box">청구 메모: ${esc(claimNote)}</p>` : (j.memo ? `<p class="note-box">${esc(j.memo)}</p>` : '')}
       ${allowClaim
         ? (showClaimBtn
             ? (claimAllowed
@@ -1460,15 +1504,22 @@
     appEl.appendChild(upCard);
   }
 
+  function ownClaimAmount(j, cs) {
+    const baseAmt = (Number(j.days) || 0) * (Number(j.rate) || 0);
+    return cs.hasClaim ? (cs.amount > 0 ? cs.amount : baseAmt) : baseAmt;
+  }
   function renderBill(jobs) {
-    const unbilled = jobs.filter(j => j.bill === 'unbilled' && !j.past && !getClaimState(j).hasClaim)
-      .reduce((a, j) => a + (Number(j.claimAmount) || (Number(j.days)||0)*(Number(j.rate)||0)), 0);
+    // 청구 대기 금액: 아직 청구하지 않았고 실제로 청구할 수 있는 완료(done) 공정만 합산한다.
+    // 미완료(대기·확인·준비 완료) 공정은 청구할 수 없으므로 합계에서 제외한다.
+    const unbilled = jobs.filter(j => {
+      if (j.past || j.bill === 'paid') return false;
+      return j.status === 'done' && !getClaimState(j).hasClaim;
+    }).reduce((a, j) => a + ownClaimAmount(j, getClaimState(j)), 0);
+    // 청구 요청 중: 내가 제출한 청구 중 아직 지급 대기인 것만(다른 작업자 청구는 제외)
     const billed = jobs.filter(j => {
       const cs = getClaimState(j);
-      if (cs.paid) return false;
-      return j.bill === 'billed' || cs.hasClaim;
-    })
-      .reduce((a, j) => a + (Number(j.claimAmount) || (Number(j.days)||0)*(Number(j.rate)||0)), 0);
+      return cs.hasClaim && !cs.paid;
+    }).reduce((a, j) => a + ownClaimAmount(j, getClaimState(j)), 0);
 
     const sumCard = document.createElement('div');
     sumCard.className = 'card';
@@ -1484,6 +1535,7 @@
           <div class="v">${won(billed)}</div>
         </div>
       </div>
+      <p class="note-box" style="margin-top:8px;">청구 대기 금액은 <b>작업 완료</b>된 공정 중 아직 청구하지 않은 금액만 합산합니다.</p>
     `;
     appEl.appendChild(sumCard);
 
@@ -1522,19 +1574,21 @@
   }
   function openClaim(j) {
     const cs = getClaimState(j);
-    if (j.status !== 'done' && !cs.hasClaim && j.bill !== 'billed') {
+    if (j.status !== 'done' && !cs.hasClaim) {
       showToast('작업 완료 후 청구할 수 있어요.');
       return;
     }
     claimingJob = j;
     document.getElementById('claimTitle').textContent = `${j.site} · ${j.trade}`;
-    document.getElementById('clDays').value = j.days ?? 1;
+    document.getElementById('clDays').value = (cs.hasClaim && cs.days > 0) ? cs.days : (j.days ?? 1);
     const amtEl = document.getElementById('clAmount');
     // 일당이 미정(0)이면 금액을 아무 값(300,000원 등)으로 채우지 않고 빈칸으로 둔다.
-    const presetAmt = Number(j.claimAmount) || ((Number(j.days) || 0) * (Number(j.rate) || 0));
+    // 이미 내 청구가 있으면 내 청구 금액·메모를 그대로 보여 준다(다른 작업자 청구 아님).
+    const baseAmt = (Number(j.days) || 0) * (Number(j.rate) || 0);
+    const presetAmt = cs.hasClaim ? (cs.amount > 0 ? cs.amount : baseAmt) : baseAmt;
     amtEl.value = presetAmt > 0 ? presetAmt : '';
     amtEl.placeholder = '예: 300,000';
-    document.getElementById('clNote').value = j.claimNote || '';
+    document.getElementById('clNote').value = cs.hasClaim ? cs.note : '';
     claimSheet.classList.add('open');
     syncModalBgLock();
   }
@@ -1548,7 +1602,7 @@
     if (!claimingJob) return;
     const j = claimingJob;
     const cs = getClaimState(j);
-    if (j.status !== 'done' && !cs.hasClaim && j.bill !== 'billed') {
+    if (j.status !== 'done' && !cs.hasClaim) {
       showToast('작업 완료 후 청구할 수 있어요.');
       closeClaimSheet();
       return;
@@ -1558,12 +1612,9 @@
     if (!(days > 0)) { showToast('실제 일한 일수를 입력해 주세요.'); try { document.getElementById('clDays').focus(); } catch (_) {} return; }
     if (!(amount > 0)) { showToast('청구 금액을 입력해 주세요.'); try { document.getElementById('clAmount').focus(); } catch (_) {} return; }
     const note = document.getElementById('clNote').value.trim();
-    saveJobPatch(j.id, {
-      days,
-      claimAmount: amount,
-      claimNote: note,
-      bill: 'billed'
-    });
+    // 공용 wjob:<jobId>에는 청구 금액·메모·청구 상태·일수를 쓰지 않는다.
+    // 다른 작업자가 같은 공정을 보고 있어도 내 청구 내용이 그 화면에 섞이지 않게,
+    // 내 청구는 아래 worker_claim(작업자 고유 claimId)에만 저장한다.
     // 메인 앱(사장님)으로 바로 올라가는 실제 청구 요청 (worker/sync.js가 Firestore kv로 동기화)
     // 작업자마다 고유 claimId를 써서 같은 공정에 여러 명이 청구해도 덮어쓰지 않는다.
     const claimId = cs.hasClaim ? cs.claimId : makeClaimId(j.id, cs.workerKey);
