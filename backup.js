@@ -1,6 +1,6 @@
 (() => {
   // auth.js · worker/sync.js의 isSyncKey와 같은 목록을 백업·복원한다.
-  const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
+  const isAppKey = k => k === 'custom_site_ids' || k === 'gantt_memos' || k === 'staff_roster' ||
     /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile|wjob):/.test(k) ||
     /^(worker_|claim)/.test(k);
   const snapshot = () => Object.fromEntries(

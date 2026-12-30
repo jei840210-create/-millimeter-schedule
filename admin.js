@@ -35,6 +35,66 @@ const TRADE_PALETTE = [
   '#7C3AED','#0284C7','#059669','#DB2777','#DC2626','#65A30D','#64748B'
 ];
 
+// ── 가입 직원 명단(공정표 윗줄) ──────────────────────────────────────────
+// Firestore users에서 관리자(owner)·직원(staff)만 골라, 가입 순서와 상관없이
+// 1번 정인용 · 2번 김기열 · 그 뒤 가입순(같으면 이름순)으로 정렬한다.
+// MM_STAFF_ROSTER_PURE_START
+const STAFF_ROSTER_KEY = 'staff_roster';
+function staffNameKey(v) { return String(v || '').replace(/\s+/g, ''); }
+function staffCreatedMs(v) {
+  if (typeof v === 'number' && isFinite(v)) return v;
+  if (v && typeof v.toMillis === 'function') { try { return v.toMillis(); } catch (_) {} }
+  if (v && typeof v.seconds === 'number') return v.seconds * 1000;
+  if (typeof v === 'string') { const t = Date.parse(v); if (!isNaN(t)) return t; }
+  return 0;
+}
+function staffEntryFromUser(uid, data) {
+  const d = data || {};
+  if (d.disabled === true) return null;
+  if (d.role !== 'owner' && d.role !== 'staff') return null;
+  const name = String(d.name || '').trim();
+  if (!name) return null;
+  return {
+    uid: String(uid || ''),
+    name,
+    position: String(d.position || '').trim(),
+    role: d.role,
+    createdAtMs: staffCreatedMs(d.createdAt)
+  };
+}
+function sortStaffRoster(rows) {
+  const arr = (Array.isArray(rows) ? rows : [])
+    .filter(r => r && String(r.name || '').trim())
+    .map(r => ({
+      uid: String(r.uid || ''),
+      name: String(r.name).trim(),
+      position: String(r.position || '').trim(),
+      role: r.role === 'owner' ? 'owner' : 'staff',
+      createdAtMs: Number(r.createdAtMs) || 0
+    }));
+  arr.sort((a, b) => (a.createdAtMs - b.createdAtMs) || a.name.localeCompare(b.name, 'ko'));
+  // 같은 이름의 계정이 여럿이면 먼저 가입한 하나만 남긴다.
+  const uniq = [];
+  arr.forEach(e => { if (!uniq.some(u => u.name === e.name)) uniq.push(e); });
+  const picked = [];
+  const isPicked = e => picked.indexOf(e) >= 0;
+  // 1번 줄: 이름에 '정인용'이 들어간 계정, 없으면 첫 관리자(owner)
+  let first = uniq.find(e => staffNameKey(e.name).includes('정인용'));
+  if (!first) first = uniq.find(e => e.role === 'owner');
+  if (first) picked.push(first);
+  // 2번 줄: 이름에 '김기열'이 들어간 계정
+  const second = uniq.find(e => !isPicked(e) && staffNameKey(e.name).includes('김기열'));
+  if (second) picked.push(second);
+  uniq.forEach(e => { if (!isPicked(e)) picked.push(e); });
+  return picked;
+}
+function staffRosterForStorage(sorted) {
+  return (sorted || []).map(e => ({
+    name: e.name, position: e.position, role: e.role, createdAtMs: e.createdAtMs
+  }));
+}
+// MM_STAFF_ROSTER_PURE_END
+
 export function initAdmin({ db, selectedSignupTrades }) {
   let customTrades = [];
   // 삭제한 기본 공정 이름 목록. settings/trades 문서에 함께 명시 저장하고,
@@ -50,6 +110,9 @@ export function initAdmin({ db, selectedSignupTrades }) {
   let currentUser = null;
   let pendingLogoDataUrl = null;
   let unsubBrand = null;
+  let unsubStaffRoster = null;
+  let staffRosterRows = [];
+  let staffRosterSorted = [];
 
   // 브랜드 수정 요소
   const topBrandArea = document.getElementById('topBrandArea');
@@ -542,6 +605,81 @@ export function initAdmin({ db, selectedSignupTrades }) {
     memberMgrMsg.className = 'auth-msg ' + (kind || 'err');
   }
 
+  // ── 가입 직원 명단(공정표 윗줄) ──────────────────────────────
+  // 관리자(owner) 계정만 users 전체를 읽을 수 있어(보안 규칙), 사장 앱이 명단을 만들어
+  // localStorage['staff_roster'](작업공간 동기화 키)에 남기면 직원 앱도 같은 명단을 받는다.
+  function readStaffRosterCache() {
+    try {
+      const raw = localStorage.getItem(STAFF_ROSTER_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function writeStaffRoster(sorted) {
+    const json = JSON.stringify(staffRosterForStorage(sorted));
+    if (localStorage.getItem(STAFF_ROSTER_KEY) === json) return false;
+    try { localStorage.setItem(STAFF_ROSTER_KEY, json); } catch (_) {}
+    return true;
+  }
+  function stopStaffRosterWatch() {
+    if (unsubStaffRoster) { try { unsubStaffRoster(); } catch (_) {} unsubStaffRoster = null; }
+  }
+  function publishStaffRoster(rows) {
+    staffRosterRows = Array.isArray(rows) ? rows : [];
+    staffRosterSorted = sortStaffRoster(staffRosterRows);
+    writeStaffRoster(staffRosterSorted);
+    try { window.dispatchEvent(new CustomEvent('mm-staff-changed')); } catch (_) {
+      try { if (typeof window.MM_REFRESH_STAFF === 'function') window.MM_REFRESH_STAFF(); } catch (_) {}
+    }
+  }
+  function startStaffRosterWatch() {
+    stopStaffRosterWatch();
+    if (!currentUser || currentUserRole !== 'owner') return;
+    try {
+      unsubStaffRoster = onSnapshot(collection(db, 'users'), (snap) => {
+        const rows = [];
+        snap.forEach(d => {
+          const entry = staffEntryFromUser(d.id, d.data() || {});
+          if (entry) rows.push(entry);
+        });
+        publishStaffRoster(rows);
+      }, () => {});
+    } catch (_) { unsubStaffRoster = null; }
+  }
+  async function refreshStaffRoster() {
+    if (!currentUser || currentUserRole !== 'owner') return staffRosterSorted.slice();
+    try {
+      const snap = await getDocs(collection(db, 'users'));
+      const rows = [];
+      snap.forEach(d => {
+        const entry = staffEntryFromUser(d.id, d.data() || {});
+        if (entry) rows.push(entry);
+      });
+      publishStaffRoster(rows);
+    } catch (_) {}
+    return staffRosterSorted.slice();
+  }
+  async function updateStaffPosition(name, position) {
+    if (!currentUser || currentUserRole !== 'owner') return false;
+    const target = String(name || '').trim();
+    const hit = staffRosterRows.find(r => r.name === target);
+    if (!hit || !hit.uid) return false;
+    await updateDoc(doc(db, 'users', hit.uid), { position: String(position || '').trim() });
+    return true;
+  }
+  // 사장 기기에서는 다른 기기(시공팀 앱 등)가 오래된 명단을 되돌려 쓴 경우를 바로잡는다.
+  try {
+    window.addEventListener('storage', () => {
+      if (!currentUser || currentUserRole !== 'owner') return;
+      if (!staffRosterSorted.length) return;
+      const want = JSON.stringify(staffRosterForStorage(staffRosterSorted));
+      if (localStorage.getItem(STAFF_ROSTER_KEY) !== want) {
+        writeStaffRoster(staffRosterSorted);
+        try { window.dispatchEvent(new CustomEvent('mm-staff-changed')); } catch (_) {}
+      }
+    });
+  } catch (_) {}
+
   async function loadMembers() {
     if (!memberMgrList || currentUserRole !== 'owner' || !currentUser) return;
     memberMgrList.innerHTML = '<div style="font-size:12px;color:var(--quiet);padding:8px 0;">불러오는 중...</div>';
@@ -709,10 +847,14 @@ export function initAdmin({ db, selectedSignupTrades }) {
     renderSignupTradeChips,
     renderTradeChipsInto,
     getTradeOptionList: getAllTrades,
+    getStaffRoster: () => (staffRosterSorted.length ? staffRosterForStorage(staffRosterSorted) : readStaffRosterCache()),
+    refreshStaffRoster,
+    updateStaffPosition,
     setSession(user, role) {
       currentUser = user || null;
       currentUserRole = role || null;
       if (unsubBrand) { try { unsubBrand(); } catch (_) {} unsubBrand = null; }
+      stopStaffRosterWatch();
       document.body.classList.toggle('is-owner-mode', role === 'owner');
       document.body.classList.toggle('is-staff-mode', role === 'staff');
       if (!user) {
@@ -740,6 +882,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
       unsubBrand = onSnapshot(doc(db, 'settings', 'brand'), (snap) => {
         if (snap.exists()) applyBrand(snap.data());
       }, () => {});
+      if (role === 'owner') startStaffRosterWatch();
     }
   };
 }

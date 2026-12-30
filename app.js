@@ -1334,6 +1334,89 @@
     }
   }
 
+  // ── 가입한 관리자·직원(owner·staff) 명단으로 공정표 윗줄을 만든다 ──────────
+  // · 사장 앱(admin.js)이 Firestore users에서 만든 명단을 localStorage['staff_roster']에 두고
+  //   작업공간으로 동기화한다. auth.js의 window.MM_GET_STAFF_ROSTER()가 있으면 그것을 쓴다.
+  // · 순서는 가입 순서와 상관없이 항상 1번 정인용, 2번 김기열, 그 뒤 가입순(같으면 이름순).
+  const STAFF_ROSTER_KEY = 'staff_roster';
+  const MEMO_ROW_KEY = '비고';
+  const STAFF_COLOR_PALETTE = [
+    '#7C3AED', '#0891B2', '#DB2777', '#059669', '#0284C7',
+    '#DC2626', '#65A30D', '#4F46E5', '#0D9488', '#9333EA', '#B45309', '#1D4ED8'
+  ];
+  const STAFF_FIXED_COLORS = { '정인용': '#2563EB', '김기열': '#D97706', '비고': '#0F766E' };
+  function staffNameKey(v) { return String(v || '').replace(/\s+/g, ''); }
+  function staffColorFor(name) {
+    const key = String(name || '').trim();
+    if (!key) return STAFF_FIXED_COLORS[MEMO_ROW_KEY];
+    if (STAFF_FIXED_COLORS[key]) return STAFF_FIXED_COLORS[key];
+    let h = 0;
+    for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return STAFF_COLOR_PALETTE[h % STAFF_COLOR_PALETTE.length];
+  }
+  function sortStaffRoster(list) {
+    const arr = (Array.isArray(list) ? list : [])
+      .filter(e => e && String(e.name || '').trim())
+      .map(e => ({
+        name: String(e.name).trim(),
+        position: String(e.position || '').trim(),
+        role: e.role === 'owner' ? 'owner' : 'staff',
+        createdAtMs: Number(e.createdAtMs) || 0
+      }));
+    arr.sort((a, b) => (a.createdAtMs - b.createdAtMs) || a.name.localeCompare(b.name, 'ko'));
+    const uniq = [];
+    arr.forEach(e => { if (!uniq.some(u => u.name === e.name)) uniq.push(e); });
+    const picked = [];
+    const isPicked = e => picked.indexOf(e) >= 0;
+    let first = uniq.find(e => staffNameKey(e.name).includes('정인용'));
+    if (!first) first = uniq.find(e => e.role === 'owner');
+    if (first) picked.push(first);
+    const second = uniq.find(e => !isPicked(e) && staffNameKey(e.name).includes('김기열'));
+    if (second) picked.push(second);
+    uniq.forEach(e => { if (!isPicked(e)) picked.push(e); });
+    return picked;
+  }
+  function readStaffRosterStorage() {
+    try {
+      const raw = localStorage.getItem(STAFF_ROSTER_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function getStaffRoster() {
+    let list = null;
+    try {
+      if (typeof window.MM_GET_STAFF_ROSTER === 'function') {
+        const fromAuth = window.MM_GET_STAFF_ROSTER();
+        if (Array.isArray(fromAuth)) list = fromAuth;
+      }
+    } catch (_) { list = null; }
+    if (!list) list = readStaffRosterStorage();
+    return sortStaffRoster(list);
+  }
+  let lastGanttFingerprint = null;
+  function ganttDisplayFingerprint() {
+    let siteCount = 0, siteBytes = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('site:') === 0) { siteCount++; siteBytes += (localStorage.getItem(k) || '').length; }
+      }
+    } catch (_) {}
+    return [
+      localStorage.getItem(STAFF_ROSTER_KEY) || '',
+      localStorage.getItem('gantt_memos') || '',
+      localStorage.getItem('custom_site_ids') || '',
+      siteCount, siteBytes
+    ].join('§');
+  }
+  // 명단·메모·현장이 바뀌었을 때만 다시 그린다(같으면 아무 일도 하지 않음).
+  function refreshGanttIfChanged(force) {
+    const fp = ganttDisplayFingerprint();
+    if (force !== true && fp === lastGanttFingerprint) return;
+    render();
+  }
+
   function renderGantt(sites) {
     const _nowY = new Date();
     const _curYear = _nowY.getFullYear();
@@ -1446,27 +1529,77 @@
     const rowItems = [];
     const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
 
-    // Always-visible top rows directly under dates: 비고 + 정인용·김기열·장세미·박상협
+    // Always-visible top rows directly under dates: 가입한 관리자·직원(owner·staff) + 비고
+    // (순서: 정인용 → 김기열 → 나머지 가입순. 아직 가입하지 않은 사람의 메모는 비고 줄에 [이름]을 붙여 표시)
     const ganttMemos = getGanttMemos();
-    const pinnedRows = [
-      { key: '정인용', sub: '대표', defColor: '#2563EB' },
-      { key: '김기열', sub: '대표', defColor: '#D97706' },
-      { key: '장세미', sub: '대리', defColor: '#7C3AED' },
-      { key: '박상협', sub: '대리', defColor: '#0891B2' },
-      { key: '비고', sub: '', defColor: '#0F766E' }
-    ];
+    const staffRows = getStaffRoster();
+    lastGanttFingerprint = ganttDisplayFingerprint();
+    const staffNameSet = new Set(staffRows.map(s => s.name));
+    const pinnedRows = staffRows
+      .map(s => ({ key: s.name, sub: s.position || '', defColor: staffColorFor(s.name) }))
+      .concat([{ key: MEMO_ROW_KEY, sub: '', defColor: STAFF_FIXED_COLORS[MEMO_ROW_KEY] }]);
+    function memoRowInfo(mm) {
+      let rawOwner = String((mm && mm.owner) || MEMO_ROW_KEY).trim() || MEMO_ROW_KEY;
+      if (rawOwner === MEMO_ROW_KEY) {
+        // 예전 시트 가져오기(비고 줄 + memo '시트 줄: 이름')로 저장된 메모도 원래 이름을 붙여 보여 준다.
+        const legacy = String((mm && mm.memo) || '').trim().match(/^시트 줄:\s*(.+)$/);
+        const legacyName = legacy ? legacy[1].trim() : '';
+        if (legacyName && !staffNameSet.has(legacyName)) rawOwner = legacyName;
+      }
+      if (rawOwner === MEMO_ROW_KEY) return { rowKey: MEMO_ROW_KEY, rawOwner, matched: true };
+      if (staffNameSet.has(rawOwner)) return { rowKey: rawOwner, rawOwner, matched: true };
+      // 아직 가입하지 않은 사람·직원 줄이 아닌 이름(장세미·전달사항·설계팀·결제일 등)은
+      // 메모를 버리지 않고 비고 줄에 [이름]을 붙여 그대로 보여 준다.
+      return { rowKey: MEMO_ROW_KEY, rawOwner, matched: false };
+    }
+    function memoBarText(mm, info) {
+      const title = String((mm && mm.title) || '');
+      if (info.matched) return title;
+      const prefix = `[${info.rawOwner}]`;
+      return title.indexOf(prefix) === 0 ? title : `${prefix} ${title}`.trim();
+    }
     pinnedRows.forEach((pr, pIdx) => {
       const isLastPinned = pIdx === pinnedRows.length - 1;
       const bBottom = isLastPinned ? '1.5px solid rgb(127 127 127 / .28)' : '1px solid rgb(127 127 127 / .12)';
-      const rowH = '40px';
-      const isStaff = pr.key !== '비고';
+      const isStaff = pr.key !== MEMO_ROW_KEY;
       const prof = isStaff ? getStaffProfile(pr.key, pr.defColor) : null;
-      const displayName = (prof && prof.name) ? prof.name : pr.key;
-      const displaySub = (prof && prof.role) ? prof.role : pr.sub;
+      const displayName = pr.key;
+      const displaySub = isStaff ? (pr.sub || (prof && prof.role) || '') : '';
       const displayColor = (prof && prof.color) ? prof.color : pr.defColor;
+
+      // 이 줄에 표시할 메모를 모으고, 날짜가 겹치면 위아래로 쌓는다(비고 줄에 여러 이름이 모여도 깔끔하게).
+      const rowMemoPlaced = [];
+      ganttMemos.forEach(mm => {
+        const info = memoRowInfo(mm);
+        if (info.rowKey !== pr.key) return;
+        const sIso = mm.start || '';
+        const eIso = mm.end || sIso;
+        const i0 = dayIndex[sIso];
+        const i1 = dayIndex[eIso];
+        if (i0 === undefined && i1 === undefined) return;
+        const sIdx = i0 !== undefined ? i0 : 0;
+        const eIdx = i1 !== undefined ? i1 : totalDays - 1;
+        if (eIdx < sIdx) return;
+        rowMemoPlaced.push({ mm, info, sIdx, eIdx });
+      });
+      rowMemoPlaced.sort((a, b) => a.sIdx - b.sIdx || a.eIdx - b.eIdx);
+      const memoLaneEnds = [];
+      rowMemoPlaced.forEach(p => {
+        let lane = memoLaneEnds.findIndex(endIdx => p.sIdx > endIdx);
+        if (lane === -1) { lane = memoLaneEnds.length; memoLaneEnds.push(p.eIdx); }
+        else memoLaneEnds[lane] = p.eIdx;
+        p.lane = lane;
+      });
+      const memoLaneH = 30;
+      const memoLaneGap = 4;
+      const memoPad = 5;
+      const rowH = memoLaneEnds.length
+        ? Math.max(40, memoPad * 2 + memoLaneEnds.length * memoLaneH + (memoLaneEnds.length - 1) * memoLaneGap)
+        : 40;
+
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
-      lr.style.cssText = `height:${rowH};border-bottom:${bBottom};background:var(--fill);`;
+      lr.style.cssText = `height:${rowH}px;border-bottom:${bBottom};background:var(--fill);`;
       const main = document.createElement('div');
       main.className = 'gantt-left-main';
       main.style.cursor = 'pointer';
@@ -1481,7 +1614,7 @@
 
       const tr = document.createElement('div');
       tr.className = 'gantt-track';
-      tr.style.cssText = `height:${rowH};border-bottom:${bBottom};background-image:${gridBg};background-size:${cellW}px 100%;background-repeat:repeat-x;cursor:pointer;`;
+      tr.style.cssText = `height:${rowH}px;border-bottom:${bBottom};background-image:${gridBg};background-size:${cellW}px 100%;background-repeat:repeat-x;cursor:pointer;`;
       tr.title = `${displayName} 빈 날짜 칸을 눌러 일정 추가`;
       tr.addEventListener('click', (e) => {
         if (e.target.closest('.gantt-seg')) return;
@@ -1491,31 +1624,22 @@
         const clickedDate = days[dayIdx] ? days[dayIdx].key : null;
         openMemoSheet(null, pr.key, clickedDate);
       });
-      ganttMemos.forEach(mm => {
-        const mmOwner = mm.owner || '비고';
-        if (mmOwner !== pr.key) return;
-        const sIso = mm.start || '';
-        const eIso = mm.end || sIso;
-        const i0 = dayIndex[sIso];
-        const i1 = dayIndex[eIso];
-        if (i0 === undefined && i1 === undefined) return;
-        const sIdx = i0 !== undefined ? i0 : 0;
-        const eIdx = i1 !== undefined ? i1 : totalDays - 1;
-        if (eIdx < sIdx) return;
+      rowMemoPlaced.forEach(({ mm, info, sIdx, eIdx, lane }) => {
         const barW = (eIdx - sIdx + 1) * cellW - 1;
         const mseg = document.createElement('button');
         mseg.className = 'gantt-seg';
         mseg.type = 'button';
-        mseg.style.cssText = `top:5px;height:30px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
-        const memoFullText = mm.title || displayName;
+        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
+        const memoFullText = memoBarText(mm, info) || displayName;
         mseg.textContent = memoFullText;
-        mseg.title = `${displayName} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
+        mseg.title = `${info.matched ? displayName : info.rawOwner + ' · 비고'} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
         let memoEstW = 0;
         for (const ch of memoFullText) memoEstW += ch.charCodeAt(0) > 127 ? 11 : 6.5;
         const memoClipped = memoEstW > Math.max(12, barW - 8);
         mseg.addEventListener('click', () => {
-          if (memoClipped) openBarPreview(memoFullText, () => openMemoSheet(mm, pr.key));
-          else openMemoSheet(mm, pr.key);
+          const editOwner = info.matched ? pr.key : MEMO_ROW_KEY;
+          if (memoClipped) openBarPreview(memoFullText, () => openMemoSheet(mm, editOwner));
+          else openMemoSheet(mm, editOwner);
         });
         tr.appendChild(mseg);
       });
@@ -2818,17 +2942,20 @@
   });
   document.getElementById('closeClaimsSheet').addEventListener('click', () => claimsSheet.classList.remove('open'));
   claimsSheet.addEventListener('click', e => { if (e.target === claimsSheet) claimsSheet.classList.remove('open'); });
-  // 다른 탭·Firestore 스냅샷(시공팀 앱에서 올라온 청구·지급 상태)이 반영되면
-  // 청구 배지와 열려 있는 청구 창을 즉시 다시 그린다.
+  // 다른 탭·Firestore 스냅샷(시공팀 앱에서 올라온 청구·지급 상태, 가입 직원 명단·시트에서 가져온 메모)이 반영되면
+  // 청구 배지·열린 청구 창·공정표를 즉시 다시 그린다.
   window.addEventListener('storage', () => {
     try {
       updateClaimBadge();
       if (claimsSheet && claimsSheet.classList.contains('open')) renderClaimsSheet();
+      refreshGanttIfChanged();
     } catch (_) {}
+  });
+  window.addEventListener('mm-staff-changed', () => {
+    try { refreshGanttIfChanged(); } catch (_) {}
   });
   // Gantt "비고" memo sheet
   const GANTT_MEMOS_KEY = 'gantt_memos';
-  const MEMO_DEFAULT_COLORS = { '비고': '#059669', '정인용': '#2563EB', '김기열': '#D97706', '장세미': '#7C3AED', '박상협': '#0891B2' };
   const MEMO_COLORS = CUSTOM_COLOR_PALETTE;
   let editingMemoId = null;
   let editingMemoColor = '#0F766E';
@@ -2853,13 +2980,28 @@
       });
     });
   }
+  // 담당자 선택 칸: 비고 + 지금 가입한 관리자·직원 줄(같은 순서).
+  // 이미 저장된 메모가 아직 가입하지 않은 이름이면 그 이름을 임시 항목으로 남겨 고쳐 저장해도 이름이 사라지지 않게 한다.
+  function populateMemoOwnerOptions(currentOwner) {
+    const sel = document.getElementById('memoOwner');
+    if (!sel) return;
+    const names = getStaffRoster().map(s => s.name);
+    const cur = String(currentOwner || '').trim();
+    const extra = (cur && cur !== MEMO_ROW_KEY && names.indexOf(cur) < 0) ? cur : '';
+    let html = names.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
+    if (extra) html += `<option value="${escHtml(extra)}">${escHtml(extra)} (미가입 · 비고 줄에 표시)</option>`;
+    html += `<option value="${MEMO_ROW_KEY}">${MEMO_ROW_KEY} (할 일·메모)</option>`;
+    sel.innerHTML = html;
+    sel.value = (cur && (names.indexOf(cur) >= 0 || cur === MEMO_ROW_KEY || cur === extra)) ? cur : MEMO_ROW_KEY;
+  }
   function openMemoSheet(mm, presetOwner, presetDate) {
     const n = new Date();
     const p2 = x => String(x).padStart(2, '0');
     const todayIso = presetDate || `${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`;
-    const owner = (mm && mm.owner) ? mm.owner : (presetOwner || '비고');
+    const owner = (mm && mm.owner) ? String(mm.owner).trim() : (presetOwner || MEMO_ROW_KEY);
     editingMemoId = mm ? mm.id : null;
-    editingMemoColor = (mm && mm.color) ? mm.color : (MEMO_DEFAULT_COLORS[owner] || '#0F766E');
+    editingMemoColor = (mm && mm.color) ? mm.color : staffColorFor(owner);
+    populateMemoOwnerOptions(owner);
     document.getElementById('memoSheetTitle').textContent = mm ? `${owner} 일정 수정` : `${owner} 일정 추가`;
     document.getElementById('memoOwner').value = owner;
     document.getElementById('memoTitle').value = mm ? (mm.title || '') : '';
@@ -2908,24 +3050,26 @@
     render();
   });
 
-  // Staff profile sheet (정인용, 김기열, 장세미, 박상협)
+  // Staff profile sheet (가입한 관리자·직원 줄에서 열림 — 직책·연락처·색은 staff_profile:<이름>에 저장)
   function escHtml(v) {
     return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
   }
   function getStaffProfile(key, defColor) {
+    const entry = getStaffRoster().find(s => s.name === key) || null;
+    const rosterPos = (entry && entry.position) ? entry.position : '';
     try {
       const raw = localStorage.getItem('staff_profile:' + key);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
-        name: parsed.name || key,
-        role: parsed.role || '',
+        name: key,
+        role: rosterPos || parsed.role || '',
         phone: parsed.phone || '',
         email: parsed.email || '',
         memo: parsed.memo || '',
-        color: parsed.color || defColor || MEMO_DEFAULT_COLORS[key] || '#2563EB'
+        color: parsed.color || defColor || staffColorFor(key)
       };
     } catch {
-      return { name: key, role: '', phone: '', email: '', memo: '', color: defColor || MEMO_DEFAULT_COLORS[key] || '#2563EB' };
+      return { name: key, role: rosterPos, phone: '', email: '', memo: '', color: defColor || staffColorFor(key) };
     }
   }
   function saveStaffProfile(key, data) {
@@ -2965,6 +3109,14 @@
     const email = document.getElementById('staffEmail').value.trim();
     const memo = document.getElementById('staffMemo').value.trim();
     saveStaffProfile(editingStaffKey, { name, role, phone, email, memo, color: editingStaffColor });
+    // 직책이 바뀌었으면 계정 프로필(users 문서)의 직책도 사장 계정에서 같이 바꿔 준다(모든 기기에 반영).
+    const entry = getStaffRoster().find(s => s.name === editingStaffKey) || null;
+    const prevPos = (entry && entry.position) ? entry.position : '';
+    if (role !== prevPos && typeof window.MM_UPDATE_STAFF_POSITION === 'function') {
+      try {
+        Promise.resolve(window.MM_UPDATE_STAFF_POSITION(editingStaffKey, role)).catch(() => {});
+      } catch (_) {}
+    }
     staffSheet.classList.remove('open');
     showToast(`'${name}' 정보를 저장했어요.`);
     render();
@@ -2979,6 +3131,8 @@
       render();
     } catch (_) {}
   };
+  // 가입 직원 명단·시트에서 가져온 메모·현장이 바뀌면 auth.js가 이 함수를 부른다.
+  window.MM_REFRESH_STAFF = () => { try { refreshGanttIfChanged(); } catch (_) {} };
 
   updateClaimBadge();
 

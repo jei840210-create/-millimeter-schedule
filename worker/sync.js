@@ -33,7 +33,7 @@ const db = getFirestore(app);
 const INVITE_KEY = 'mm_worker_pending_invite';
 // worker_claim: (시공팀이 보낸 비용 청구) · bill_claim_paid: (사장님 지급 상태) · wjob: (작업자 공정 상태)를
 // 메인 앱과 함께 동기화한다. 메인 auth.js · backup.js의 키 목록과 항상 같게 유지한다.
-const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
+const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' || k === 'staff_roster' ||
   /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile|wjob):/.test(k) ||
   /^(worker_|claim)/.test(k);
 

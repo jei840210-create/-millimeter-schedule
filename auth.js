@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261230a1";
+import { initAdmin } from "./admin.js?v=20261230a3";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -35,7 +35,7 @@ const selectedSignupTrades = new Set();
 const INVITE_KEY = 'mm_pending_invite';
 // 메인 앱 auth.js · 시공팀 worker/sync.js · backup.js의 동기화 키 목록은 항상 같게 유지한다.
 // wjob:(작업자 공정 상태) · worker_claim:(청구) · bill_claim_paid:(지급 상태) 등 양방향 동기화 키 포함.
-const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' ||
+const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' || k === 'staff_roster' ||
   /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile|wjob):/.test(k) ||
   /^(worker_|claim)/.test(k);
 let pendingInvite = null;
@@ -233,6 +233,35 @@ window.MM_GET_SESSION = () => ({
   role: currentUserRole || '',
   email: currentUserEmail || ''
 });
+// 공정표 윗줄에 쓸 가입 직원 명단 — 사장 앱(admin.js)이 Firestore users에서 만들어
+// localStorage['staff_roster'](작업공간 동기화 키)에 두면 여기서 읽는다.
+// 아직 명단이 오기 전이어도, 내가 관리자·직원이면 내 줄만큼은 바로 보이게 내 프로필을 더한다.
+function readStaffRosterStorage() {
+  try {
+    const raw = localStorage.getItem('staff_roster');
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+window.MM_GET_STAFF_ROSTER = () => {
+  const list = readStaffRosterStorage().slice();
+  if (currentUserProfile && (currentUserRole === 'owner' || currentUserRole === 'staff')) {
+    const myName = String(currentUserProfile.name || '').trim();
+    if (myName && !list.some(e => e && String(e.name || '').trim() === myName)) {
+      list.push({
+        name: myName,
+        position: String(currentUserProfile.position || '').trim(),
+        role: currentUserRole,
+        createdAtMs: 0
+      });
+    }
+  }
+  return list;
+};
+window.MM_UPDATE_STAFF_POSITION = (name, position) => admin.updateStaffPosition(name, position);
+function refreshStaffUI() {
+  try { if (typeof window.MM_REFRESH_STAFF === 'function') window.MM_REFRESH_STAFF(); } catch (_) {}
+}
 function notifyAuthSession() {
   try { window.dispatchEvent(new CustomEvent('mm-auth-changed')); } catch (_) {}
 }
@@ -380,6 +409,7 @@ async function saveProfile() {
     if (currentUserRole === 'staff' || currentUserRole === 'owner') currentUserProfile.position = f.position;
     if (currentUserRole === 'worker') currentUserProfile.trades = f.trades.slice();
     renderAccountText(f.name, currentRoleLabel || '회원');
+    refreshStaffUI();
     profileBusy = false;
     if (profileSaveBtn) { profileSaveBtn.disabled = false; profileSaveBtn.textContent = '저장'; }
     forceCloseProfileSheet();
@@ -771,6 +801,7 @@ onAuthStateChanged(auth, async (user) => {
     gate.style.display = 'flex';
     accountBar.style.display = 'none';
     notifyAuthSession();
+    refreshStaffUI();
     return;
   }
   let displayName = user.displayName || user.email;
@@ -834,4 +865,5 @@ onAuthStateChanged(auth, async (user) => {
     requestAnimationFrame(() => window.MM_SCROLL_GANTT_TODAY());
   }
   notifyAuthSession();
+  refreshStaffUI();
 });

@@ -27,8 +27,22 @@ const SITE_STATUS_KO = { pre: '계약 전', plan: '계약 전', contracted: '계
 const SITE_STATUS_CODE = { '계약 전': 'pre', '계약 완료': 'contracted', '진행 중': 'active', '완료': 'past' };
 const STEP_STATUS_KO = { wait: '대기', confirm: '확인', ready: '준비 완료', done: '작업 완료' };
 const STEP_STATUS_CODE = { '대기': 'wait', '확인': 'confirm', '준비 완료': 'ready', '작업 완료': 'done' };
-const PINNED_STAFF = ['정인용', '김기열', '장세미', '박상협'];
-const MEMO_COLOR = { '비고': '#0F766E', '정인용': '#2563EB', '김기열': '#D97706', '장세미': '#7C3AED', '박상협': '#0891B2' };
+// 직원일정 줄 이름: 앱이 쓰는 가입 직원 명단(localStorage['staff_roster'] · MM_GET_STAFF_ROSTER)을 그대로 쓴다.
+// 아직 가입하지 않은 이름(장세미·전달사항·설계팀·결제일 등)도 줄 이름을 바꾸지 않고 보존한다.
+const MEMO_ROW_KEY = '비고';
+const STAFF_COLOR_PALETTE = [
+  '#7C3AED', '#0891B2', '#DB2777', '#059669', '#0284C7',
+  '#DC2626', '#65A30D', '#4F46E5', '#0D9488', '#9333EA', '#B45309', '#1D4ED8'
+];
+const STAFF_FIXED_COLORS = { '비고': '#0F766E', '정인용': '#2563EB', '김기열': '#D97706' };
+function staffColorForLabel(name) {
+  const key = String(name || '').trim();
+  if (!key) return STAFF_FIXED_COLORS[MEMO_ROW_KEY];
+  if (STAFF_FIXED_COLORS[key]) return STAFF_FIXED_COLORS[key];
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return STAFF_COLOR_PALETTE[h % STAFF_COLOR_PALETTE.length];
+}
 
 class UserError extends Error {}
 
@@ -428,10 +442,18 @@ function appMemoText(m) {
   const extra = memo && memo.indexOf('시트 줄:') !== 0 ? memo : '';
   return [title, extra].filter(Boolean).join(' / ');
 }
+function memoRowLabel(m) {
+  const owner = String(m && m.owner || '').trim();
+  if (owner && owner !== MEMO_ROW_KEY) return owner;
+  // 예전에 '비고' 줄로 가져온 메모(memo에 '시트 줄: 이름'이 남아 있음)도 원래 줄 이름을 살린다.
+  const legacy = String(m && m.memo || '').trim().match(/^시트 줄:\s*(.+)$/);
+  if (legacy && legacy[1].trim()) return legacy[1].trim();
+  return MEMO_ROW_KEY;
+}
 function localMemoToRow(m, updatedAt) {
   return normMemoRow({
     memo_id: m.id,
-    row_label: m.owner || '비고',
+    row_label: memoRowLabel(m),
     date: m.start || '',
     text: appMemoText(m),
     updated_at: updatedAt
@@ -450,9 +472,8 @@ function sigSite(siteRow, stepRows) {
   return JSON.stringify([fields, steps]);
 }
 function sigMemo(r) {
-  // 앱의 고정 줄은 정인용·김기열·장세미·박상협 4명 + 비고뿐이라,
-  // 시트의 다른 줄 이름(오윤숙·전달사항·설계팀·결제일 등)은 앱에서 '비고'로 보인다. 비교할 때도 그렇게 맞춘다.
-  const label = PINNED_STAFF.includes(r.row_label) ? r.row_label : '비고';
+  // 줄 이름을 그대로 비교한다(가입 안 한 이름도 비고로 바꾸지 않고 보존).
+  const label = String(r && r.row_label || '').trim() || MEMO_ROW_KEY;
   return JSON.stringify([label, r.date, r.text]);
 }
 function makeSnapshotSigs(sites, steps, memos) {
@@ -547,16 +568,17 @@ function siteRowToAppObj(r, steps) {
 }
 function memoRowToAppObj(r) {
   if (!r || !r.memo_id || !r.date) return null;
-  const pinned = PINNED_STAFF.includes(r.row_label);
-  const owner = pinned ? r.row_label : '비고';
+  // 줄 이름(row_label)을 그대로 앱의 owner로 보존한다. 가입 전 이름은 앱에서 비고 줄에 [이름]으로 보이고,
+  // 그 사람이 가입하면 바로 자기 줄로 옮겨 보인다.
+  const label = String(r.row_label || '').trim() || MEMO_ROW_KEY;
   return {
     id: r.memo_id,
-    owner,
+    owner: label,
     title: r.text || '',
     start: r.date,
     end: r.date,
-    color: MEMO_COLOR[owner] || MEMO_COLOR['비고'],
-    memo: pinned ? '' : ('시트 줄: ' + r.row_label)
+    color: staffColorForLabel(label),
+    memo: ''
   };
 }
 function clearSiteOverrides(id) {
