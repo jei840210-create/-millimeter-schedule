@@ -438,6 +438,7 @@
       const appNameEnc = encodeURIComponent('https://jei840210-create.github.io/-millimeter-schedule/');
       const kakaoAppUrl = `kakaomap://search?q=${encAddr}`;
       const naverAppUrl = `nmap://search?query=${encAddr}&appname=${appNameEnc}`;
+      const tmapAppUrl = `tmap://search?name=${encAddr}`;
       const kakaoWebUrl = `https://map.kakao.com/link/search/${encAddr}`;
       addrEl.innerHTML = `<b>${esc(shortName)}</b> · ${esc(geo.address)}`;
       linkEl.href = kakaoWebUrl;
@@ -445,7 +446,7 @@
       linkEl.style.display = '';
       if (kakaoLink) { kakaoLink.href = kakaoAppUrl; kakaoLink.style.display = ''; }
       if (naverLink) { naverLink.href = naverAppUrl; naverLink.style.display = ''; }
-      if (tmapAppLink) tmapAppLink.style.display = 'none';
+      if (tmapAppLink) { tmapAppLink.href = tmapAppUrl; tmapAppLink.style.display = ''; }
       if (naviRow) naviRow.style.display = 'none';
     } else {
       addrEl.innerHTML = `<b>${esc(shortName)}</b> · 주소가 아직 없어요 (현장 수정에서 입력)`;
