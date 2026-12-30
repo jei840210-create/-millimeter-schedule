@@ -1444,7 +1444,7 @@
     const startDate = new Date(ganttYear, 0, 1);
     const endDate = new Date(ganttYear, 11, 31);
     const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
-    const cellW = 58;
+    const cellW = 46;
     const dows = ['일','월','화','수','목','금','토'];
     const days = [];
     const monthStartIdx = {};
@@ -1485,19 +1485,27 @@
         ${Array.from({length: 12}, (_, i) => i + 1).map(m => `<button class="chip" data-gm="${m}" type="button" style="padding:5px 9px;font-size:11px;">${m}월</button>`).join('')}
       </div>
       <div class="gantt-shell">
-        <div class="gantt-left">
+        <div class="gantt-head-sticky">
           <div class="gantt-left-head">현장</div>
-          <div id="ganttLeftRows"></div>
+          <div class="gantt-head-view">
+            <div class="gantt-head-inner" style="width:${totalDays * cellW}px">
+              <div class="gantt-months">
+                ${monthGroups.map(g => `<div class="gantt-month-span" style="flex:0 0 ${g.count * cellW}px;width:${g.count * cellW}px"><span class="gantt-month-label">${g.count >= 4 ? g.label : g.short}</span></div>`).join('')}
+              </div>
+              <div class="gantt-dates">
+                ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => { const _hol = isKoreanHoliday(x.key); const _sat = x.dow === 6 && !_hol; const _sun = x.dow === 0; const _cls = ['gantt-day', (x.dow===0||x.dow===6)?'wknd':'', _sat?'is-sat':'', _sun?'is-sun':'', _hol?'is-holiday':'', x.key===_tk?'is-today':''].filter(Boolean).join(' '); return `<div class="${_cls}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`; }).join(''); })()}
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="gantt-scroll">
-          <div class="gantt-inner" style="width:${totalDays * cellW}px">
-            <div class="gantt-months">
-              ${monthGroups.map(g => `<div class="gantt-month-span" style="flex:0 0 ${g.count * cellW}px;width:${g.count * cellW}px"><span class="gantt-month-label">${g.count >= 4 ? g.label : g.short}</span></div>`).join('')}
+        <div class="gantt-body">
+          <div class="gantt-left">
+            <div id="ganttLeftRows"></div>
+          </div>
+          <div class="gantt-scroll">
+            <div class="gantt-inner" style="width:${totalDays * cellW}px">
+              <div id="ganttTracks"></div>
             </div>
-            <div class="gantt-dates">
-              ${(() => { const _n = new Date(); const _tk = `${_n.getFullYear()}-${String(_n.getMonth()+1).padStart(2,'0')}-${String(_n.getDate()).padStart(2,'0')}`; return days.map(x => { const _hol = isKoreanHoliday(x.key); const _sat = x.dow === 6 && !_hol; const _sun = x.dow === 0; const _cls = ['gantt-day', (x.dow===0||x.dow===6)?'wknd':'', _sat?'is-sat':'', _sun?'is-sun':'', _hol?'is-holiday':'', x.key===_tk?'is-today':''].filter(Boolean).join(' '); return `<div class="${_cls}" style="flex:0 0 ${cellW}px;width:${cellW}px;"><span>${dows[x.dow]}</span><b>${x.day}</b></div>`; }).join(''); })()}
-            </div>
-            <div id="ganttTracks"></div>
           </div>
         </div>
       </div>
@@ -1523,6 +1531,7 @@
     }
 
     const scrollEl = card.querySelector('.gantt-scroll');
+    const headView = card.querySelector('.gantt-head-view');
     const leftRows = card.querySelector('#ganttLeftRows');
     const tracks = card.querySelector('#ganttTracks');
     const visCountEl = card.querySelector('#ganttVisibleCount');
@@ -1590,12 +1599,12 @@
         else memoLaneEnds[lane] = p.eIdx;
         p.lane = lane;
       });
-      const memoLaneH = 30;
-      const memoLaneGap = 4;
-      const memoPad = 5;
+      const memoLaneH = 24;
+      const memoLaneGap = 3;
+      const memoPad = 4;
       const rowH = memoLaneEnds.length
-        ? Math.max(40, memoPad * 2 + memoLaneEnds.length * memoLaneH + (memoLaneEnds.length - 1) * memoLaneGap)
-        : 40;
+        ? Math.max(32, memoPad * 2 + memoLaneEnds.length * memoLaneH + (memoLaneEnds.length - 1) * memoLaneGap)
+        : 32;
 
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
@@ -1629,13 +1638,14 @@
         const mseg = document.createElement('button');
         mseg.className = 'gantt-seg';
         mseg.type = 'button';
-        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 52 ? '10px' : '11px'};padding:0 4px;`;
+        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 42 ? '9.5px' : '10px'};padding:0 3px;`;
         const memoFullText = memoBarText(mm, info) || displayName;
         mseg.textContent = memoFullText;
         mseg.title = `${info.matched ? displayName : info.rawOwner + ' · 비고'} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
         let memoEstW = 0;
-        for (const ch of memoFullText) memoEstW += ch.charCodeAt(0) > 127 ? 11 : 6.5;
-        const memoClipped = memoEstW > Math.max(12, barW - 8);
+        for (const ch of memoFullText) memoEstW += ch.charCodeAt(0) > 127 ? 10 : 6;
+        const memoClipped = memoEstW > Math.max(12, barW - 6);
+        if (memoClipped) mseg.classList.add('is-clipped');
         mseg.addEventListener('click', () => {
           const editOwner = info.matched ? pr.key : MEMO_ROW_KEY;
           if (memoClipped) openBarPreview(memoFullText, () => openMemoSheet(mm, editOwner));
@@ -1658,6 +1668,7 @@
         setActiveMonthChip(m);
         const idx = monthStartIdx[m] || 0;
         scrollEl.scrollLeft = Math.max(0, idx * cellW - 8);
+        if (headView) headView.scrollLeft = scrollEl.scrollLeft;
         sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(scrollEl.scrollLeft));
         updateVisibleRows();
       });
@@ -1731,9 +1742,9 @@
         p.lane = lane;
       });
       const laneCount = Math.max(1, laneEnds.length);
-      const laneH = 28;
-      const laneGap = 4;
-      const rowPad = 6;
+      const laneH = 22;
+      const laneGap = 3;
+      const rowPad = 4;
       // Always reserve 1 blank row below existing bars so users can tap any day to add another trade
       const totalLanes = laneCount + 1;
       const dynRowH = Math.max(66, rowPad * 2 + totalLanes * laneH + (totalLanes - 1) * laneGap);
@@ -1754,7 +1765,7 @@
         seg.style.setProperty('--seg-color', segColor);
         seg.style.background = isPreSite ? 'transparent' : segColor;
         const shortTrade = st.trade === '전기조명' ? '조명' : st.trade;
-        const barLabel = (barW < 52 && shortTrade.length > 2) ? shortTrade.slice(0, 2) : shortTrade;
+        const barLabel = (barW < 42 && shortTrade.length > 2) ? shortTrade.slice(0, 2) : shortTrade;
         const padL = 3;
         const padR = 3;
         const availW = Math.max(12, barW - padL - padR);
@@ -1822,6 +1833,8 @@
     let rafId = null;
     scrollEl.addEventListener('scroll', () => {
       sessionStorage.setItem('mm_gantt_scroll_' + ganttYear, String(scrollEl.scrollLeft));
+      // 고정된 날짜 머리줄(월·날짜 칸)을 본문 가로 스크롤과 같은 위치로 맞춰 칸이 어긋나지 않게 한다.
+      if (headView) headView.scrollLeft = scrollEl.scrollLeft;
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = null;
@@ -1837,19 +1850,22 @@
       }
     }, { passive: false });
     let dragDown = false, dragMoved = false, dragStartX = 0, dragStartLeft = 0;
-    scrollEl.addEventListener('mousedown', (e) => {
+    const startGanttDrag = (e) => {
       if (e.button !== 0) return;
       dragDown = true;
       dragMoved = false;
       dragStartX = e.clientX;
       dragStartLeft = scrollEl.scrollLeft;
-    });
+    };
+    scrollEl.addEventListener('mousedown', startGanttDrag);
+    if (headView) headView.addEventListener('mousedown', startGanttDrag);
     window.addEventListener('mousemove', (e) => {
       if (!dragDown) return;
       const dx = e.clientX - dragStartX;
       if (!dragMoved && Math.abs(dx) > 5) {
         dragMoved = true;
         scrollEl.classList.add('is-dragging');
+        if (headView) headView.classList.add('is-dragging');
       }
       if (dragMoved) {
         scrollEl.scrollLeft = dragStartLeft - dx;
@@ -1859,6 +1875,7 @@
       if (!dragDown) return;
       dragDown = false;
       scrollEl.classList.remove('is-dragging');
+      if (headView) headView.classList.remove('is-dragging');
     };
     window.addEventListener('mouseup', endMouseDrag);
     scrollEl.addEventListener('click', (e) => {
@@ -1868,6 +1885,37 @@
         dragMoved = false;
       }
     }, true);
+
+    // 날짜 머리줄 위에서도 손가락으로 밀거나 가로 휠을 굴리면 본문 가로 스크롤이 따라 움직이게 한다.
+    if (headView) {
+      let headTouchId = null, headTouchX = 0, headTouchY = 0, headTouchLeft = 0;
+      headView.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        headTouchId = e.touches[0].identifier;
+        headTouchX = e.touches[0].clientX;
+        headTouchY = e.touches[0].clientY;
+        headTouchLeft = scrollEl.scrollLeft;
+      }, { passive: true });
+      headView.addEventListener('touchmove', (e) => {
+        if (headTouchId === null || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - headTouchX;
+        const dy = e.touches[0].clientY - headTouchY;
+        // 가로로 민 경우에만 머리줄을 좌우로 옮기고, 세로로 문지르면 그대로 화면 스크롤에 맡긴다.
+        if (Math.abs(dx) > 4 && Math.abs(dx) >= Math.abs(dy)) {
+          e.preventDefault();
+          scrollEl.scrollLeft = headTouchLeft - dx;
+        }
+      }, { passive: false });
+      const endHeadTouch = () => { headTouchId = null; };
+      headView.addEventListener('touchend', endHeadTouch);
+      headView.addEventListener('touchcancel', endHeadTouch);
+      headView.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+          scrollEl.scrollLeft += e.deltaX;
+          e.preventDefault();
+        }
+      }, { passive: false });
+    }
 
     let initScroll = null;
     if (pendingGanttScroll !== null) {
@@ -1907,14 +1955,18 @@
 
   function wrap_gantt_init(card, scrollEl, initScroll, updateVisibleRows) {
     const target = initScroll || 0;
-    requestAnimationFrame(() => {
-      scrollEl.scrollLeft = target;
+    const headView = card.querySelector('.gantt-head-view');
+    const applyScroll = (left) => {
+      scrollEl.scrollLeft = left;
+      if (headView) headView.scrollLeft = scrollEl.scrollLeft;
       updateVisibleRows();
+    };
+    requestAnimationFrame(() => {
+      applyScroll(target);
     });
     setTimeout(() => {
       if (Math.abs((scrollEl.scrollLeft || 0) - target) > 4) {
-        scrollEl.scrollLeft = target;
-        updateVisibleRows();
+        applyScroll(target);
       }
     }, 90);
   }
@@ -2061,6 +2113,8 @@
     }
     const nextScroll = appEl.querySelector('.gantt-scroll');
     if (nextScroll && prevScroll > 0) nextScroll.scrollLeft = prevScroll;
+    const nextHeadView = appEl.querySelector('.gantt-head-view');
+    if (nextScroll && nextHeadView) nextHeadView.scrollLeft = nextScroll.scrollLeft;
   }
 
   // Step sheet

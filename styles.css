@@ -769,13 +769,44 @@
   }
   .gantt-shell {
     display: flex;
+    flex-direction: column;
     border-radius: var(--radius-part);
     background: var(--fill);
+    /* overflow: hidden은 스크롤 컨테이너가 되어 안쪽 position: sticky를 가두므로 clip을 쓴다(스크롤 컨테이너가 아니라서 sticky가 화면 위쪽에 고정됨). */
+    overflow: visible;
+    overflow: clip;
+    min-width: 0;
+  }
+  /* 날짜 머리줄(현장 + 월·요일·날짜): 아래로 스크롤해도 화면 맨 위에 고정한다. */
+  .gantt-head-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: stretch;
+    flex: 0 0 auto;
+    background: var(--fill);
+    border-bottom: 1px solid rgb(127 127 127 / .12);
+  }
+  .gantt-head-view {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow: hidden;
+    background: var(--fill);
+    cursor: grab;
+  }
+  .gantt-head-inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .gantt-body {
+    display: flex;
     min-width: 0;
   }
   .gantt-left {
     flex: 0 0 58px;
+    width: 58px;
     background: var(--fill);
     display: flex;
     flex-direction: column;
@@ -805,10 +836,15 @@
     background: var(--fill);
   }
   .gantt-left-head {
-    height: 68px;
+    flex: 0 0 58px;
+    width: 58px;
+    height: 62px;
     padding: 0 8px;
     display: flex;
     align-items: center;
+    position: relative;
+    z-index: 1;
+    box-shadow: 2px 0 6px rgb(0 0 0 / .06);
     font-size: 12px;
     font-weight: 700;
     color: var(--quiet);
@@ -940,7 +976,8 @@
     -webkit-overflow-scrolling: touch;
     cursor: grab;
   }
-  .gantt-scroll.is-dragging {
+  .gantt-scroll.is-dragging,
+  .gantt-head-view.is-dragging {
     cursor: grabbing;
     user-select: none;
   }
@@ -951,7 +988,7 @@
   }
   .gantt-dates {
     display: flex;
-    height: 44px;
+    height: 38px;
   }
   .gantt-day {
     flex: 0 0 38px;
@@ -1018,6 +1055,13 @@
     cursor: pointer;
     box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / .22);
     transition: transform 120ms ease-out;
+  }
+  .gantt-seg.is-clipped {
+    display: block;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .gantt-seg.status-ready {
     border: 0.75px solid var(--text);
@@ -3168,6 +3212,9 @@
 
   /* 5) 공정표(Gantt) — 매트 블랙 그리드 + 얇은 흰색 선 + 오늘 날짜 원형 반전 */
   .gantt-shell,
+  .gantt-head-sticky,
+  .gantt-head-view,
+  .gantt-head-inner,
   .gantt-left,
   .gantt-left-head,
   .gantt-left-main,
