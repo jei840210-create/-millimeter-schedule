@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261230a8";
+import { initAdmin } from "./admin.js?v=20261230a9";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -309,6 +309,8 @@ window.MM_GET_STAFF_ROSTER = () => {
       list.push({
         name: myName,
         position: String(currentUserProfile.position || '').trim(),
+        phone: String(currentUserProfile.phone || '').trim(),
+        email: String(currentUserProfile.email || currentUserEmail || '').trim(),
         role: currentUserRole,
         createdAtMs: 0
       });

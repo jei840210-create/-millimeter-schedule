@@ -58,6 +58,8 @@ function staffEntryFromUser(uid, data) {
     uid: String(uid || ''),
     name,
     position: String(d.position || '').trim(),
+    phone: String(d.phone || '').trim(),
+    email: String(d.email || '').trim(),
     role: d.role,
     createdAtMs: staffCreatedMs(d.createdAt)
   };
@@ -69,6 +71,8 @@ function sortStaffRoster(rows) {
       uid: String(r.uid || ''),
       name: String(r.name).trim(),
       position: String(r.position || '').trim(),
+      phone: String(r.phone || '').trim(),
+      email: String(r.email || '').trim(),
       role: r.role === 'owner' ? 'owner' : 'staff',
       createdAtMs: Number(r.createdAtMs) || 0
     }));
@@ -90,7 +94,7 @@ function sortStaffRoster(rows) {
 }
 function staffRosterForStorage(sorted) {
   return (sorted || []).map(e => ({
-    name: e.name, position: e.position, role: e.role, createdAtMs: e.createdAtMs
+    name: e.name, position: e.position, phone: e.phone || '', email: e.email || '', role: e.role, createdAtMs: e.createdAtMs
   }));
 }
 // MM_STAFF_ROSTER_PURE_END

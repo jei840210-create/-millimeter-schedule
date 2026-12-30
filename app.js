@@ -1360,6 +1360,8 @@
       .map(e => ({
         name: String(e.name).trim(),
         position: String(e.position || '').trim(),
+        phone: String(e.phone || '').trim(),
+        email: String(e.email || '').trim(),
         role: e.role === 'owner' ? 'owner' : 'staff',
         createdAtMs: Number(e.createdAtMs) || 0
       }));
@@ -3141,19 +3143,21 @@
   function getStaffProfile(key, defColor) {
     const entry = getStaffRoster().find(s => s.name === key) || null;
     const rosterPos = (entry && entry.position) ? entry.position : '';
+    const rosterPhone = (entry && entry.phone) ? entry.phone : '';
+    const rosterEmail = (entry && entry.email) ? entry.email : '';
     try {
       const raw = localStorage.getItem('staff_profile:' + key);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
         name: key,
         role: rosterPos || parsed.role || '',
-        phone: parsed.phone || '',
-        email: parsed.email || '',
+        phone: rosterPhone || parsed.phone || '',
+        email: rosterEmail || parsed.email || '',
         memo: parsed.memo || '',
         color: parsed.color || defColor || staffColorFor(key)
       };
     } catch {
-      return { name: key, role: rosterPos, phone: '', email: '', memo: '', color: defColor || staffColorFor(key) };
+      return { name: key, role: rosterPos, phone: rosterPhone, email: rosterEmail, memo: '', color: defColor || staffColorFor(key) };
     }
   }
   function saveStaffProfile(key, data) {
