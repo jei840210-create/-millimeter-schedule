@@ -103,6 +103,17 @@ async function flushWorkspacePush() {
 window.MM_FLUSH_SYNC = async () => {
   try { return await flushWorkspacePush(); } catch (_) { return false; }
 };
+// 로그아웃 직전에 남은 저장을 잠깐 기다린다(최대 2.5초).
+// 오프라인이라 저장이 끝나지 않아도 로그아웃이 멈추지 않게 짧게 끊는다.
+const LOGOUT_FLUSH_TIMEOUT_MS = 2500;
+async function flushBeforeLogout() {
+  try {
+    await Promise.race([
+      Promise.resolve().then(() => flushWorkspacePush()).catch(() => false),
+      new Promise(resolve => setTimeout(() => resolve(false), LOGOUT_FLUSH_TIMEOUT_MS))
+    ]);
+  } catch (_) {}
+}
 function scheduleWorkspacePush() {
   if (!activeWorkspaceOwnerId || syncApplyingRemote) return;
   if (syncPushTimer) clearTimeout(syncPushTimer);
@@ -216,6 +227,15 @@ let currentUserProfile = null;
 let currentUserRole = '';
 let currentRoleLabel = '';
 let currentUserEmail = '';
+// 구글 시트 연동 모듈(sheets-sync.js)이 로그인 계정·권한을 읽어 갈 수 있게 열어 둔다.
+window.MM_GET_SESSION = () => ({
+  uid: currentUser ? currentUser.uid : null,
+  role: currentUserRole || '',
+  email: currentUserEmail || ''
+});
+function notifyAuthSession() {
+  try { window.dispatchEvent(new CustomEvent('mm-auth-changed')); } catch (_) {}
+}
 const selectedProfileTrades = new Set();
 let profileBusy = false;
 let initialProfileJson = '';
@@ -249,7 +269,7 @@ function captureProfileForm() {
   return {
     name: profileFieldValue(profileName),
     phone: profileFieldValue(profilePhone),
-    position: currentUserRole === 'staff' ? profileFieldValue(profilePosition) : '',
+    position: (currentUserRole === 'staff' || currentUserRole === 'owner') ? profileFieldValue(profilePosition) : '',
     address: profileFieldValue(profileAddress),
     addressDetail: profileFieldValue(profileAddressDetail),
     trades: currentUserRole === 'worker'
@@ -267,7 +287,7 @@ function fillProfileForm(d) {
   if (profileName) profileName.value = d.name || '';
   if (profilePhone) profilePhone.value = d.phone || '';
   if (profilePosition) profilePosition.value = d.position || '';
-  if (profilePositionWrap) profilePositionWrap.style.display = role === 'staff' ? '' : 'none';
+  if (profilePositionWrap) profilePositionWrap.style.display = (role === 'staff' || role === 'owner') ? '' : 'none';
   if (profileTradesWrap) profileTradesWrap.style.display = role === 'worker' ? '' : 'none';
   selectedProfileTrades.clear();
   const available = new Set(admin.getTradeOptionList().map(t => t.name));
@@ -350,14 +370,14 @@ async function saveProfile() {
       address,
       updatedAt: serverTimestamp()
     };
-    if (currentUserRole === 'staff') payload.position = f.position;
+    if (currentUserRole === 'staff' || currentUserRole === 'owner') payload.position = f.position;
     if (currentUserRole === 'worker') payload.trades = f.trades.slice();
     await setDoc(doc(db, 'users', uid), payload, { merge: true });
     try {
       if (currentUser.displayName !== f.name) await updateProfile(currentUser, { displayName: f.name });
     } catch (_) {}
     currentUserProfile = { ...(currentUserProfile || {}), name: f.name, phone: f.phone, address };
-    if (currentUserRole === 'staff') currentUserProfile.position = f.position;
+    if (currentUserRole === 'staff' || currentUserRole === 'owner') currentUserProfile.position = f.position;
     if (currentUserRole === 'worker') currentUserProfile.trades = f.trades.slice();
     renderAccountText(f.name, currentRoleLabel || '회원');
     profileBusy = false;
@@ -445,13 +465,15 @@ function krError(err) {
 }
 
 if (signupRoleSel && signupTradesWrap) {
-  signupRoleSel.addEventListener('change', () => {
+  const syncSignupRoleFields = () => {
     const isWorker = signupRoleSel.value === 'worker';
-    const isStaff = signupRoleSel.value === 'staff';
+    const showPos = signupRoleSel.value === 'staff' || signupRoleSel.value === 'owner';
     signupTradesWrap.style.display = isWorker ? '' : 'none';
-    if (signupPositionWrap) signupPositionWrap.style.display = isStaff ? '' : 'none';
+    if (signupPositionWrap) signupPositionWrap.style.display = showPos ? '' : 'none';
     if (isWorker) admin.renderSignupTradeChips();
-  });
+  };
+  signupRoleSel.addEventListener('change', syncSignupRoleFields);
+  syncSignupRoleFields();
 }
 
 tabLogin.addEventListener('click', () => {
@@ -495,7 +517,7 @@ signupForm.addEventListener('submit', async (e) => {
   clearAuthMsg();
   const name = document.getElementById('signupName').value.trim();
   const role = document.getElementById('signupRole').value;
-  const position = role === 'staff' ? (document.getElementById('signupPosition')?.value || '').trim() : '';
+  const position = (role === 'staff' || role === 'owner') ? (document.getElementById('signupPosition')?.value || '').trim() : '';
   const phone = document.getElementById('signupPhone').value.trim();
   const baseAddr = document.getElementById('signupAddress').value.trim();
   const detailAddr = (document.getElementById('signupAddressDetail')?.value || '').trim();
@@ -560,7 +582,11 @@ forgotBtn.addEventListener('click', async () => {
 logoutBtn.addEventListener('click', async () => {
   if (!window.confirm('로그아웃할까요?')) return;
   forceCloseProfileSheet();
+  // 직전 0.5초 안에 바꾼 내용이 서버에 올라가기 전에 로그아웃되면 사라질 수 있어 먼저 마저 올린다.
+  logoutBtn.disabled = true;
+  try { await flushBeforeLogout(); } catch (_) {}
   try { await signOut(auth); } catch (_) {}
+  logoutBtn.disabled = false;
 });
 
 // 카카오(다음) 주소 검색 팝업 연결 (이메일 회원가입 + 구글 추가정보 공용)
@@ -744,6 +770,7 @@ onAuthStateChanged(auth, async (user) => {
     if (appMainWrap) appMainWrap.style.display = 'none';
     gate.style.display = 'flex';
     accountBar.style.display = 'none';
+    notifyAuthSession();
     return;
   }
   let displayName = user.displayName || user.email;
@@ -806,4 +833,5 @@ onAuthStateChanged(auth, async (user) => {
   if (typeof window.MM_SCROLL_GANTT_TODAY === 'function') {
     requestAnimationFrame(() => window.MM_SCROLL_GANTT_TODAY());
   }
+  notifyAuthSession();
 });

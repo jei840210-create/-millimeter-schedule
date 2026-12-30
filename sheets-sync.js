@@ -1,0 +1,936 @@
+// 구글 시트 양방향 연동 (관리자 전용 · 설정 창 안 '구글 시트 연동' 칸)
+// ---------------------------------------------------------------------------
+// · 실제 회사 자료(현장·금액·주소·시트 ID·Apps Script 주소·토큰)는 이 공개 저장소 파일에 없습니다.
+//   연결 주소와 토큰은 파이어베이스 Firestore 의 settings/sheetsSync 문서(관리자만 읽기/쓰기)에만 저장합니다.
+// · 시트 쪽 다리는 Google Apps Script(Code.gs)이고, 여기서는 그 웹 앱 주소로 JSON 요청을 보냅니다.
+// · 앱의 localStorage 자료 모델(site:<id>, custom_site_ids, gantt_memos 등)과
+//   시트의 깔끔한 표(현장목록·공정일정·직원일정) 사이를 바꿔 주고, 양방향 맞추기 때 더 최근에 고친 쪽을 골라요.
+import { getApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const CFG_DOC_ID = 'sheetsSync';
+const META_KEY = 'mm_sheets_sync_meta';       // 이 기기에만 남는 마지막 동기화 기준(동기화 키 아님)
+const REQUEST_TIMEOUT_MS = 25000;
+const AUTO_SYNC_MS = 60000;
+
+const SITE_HEAD = ['site_id', 'name', 'brand', 'year', 'status', 'manager', 'period', 'totalAmount', 'deposit', 'midPay', 'balance', 'paidStage', 'address', 'note', 'updated_at'];
+const STEP_HEAD = ['site_id', 'site_name', 'trade', 'worker', 'date', 'days', 'rate', 'status', 'memo', 'updated_at'];
+const MEMO_HEAD = ['memo_id', 'row_label', 'date', 'text', 'updated_at'];
+
+const SITE_STATUS_KO = { pre: '계약 전', plan: '계약 전', contracted: '계약 완료', active: '진행 중', past: '완료' };
+const SITE_STATUS_CODE = { '계약 전': 'pre', '계약 완료': 'contracted', '진행 중': 'active', '완료': 'past' };
+const STEP_STATUS_KO = { wait: '대기', confirm: '확인', ready: '준비 완료', done: '작업 완료' };
+const STEP_STATUS_CODE = { '대기': 'wait', '확인': 'confirm', '준비 완료': 'ready', '작업 완료': 'done' };
+const PINNED_STAFF = ['정인용', '김기열', '장세미', '박상협'];
+const MEMO_COLOR = { '비고': '#0F766E', '정인용': '#2563EB', '김기열': '#D97706', '장세미': '#7C3AED', '박상협': '#0891B2' };
+
+class UserError extends Error {}
+
+// ── 화면 요소 ──────────────────────────────────────────────
+const els = {
+  divider: document.getElementById('sheetsSyncDivider'),
+  section: document.getElementById('sheetsSyncSection'),
+  url: document.getElementById('sheetsSyncUrl'),
+  token: document.getElementById('sheetsSyncToken'),
+  save: document.getElementById('sheetsSyncSaveBtn'),
+  ping: document.getElementById('sheetsSyncPingBtn'),
+  pull: document.getElementById('sheetsSyncPullBtn'),
+  push: document.getElementById('sheetsSyncPushBtn'),
+  merge: document.getElementById('sheetsSyncMergeBtn'),
+  auto: document.getElementById('sheetsSyncAuto'),
+  status: document.getElementById('sheetsSyncStatus'),
+  last: document.getElementById('sheetsSyncLast')
+};
+
+let db = null;
+function getDb() {
+  if (db) return db;
+  try { db = getFirestore(getApp()); } catch (_) { db = null; }
+  return db;
+}
+function getSession() {
+  try {
+    if (typeof window.MM_GET_SESSION === 'function') return window.MM_GET_SESSION() || {};
+  } catch (_) {}
+  return {};
+}
+
+let config = { url: '', token: '', autoSync: false, lastSyncedAt: '' };
+let configLoaded = false;
+let configLoading = null;
+let busy = false;
+let autoTimer = null;
+let applyingSheet = false;
+
+// ── 상태 문구 ───────────────────────────────────────────────
+function setStatus(text, kind) {
+  if (!els.status) return;
+  els.status.textContent = text || '';
+  els.status.className = 'sheets-sync-status' + (kind ? ' ' + kind : '');
+}
+function updateLastText() {
+  if (!els.last) return;
+  els.last.textContent = config.lastSyncedAt
+    ? '마지막으로 맞춘 시각: ' + formatLocalTime(config.lastSyncedAt)
+    : '아직 시트와 맞춘 적이 없어요.';
+}
+function formatLocalTime(iso) {
+  const t = Date.parse(iso);
+  if (isNaN(t)) return String(iso);
+  const d = new Date(t);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function setBusy(on) {
+  busy = !!on;
+  [els.save, els.ping, els.pull, els.push, els.merge].forEach(b => { if (b) b.disabled = busy; });
+}
+
+// ── 설정 저장소(파이어베이스 · 관리자만) ─────────────────────
+function cfgRef() {
+  const d = getDb();
+  if (!d) throw new UserError('파이어베이스 연결을 찾지 못했어요. 앱을 새로고침한 뒤 다시 시도해 주세요.');
+  return doc(d, 'settings', CFG_DOC_ID);
+}
+async function loadConfig(force) {
+  if (configLoaded && !force) return config;
+  if (configLoading && !force) return configLoading;
+  const s = getSession();
+  if (s.role !== 'owner' || !s.uid) return config;
+  configLoading = (async () => {
+    try {
+      const snap = await getDoc(cfgRef());
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        config = {
+          url: String(d.url || ''),
+          token: String(d.token || ''),
+          autoSync: d.autoSync === true,
+          lastSyncedAt: String(d.lastSyncedAt || '')
+        };
+      }
+      configLoaded = true;
+      fillConfigInputs();
+      updateLastText();
+      updateAutoTimer();
+      return config;
+    } catch (err) {
+      const code = (err && err.code) || '';
+      if (code === 'permission-denied') {
+        setStatus('관리자 전용 보안 규칙(settings/sheetsSync)이 아직 없어요. 설치안내.md 의 규칙을 넣은 뒤 다시 열어 주세요.', 'err');
+      } else {
+        setStatus('연동 설정을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.', 'err');
+      }
+      return config;
+    } finally {
+      configLoading = null;
+    }
+  })();
+  return configLoading;
+}
+function fillConfigInputs() {
+  if (els.url) els.url.value = config.url || '';
+  if (els.token) els.token.value = config.token || '';
+  if (els.auto) els.auto.checked = config.autoSync === true;
+}
+function normalizeUrl(u) {
+  return String(u || '').trim();
+}
+function isValidScriptUrl(u) {
+  return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/(exec|dev)$/.test(u);
+}
+async function saveConfig() {
+  const s = getSession();
+  if (s.role !== 'owner' || !s.uid) { setStatus('관리자 계정만 시트를 연결할 수 있어요.', 'err'); return; }
+  const url = normalizeUrl(els.url && els.url.value);
+  const token = String((els.token && els.token.value) || '').trim();
+  const autoSync = !!(els.auto && els.auto.checked);
+  if (url && !isValidScriptUrl(url)) {
+    setStatus('시트 연결 주소가 올바르지 않아요. https://script.google.com/macros/s/…/exec 형태를 넣어 주세요.', 'err');
+    return;
+  }
+  if (url && token.length < 16) {
+    setStatus('연결 토큰이 너무 짧아요. setupSyncToken 실행 기록에 나온 긴 값을 그대로 넣어 주세요.', 'err');
+    return;
+  }
+  setBusy(true);
+  setStatus('저장하는 중이에요…', '');
+  try {
+    await setDoc(cfgRef(), { url, token, autoSync, updatedAt: serverTimestamp(), updatedBy: s.uid }, { merge: true });
+    config = { ...config, url, token, autoSync };
+    configLoaded = true;
+    updateAutoTimer();
+    setStatus(url && token ? '저장했어요. [연결 확인]을 눌러 연결을 시험해 보세요.' : '저장했어요.', 'ok');
+  } catch (err) {
+    const code = (err && err.code) || '';
+    if (code === 'permission-denied') {
+      setStatus('저장 권한이 없어요. 관리자 계정인지, settings/sheetsSync 보안 규칙이 있는지 확인해 주세요.', 'err');
+    } else {
+      setStatus('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.', 'err');
+    }
+  } finally {
+    setBusy(false);
+  }
+}
+async function markSynced(iso) {
+  config = { ...config, lastSyncedAt: iso };
+  updateLastText();
+  try {
+    const s = getSession();
+    if (s.role === 'owner' && s.uid) {
+      await setDoc(cfgRef(), { lastSyncedAt: iso, updatedBy: s.uid }, { merge: true });
+    }
+  } catch (_) { /* 마지막 시각 저장은 실패해도 동기화 결과는 유효 */ }
+}
+
+// ── 시트 서버(Apps Script 웹 앱) 호출 ─────────────────────────
+async function callApi(payload) {
+  const url = config.url;
+  const token = config.token;
+  if (!url || !token) throw new UserError('먼저 시트 연결 주소와 연결 토큰을 넣고 [저장]을 눌러 주세요.');
+  let res;
+  try {
+    res = await Promise.race([
+      fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ token, ...payload })
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new UserError('시트 서버 응답이 느려서 멈췄어요(25초). 잠시 뒤 다시 눌러 주세요.')), REQUEST_TIMEOUT_MS))
+    ]);
+  } catch (err) {
+    if (err instanceof UserError) throw err;
+    throw new UserError('시트 서버에 연결하지 못했어요. 인터넷 연결과 웹 앱 배포 주소를 확인해 주세요.');
+  }
+  let text = '';
+  try { text = await res.text(); } catch (_) {}
+  let data = null;
+  try { data = JSON.parse(text); } catch (_) { data = null; }
+  if (!data) {
+    throw new UserError('시트 서버 응답을 읽지 못했어요. 웹 앱 배포의 액세스 권한이 "모든 사용자"인지, 주소가 /exec 로 끝나는지 확인해 주세요.');
+  }
+  if (data.ok !== true) {
+    throw new UserError(data.message || '시트 서버가 요청을 거절했어요.');
+  }
+  return data;
+}
+
+// ── 앱 날짜 ↔ 시트 날짜(YYYY-MM-DD) ───────────────────────────
+function pad2(n) { return String(n).padStart(2, '0'); }
+function isoToMD(iso) {
+  const p = String(iso).split('-');
+  return `${Number(p[1])}/${Number(p[2])}`;
+}
+function addDaysIso(iso, add) {
+  const p = String(iso).split('-').map(Number);
+  const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2] + add));
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+function datesToAppDate(isoStart, days) {
+  if (!isoStart) return '미정';
+  const d = Math.max(1, Number(days) || 1);
+  if (d <= 1) return isoToMD(isoStart);
+  return `${isoToMD(isoStart)}~${isoToMD(addDaysIso(isoStart, d - 1))}`;
+}
+// app.js 의 expandDates 와 같은 규칙: "12/7", "12/7~12/9" → ISO 날짜 배열
+function expandDates(dateStr, baseYear) {
+  if (!dateStr || dateStr === '미정') return [];
+  const s = String(dateStr).trim();
+  const parts = s.split('~').map(x => x.trim());
+  const parseMD = (token, fallbackMonth) => {
+    if (/^\d{1,2}\/\d{1,2}$/.test(token)) {
+      const [m, d] = token.split('/').map(Number);
+      return { m, d };
+    }
+    if (/^\d{1,2}$/.test(token) && fallbackMonth) return { m: fallbackMonth, d: Number(token) };
+    return null;
+  };
+  const start = parseMD(parts[0], null);
+  if (!start) return [];
+  const end = parts[1] ? parseMD(parts[1], start.m) : start;
+  if (!end) return [];
+  const y1 = Number(baseYear) || 2026;
+  const d1 = new Date(Date.UTC(y1, start.m - 1, start.d));
+  let y2 = y1;
+  if (end.m < start.m) y2 = y1 + 1;
+  const d2 = new Date(Date.UTC(y2, end.m - 1, end.d));
+  const out = [];
+  let cur = d1;
+  let guard = 0;
+  while (cur <= d2 && guard < 60) {
+    out.push(`${cur.getUTCFullYear()}-${pad2(cur.getUTCMonth() + 1)}-${pad2(cur.getUTCDate())}`);
+    cur = new Date(cur.getTime() + 86400000);
+    guard++;
+  }
+  return out;
+}
+// app.js 의 expandStepDatesForSite 와 같은 규칙(연도 걸친 현장 기간 보정)
+function expandStepDatesForSite(site, dateStr) {
+  const baseYear = Number(site && site.year) || 2026;
+  const raw = expandDates(dateStr, baseYear);
+  if (!raw.length) return raw;
+  const p = String((site && site.period) || '');
+  const mCross = p.match(/(\d{4})\.(\d{1,2})\.\d{1,2}\s*~\s*(\d{4})\.(\d{1,2})\.\d{1,2}/);
+  if (mCross && Number(mCross[3]) > Number(mCross[1])) {
+    const startMonth = Number(mCross[2]);
+    const stepMonth = Number(raw[0].slice(5, 7));
+    if (stepMonth < startMonth) return expandDates(dateStr, Number(mCross[3]));
+  }
+  return raw;
+}
+
+// ── 행 정규화(시트·앱 양쪽 공통 모양) ─────────────────────────
+const SITE_NUM = new Set(['year', 'totalAmount', 'deposit', 'midPay', 'balance']);
+const STEP_NUM = new Set(['days', 'rate']);
+function toNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  const n = Number(String(v).replace(/,/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+function normSiteStatus(v) {
+  const s = String(v || '').trim();
+  if (SITE_STATUS_KO[s]) return SITE_STATUS_KO[s];
+  if (SITE_STATUS_CODE[s]) return s;
+  return '진행 중';
+}
+function normStepStatus(v) {
+  const s = String(v || '').trim();
+  if (STEP_STATUS_KO[s]) return STEP_STATUS_KO[s];
+  if (STEP_STATUS_CODE[s]) return s;
+  return '대기';
+}
+function normSiteRow(o) {
+  const r = {};
+  SITE_HEAD.forEach(h => {
+    if (SITE_NUM.has(h)) r[h] = toNum(o && o[h]);
+    else r[h] = String((o && o[h]) !== undefined && o[h] !== null ? o[h] : '').trim();
+  });
+  r.status = normSiteStatus(r.status);
+  return r;
+}
+function normStepRow(o) {
+  const r = {};
+  STEP_HEAD.forEach(h => {
+    if (STEP_NUM.has(h)) r[h] = toNum(o && o[h]);
+    else r[h] = String((o && o[h]) !== undefined && o[h] !== null ? o[h] : '').trim();
+  });
+  r.status = normStepStatus(r.status);
+  if (r.days < 1) r.days = 1;
+  return r;
+}
+function normMemoRow(o) {
+  const r = {};
+  MEMO_HEAD.forEach(h => { r[h] = String((o && o[h]) !== undefined && o[h] !== null ? o[h] : '').trim(); });
+  return r;
+}
+function normalizePull(data) {
+  const sites = (Array.isArray(data.sites) ? data.sites : []).map(normSiteRow).filter(r => r.site_id);
+  const steps = (Array.isArray(data.steps) ? data.steps : []).map(normStepRow).filter(r => r.site_id && r.date);
+  const staffMemos = (Array.isArray(data.staffMemos) ? data.staffMemos : []).map(normMemoRow).filter(r => r.memo_id);
+  return { sites, steps, staffMemos };
+}
+
+// ── 앱 localStorage → 시트 행 ────────────────────────────────
+function readJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch (_) { return fallback; }
+}
+function readCustomIds() {
+  const ids = readJson('custom_site_ids', []);
+  return Array.isArray(ids) ? ids.filter(x => typeof x === 'string' && x) : [];
+}
+function localEffectiveSite(id) {
+  const raw = localStorage.getItem('site:' + id);
+  if (!raw) return null;
+  let base;
+  try { base = JSON.parse(raw); } catch (_) { return null; }
+  if (!base || typeof base !== 'object') return null;
+  if (localStorage.getItem('canceled:' + id) === '1') return null;
+  const meta = readJson('sitemeta:' + id, {}) || {};
+  const merged = { ...base, ...meta };
+  const note = localStorage.getItem('note:' + id);
+  if (note !== null) merged.note = note;
+  let deleted = new Set();
+  const dRaw = localStorage.getItem('deletedsteps:' + id);
+  if (dRaw) { try { deleted = new Set(JSON.parse(dRaw)); } catch (_) {} }
+  const baseSteps = [];
+  (Array.isArray(base.steps) ? base.steps : []).forEach((st, idx) => {
+    if (deleted.has(idx)) return;
+    let obj = { ...st };
+    const r = localStorage.getItem(`step:${id}:${idx}`);
+    if (r) { try { obj = { ...st, ...JSON.parse(r) }; } catch (_) {} }
+    baseSteps.push(obj);
+  });
+  const customSteps = readJson('customsteps:' + id, []);
+  const steps = [...baseSteps, ...(Array.isArray(customSteps) ? customSteps : [])];
+  return { merged, steps };
+}
+function groupBy(rows, key) {
+  const m = new Map();
+  rows.forEach(r => {
+    const k = r[key] || '';
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  });
+  return m;
+}
+function localSiteToRows(id, eff, updatedAt) {
+  const m = eff.merged;
+  const siteRow = normSiteRow({
+    site_id: id,
+    name: m.name || '',
+    brand: m.brand || '',
+    year: m.year || 2026,
+    status: SITE_STATUS_KO[m.status] || (SITE_STATUS_CODE[m.status] ? m.status : '진행 중'),
+    manager: m.manager || '',
+    period: m.period || '',
+    totalAmount: m.totalAmount || 0,
+    deposit: m.deposit || 0,
+    midPay: m.midPay || 0,
+    balance: m.balance || 0,
+    paidStage: m.paidStage || '',
+    address: m.address || '',
+    note: m.note || '',
+    updated_at: updatedAt
+  });
+  const stepRows = [];
+  eff.steps.forEach(st => {
+    const iso = expandStepDatesForSite(m, st.date);
+    if (!iso.length) return;
+    const days = Math.max(1, Number(st.days) || iso.length);
+    stepRows.push(normStepRow({
+      site_id: id,
+      site_name: siteRow.name,
+      trade: st.trade || '',
+      worker: st.worker || '',
+      date: iso[0],
+      days,
+      rate: st.rate || 0,
+      status: STEP_STATUS_KO[st.status] || (STEP_STATUS_CODE[st.status] ? st.status : '대기'),
+      memo: st.memo || '',
+      updated_at: updatedAt
+    }));
+  });
+  return { siteRow, stepRows };
+}
+function appMemoText(m) {
+  const title = String(m.title || '').trim();
+  const memo = String(m.memo || '').trim();
+  const extra = memo && memo.indexOf('시트 줄:') !== 0 ? memo : '';
+  return [title, extra].filter(Boolean).join(' / ');
+}
+function localMemoToRow(m, updatedAt) {
+  return normMemoRow({
+    memo_id: m.id,
+    row_label: m.owner || '비고',
+    date: m.start || '',
+    text: appMemoText(m),
+    updated_at: updatedAt
+  });
+}
+
+// ── 내용 서명(updated_at 제외) ────────────────────────────────
+function sigStep(r) {
+  return JSON.stringify([r.trade, r.worker, r.date, Number(r.days) || 0, Number(r.rate) || 0, r.status, r.memo]);
+}
+function sigSite(siteRow, stepRows) {
+  const fields = SITE_HEAD.filter(h => h !== 'updated_at').map(h => {
+    return SITE_NUM.has(h) ? Number(siteRow[h]) || 0 : String(siteRow[h] || '');
+  });
+  const steps = stepRows.map(sigStep).sort();
+  return JSON.stringify([fields, steps]);
+}
+function sigMemo(r) {
+  // 앱의 고정 줄은 정인용·김기열·장세미·박상협 4명 + 비고뿐이라,
+  // 시트의 다른 줄 이름(오윤숙·전달사항·설계팀·결제일 등)은 앱에서 '비고'로 보인다. 비교할 때도 그렇게 맞춘다.
+  const label = PINNED_STAFF.includes(r.row_label) ? r.row_label : '비고';
+  return JSON.stringify([label, r.date, r.text]);
+}
+function makeSnapshotSigs(sites, steps, memos) {
+  const sBy = groupBy(steps, 'site_id');
+  const siteSigs = {};
+  sites.forEach(s => { siteSigs[s.site_id] = { sig: sigSite(s, sBy.get(s.site_id) || []), updated_at: s.updated_at || '' }; });
+  const memoSigs = {};
+  memos.forEach(m => { memoSigs[m.memo_id] = { sig: sigMemo(m), updated_at: m.updated_at || '' }; });
+  return { sites: siteSigs, memos: memoSigs };
+}
+function readMeta() {
+  const m = readJson(META_KEY, null);
+  if (!m || typeof m !== 'object') return { sites: {}, memos: {} };
+  return { sites: m.sites && typeof m.sites === 'object' ? m.sites : {}, memos: m.memos && typeof m.memos === 'object' ? m.memos : {} };
+}
+function writeMeta(snapshotSigs) {
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify({ savedAt: new Date().toISOString(), sites: snapshotSigs.sites || {}, memos: snapshotSigs.memos || {} }));
+  } catch (_) {}
+}
+
+/**
+ * 지금 이 기기의 앱 자료를 시트 행 모양으로 만든다.
+ * 마지막으로 맞춘 기준(readMeta)과 내용이 같은 줄은 그때의 updated_at 을 유지하고,
+ * 이 기기에서 바뀐 줄은 지금 시각을 updated_at 으로 붙인다.
+ */
+function buildLocalSnapshot(nowIso) {
+  const now = nowIso || new Date().toISOString();
+  const meta = readMeta();
+  const ids = readCustomIds();
+  const order = [];
+  const siteRows = [];
+  const allSteps = [];
+  const seen = new Set();
+  ids.forEach(id => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const eff = localEffectiveSite(id);
+    if (!eff) return;
+    const probe = localSiteToRows(id, eff, now);
+    const sig = sigSite(probe.siteRow, probe.stepRows);
+    const base = meta.sites[id];
+    const updatedAt = (base && base.sig === sig && base.updated_at) ? base.updated_at : now;
+    probe.siteRow.updated_at = updatedAt;
+    probe.stepRows.forEach(r => { r.updated_at = updatedAt; });
+    order.push(id);
+    siteRows.push(probe.siteRow);
+    probe.stepRows.forEach(r => allSteps.push(r));
+  });
+  const memoList = readJson('gantt_memos', []);
+  const memos = [];
+  (Array.isArray(memoList) ? memoList : []).forEach(m => {
+    if (!m || !m.id) return;
+    const probe = localMemoToRow(m, now);
+    if (!probe.memo_id || !probe.date) return;
+    const base = meta.memos[m.id];
+    probe.updated_at = (base && base.sig === sigMemo(probe) && base.updated_at) ? base.updated_at : now;
+    memos.push(probe);
+  });
+  return { sites: siteRows, steps: allSteps, staffMemos: memos, order };
+}
+
+// ── 시트 행 → 앱 localStorage ────────────────────────────────
+function siteRowToAppObj(r, steps) {
+  return {
+    id: r.site_id,
+    name: r.name,
+    brand: r.brand,
+    year: Number(r.year) || 2026,
+    status: SITE_STATUS_CODE[r.status] || 'active',
+    manager: r.manager,
+    period: r.period,
+    totalAmount: Number(r.totalAmount) || 0,
+    deposit: Number(r.deposit) || 0,
+    midPay: Number(r.midPay) || 0,
+    balance: Number(r.balance) || 0,
+    paidStage: r.paidStage,
+    address: r.address,
+    note: r.note,
+    updated_at: r.updated_at,
+    steps: steps.map(st => ({
+      trade: st.trade,
+      worker: st.worker,
+      date: datesToAppDate(st.date, st.days),
+      days: Math.max(1, Number(st.days) || 1),
+      rate: Number(st.rate) || 0,
+      status: STEP_STATUS_CODE[st.status] || 'wait',
+      memo: st.memo,
+      updated_at: st.updated_at
+    }))
+  };
+}
+function memoRowToAppObj(r) {
+  if (!r || !r.memo_id || !r.date) return null;
+  const pinned = PINNED_STAFF.includes(r.row_label);
+  const owner = pinned ? r.row_label : '비고';
+  return {
+    id: r.memo_id,
+    owner,
+    title: r.text || '',
+    start: r.date,
+    end: r.date,
+    color: MEMO_COLOR[owner] || MEMO_COLOR['비고'],
+    memo: pinned ? '' : ('시트 줄: ' + r.row_label)
+  };
+}
+function clearSiteOverrides(id) {
+  ['sitemeta:', 'note:', 'deletedsteps:', 'customsteps:'].forEach(p => localStorage.removeItem(p + id));
+  const prefix = 'step:' + id + ':';
+  const hit = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf(prefix) === 0) hit.push(k);
+  }
+  hit.forEach(k => localStorage.removeItem(k));
+}
+function siteKeysInStorage() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf('site:') === 0) out.push(k.slice(5));
+  }
+  return out;
+}
+/**
+ * 시트(또는 합친 결과)를 앱 localStorage에 반영한다.
+ * onlySiteIds 를 주면 그 현장들만 다시 쓴다(양방향 맞추기에서 시트가 이긴 현장만 반영할 때).
+ */
+function applySnapshotToLocal(snap, opts) {
+  opts = opts || {};
+  const onlyIds = opts.onlySiteIds || null;
+  const nextIds = snap.sites.map(s => s.site_id).filter(Boolean);
+  const nextSet = new Set(nextIds);
+  applyingSheet = true;
+  try {
+    if (!onlyIds) {
+      const oldIds = new Set([...readCustomIds(), ...siteKeysInStorage()]);
+      oldIds.forEach(id => {
+        if (!nextSet.has(id)) {
+          localStorage.removeItem('site:' + id);
+          clearSiteOverrides(id);
+        }
+      });
+      nextIds.forEach(id => clearSiteOverrides(id));
+    }
+    localStorage.setItem('custom_site_ids', JSON.stringify(nextIds));
+    const stepsBySite = groupBy(snap.steps, 'site_id');
+    snap.sites.forEach(siteRow => {
+      if (onlyIds && !onlyIds.has(siteRow.site_id)) return;
+      const steps = stepsBySite.get(siteRow.site_id) || [];
+      localStorage.setItem('site:' + siteRow.site_id, JSON.stringify(siteRowToAppObj(siteRow, steps)));
+    });
+    const memos = snap.staffMemos.map(memoRowToAppObj).filter(Boolean);
+    localStorage.setItem('gantt_memos', JSON.stringify(memos));
+  } finally {
+    applyingSheet = false;
+  }
+  try { window.dispatchEvent(new Event('storage')); } catch (_) {}
+  try { if (typeof window.MM_SCROLL_GANTT_TODAY === 'function') window.MM_SCROLL_GANTT_TODAY(); } catch (_) {}
+}
+
+// ── 양방향 합치기 ─────────────────────────────────────────────
+function mergeSnapshots(sheet, local, meta, nowIso) {
+  const now = nowIso || new Date().toISOString();
+  const sheetSites = new Map(sheet.sites.map(s => [s.site_id, s]));
+  const localSites = new Map(local.sites.map(s => [s.site_id, s]));
+  const sheetSteps = groupBy(sheet.steps, 'site_id');
+  const localSteps = groupBy(local.steps, 'site_id');
+  const order = [];
+  local.sites.forEach(s => order.push(s.site_id));
+  sheet.sites.forEach(s => { if (!localSites.has(s.site_id)) order.push(s.site_id); });
+
+  const outSites = [];
+  const outSteps = [];
+  const sheetWinnerIds = new Set();
+  const localWinnerIds = new Set();
+  const conflicts = [];
+  let fromSheet = 0, fromLocal = 0, same = 0;
+
+  order.forEach(id => {
+    const sRow = sheetSites.get(id) || null;
+    const lRow = localSites.get(id) || null;
+    const sSteps = sRow ? (sheetSteps.get(id) || []) : [];
+    const lSteps = lRow ? (localSteps.get(id) || []) : [];
+    const b = meta.sites[id] || null;
+
+    let winner = '';
+    if (lRow && !sRow) {
+      winner = 'local';
+    } else if (!lRow && sRow) {
+      winner = 'sheet';
+    } else {
+      const sSig = sigSite(sRow, sSteps);
+      const lSig = sigSite(lRow, lSteps);
+      if (sSig === lSig) {
+        winner = 'same';
+      } else {
+        const bSig = b ? b.sig : null;
+        const localChanged = !bSig || lSig !== bSig;
+        const sheetChanged = !bSig || sSig !== bSig;
+        if (localChanged && !sheetChanged) {
+          winner = 'local';
+        } else if (!localChanged && sheetChanged) {
+          winner = 'sheet';
+        } else {
+          const lt = Date.parse(lRow.updated_at) || 0;
+          const st = Date.parse(sRow.updated_at) || 0;
+          const useLocal = lt > st;
+          winner = useLocal ? 'local' : 'sheet';
+          conflicts.push({
+            type: 'site', id, name: useLocal ? lRow.name : sRow.name,
+            chosen: useLocal ? '앱' : '시트',
+            localAt: lRow.updated_at || '', sheetAt: sRow.updated_at || ''
+          });
+        }
+      }
+    }
+    if (winner === 'local') {
+      const upd = lRow.updated_at || now;
+      outSites.push({ ...lRow, updated_at: upd });
+      lSteps.forEach(st => outSteps.push({ ...st, updated_at: upd }));
+      localWinnerIds.add(id);
+      fromLocal++;
+    } else if (winner === 'sheet') {
+      outSites.push({ ...sRow });
+      sSteps.forEach(st => outSteps.push({ ...st }));
+      sheetWinnerIds.add(id);
+      fromSheet++;
+    } else {
+      outSites.push({ ...sRow });
+      sSteps.forEach(st => outSteps.push({ ...st }));
+      same++;
+    }
+  });
+
+  // 직원일정 메모: memo_id 기준
+  const sMemos = new Map(sheet.staffMemos.map(m => [m.memo_id, m]));
+  const lMemos = new Map(local.staffMemos.map(m => [m.memo_id, m]));
+  const memoOrder = [];
+  local.staffMemos.forEach(m => memoOrder.push(m.memo_id));
+  sheet.staffMemos.forEach(m => { if (!lMemos.has(m.memo_id)) memoOrder.push(m.memo_id); });
+  const outMemos = [];
+  let memosFromSheet = 0, memosFromLocal = 0, memosSame = 0;
+  memoOrder.forEach(id => {
+    const sRow = sMemos.get(id) || null;
+    const lRow = lMemos.get(id) || null;
+    const b = meta.memos[id] || null;
+    let winner = '';
+    if (lRow && !sRow) winner = 'local';
+    else if (!lRow && sRow) winner = 'sheet';
+    else if (sigMemo(lRow) === sigMemo(sRow)) winner = 'same';
+    else {
+      const bSig = b ? b.sig : null;
+      const localChanged = !bSig || sigMemo(lRow) !== bSig;
+      const sheetChanged = !bSig || sigMemo(sRow) !== bSig;
+      if (localChanged && !sheetChanged) winner = 'local';
+      else if (!localChanged && sheetChanged) winner = 'sheet';
+      else {
+        const lt = Date.parse(lRow.updated_at) || 0;
+        const st = Date.parse(sRow.updated_at) || 0;
+        const useLocal = lt > st;
+        winner = useLocal ? 'local' : 'sheet';
+        conflicts.push({
+          type: 'memo', id, name: lRow.text || sRow.text || '',
+          chosen: useLocal ? '앱' : '시트',
+          localAt: lRow.updated_at || '', sheetAt: sRow.updated_at || ''
+        });
+      }
+    }
+    if (winner === 'local') { outMemos.push({ ...lRow, updated_at: lRow.updated_at || now }); memosFromLocal++; }
+    else if (winner === 'sheet') { outMemos.push({ ...sRow }); memosFromSheet++; }
+    else { outMemos.push({ ...sRow }); memosSame++; }
+  });
+
+  return {
+    snapshot: { sites: outSites, steps: outSteps, staffMemos: outMemos },
+    report: {
+      fromSheet, fromLocal, same, conflicts,
+      memosFromSheet, memosFromLocal, memosSame,
+      sheetWinnerIds, localWinnerIds
+    }
+  };
+}
+
+// ── 동작: 연결 확인 / 가져오기 / 내보내기 / 양방향 맞추기 ──────
+async function doPing() {
+  setBusy(true);
+  setStatus('연결을 확인하는 중이에요…', '');
+  try {
+    const d = await callApi({ action: 'ping' });
+    const t = d.tabs || {};
+    const parts = [];
+    if (typeof t.sites === 'number') parts.push('현장 ' + t.sites + '곳');
+    if (typeof t.steps === 'number') parts.push('공정 ' + t.steps + '줄');
+    if (typeof t.memos === 'number') parts.push('직원일정 ' + t.memos + '건');
+    setStatus(`연결되었어요! 시트: ${d.spreadsheetTitle || '이름 없음'}${parts.length ? ' · ' + parts.join(' · ') : ''}`, 'ok');
+  } catch (err) {
+    setStatus(err instanceof UserError ? err.message : '연결 확인 중 문제가 생겼어요.', 'err');
+  } finally { setBusy(false); }
+}
+
+async function doPull() {
+  setBusy(true);
+  setStatus('시트에서 가져오는 중이에요…', '');
+  try {
+    const raw = await callApi({ action: 'pull' });
+    const snap = normalizePull(raw);
+    const ok = window.confirm(
+      `시트 내용으로 이 앱의 일정표를 바꿀까요?\n\n현장 ${snap.sites.length}곳 · 공정 ${snap.steps.length}줄 · 직원일정 ${snap.staffMemos.length}건\n\n앱에서 아직 시트에 올리지 않은 변경은 사라져요.`
+    );
+    if (!ok) { setStatus('가져오기를 취소했어요.', ''); return; }
+    applySnapshotToLocal(snap);
+    writeMeta(makeSnapshotSigs(snap.sites, snap.steps, snap.staffMemos));
+    try { if (typeof window.MM_FLUSH_SYNC === 'function') await window.MM_FLUSH_SYNC(); } catch (_) {}
+    const now = new Date().toISOString();
+    await markSynced(now);
+    setStatus(`시트에서 가져왔어요. 현장 ${snap.sites.length}곳 · 공정 ${snap.steps.length}줄 · 직원일정 ${snap.staffMemos.length}건`, 'ok');
+  } catch (err) {
+    setStatus(err instanceof UserError ? err.message : '가져오기 중 문제가 생겼어요.', 'err');
+  } finally { setBusy(false); }
+}
+
+function summarizePush(c) {
+  c = c || {};
+  const parts = [];
+  parts.push(`현장: 새로 ${c.sitesCreated || 0} · 수정 ${c.sitesUpdated || 0} · 그대로 ${c.sitesUnchanged || 0} · 건너뜀 ${c.sitesSkipped || 0}`);
+  parts.push(`공정: ${c.stepsWritten || 0}줄`);
+  parts.push(`직원일정: 새로 ${c.memosCreated || 0} · 수정 ${c.memosUpdated || 0} · 그대로 ${c.memosUnchanged || 0} · 건너뜀 ${c.memosSkipped || 0}`);
+  return parts.join(' / ');
+}
+function conflictNames(conflicts) {
+  if (!conflicts || !conflicts.length) return '';
+  const names = conflicts.slice(0, 3).map(c => c.name || c.id).join(', ');
+  return conflicts.length > 3 ? `${names} 외 ${conflicts.length - 3}건` : names;
+}
+
+async function doPush() {
+  setBusy(true);
+  try {
+    const local = buildLocalSnapshot();
+    if (!local.sites.length && !local.staffMemos.length) {
+      setStatus('내보낼 현장이나 직원일정이 없어요.', '');
+      return;
+    }
+    setStatus('시트에 쓸 내용을 미리 확인하는 중이에요…', '');
+    const preview = await callApi({
+      action: 'push', dryRun: true,
+      sites: local.sites, steps: local.steps, stepSiteIds: local.order, staffMemos: local.staffMemos
+    });
+    const c = preview.counts || {};
+    const changed = (c.sitesCreated || 0) + (c.sitesUpdated || 0) + (c.stepsWritten || 0) + (c.memosCreated || 0) + (c.memosUpdated || 0);
+    const conflictLine = conflictNames(preview.conflicts);
+    if (!changed) {
+      setStatus('내보낼 변경이 없어요. 시트가 이미 최신이에요.' + (conflictLine ? ` (시트가 더 최신인 줄: ${conflictLine})` : ''), conflictLine ? '' : 'ok');
+      return;
+    }
+    const ok = window.confirm(
+      `시트로 내보낼까요?\n\n${summarizePush(c)}` +
+      (conflictLine ? `\n\n시트가 더 최신이라 건너뛸 줄: ${conflictLine}` : '') +
+      `\n\n앱 내용으로 시트의 현장목록·공정일정·직원일정을 덮어써요.`
+    );
+    if (!ok) { setStatus('내보내기를 취소했어요.', ''); return; }
+    const res = await callApi({
+      action: 'push', dryRun: false,
+      sites: local.sites, steps: local.steps, stepSiteIds: local.order, staffMemos: local.staffMemos
+    });
+    writeMeta(makeSnapshotSigs(local.sites, local.steps, local.staffMemos));
+    const now = new Date().toISOString();
+    await markSynced(now);
+    const cf = conflictNames(res.conflicts);
+    setStatus(`시트로 내보냈어요. ${summarizePush(res.counts)}` + (cf ? ` · 시트가 더 최신이라 건너뜀: ${cf}` : ''), 'ok');
+  } catch (err) {
+    setStatus(err instanceof UserError ? err.message : '내보내기 중 문제가 생겼어요.', 'err');
+  } finally { setBusy(false); }
+}
+
+async function runMerge(opts) {
+  opts = opts || {};
+  const silent = !!opts.silent;
+  if (busy) return;
+  setBusy(true);
+  if (!silent) setStatus('시트와 앱을 비교하는 중이에요…', '');
+  try {
+    const raw = await callApi({ action: 'pull' });
+    const sheet = normalizePull(raw);
+    const local = buildLocalSnapshot();
+    const meta = readMeta();
+    const now = new Date().toISOString();
+    const merged = mergeSnapshots(sheet, local, meta, now);
+    const rep = merged.report;
+    const mergedSnap = merged.snapshot;
+
+    // 시트가 이긴 현장만 앱에 다시 쓴다(앱이 이긴 현장은 앱의 기존 자료를 그대로 둔다).
+    if (rep.sheetWinnerIds.size > 0) {
+      applySnapshotToLocal(mergedSnap, { onlySiteIds: rep.sheetWinnerIds });
+    } else {
+      // 직원일정은 합친 결과로 항상 맞춘다.
+      applyingSheet = true;
+      try {
+        localStorage.setItem('gantt_memos', JSON.stringify(mergedSnap.staffMemos.map(memoRowToAppObj).filter(Boolean)));
+      } finally { applyingSheet = false; }
+    }
+    // 시트에서 가져온 변경이 파이어베이스 작업공간(팀원 앱)에도 바로 퍼지게 한다.
+    try { if (typeof window.MM_FLUSH_SYNC === 'function') await window.MM_FLUSH_SYNC(); } catch (_) {}
+
+    // 앱이 이긴 현장(과 새 메모)을 시트로 보낸다.
+    const pushRes = await callApi({
+      action: 'push', dryRun: false,
+      sites: mergedSnap.sites,
+      steps: mergedSnap.steps,
+      stepSiteIds: Array.from(rep.localWinnerIds),
+      staffMemos: mergedSnap.staffMemos
+    });
+    writeMeta(makeSnapshotSigs(mergedSnap.sites, mergedSnap.steps, mergedSnap.staffMemos));
+    await markSynced(new Date().toISOString());
+
+    const cf = rep.conflicts || [];
+    const cfNames = conflictNames(cf);
+    const summary = `양방향 맞추기 완료 — 시트→앱 ${rep.fromSheet}곳 · 앱→시트 ${rep.fromLocal}곳 · 그대로 ${rep.same}곳` +
+      (cf.length ? ` · 둘 다 바뀐 ${cf.length}곳은 더 최신 것 사용 (${cfNames})` : '');
+    if (silent) {
+      setStatus(summary, 'ok');
+    } else {
+      setStatus(summary + (pushRes && pushRes.counts ? ` / 시트 저장: ${summarizePush(pushRes.counts)}` : ''), 'ok');
+    }
+  } catch (err) {
+    if (!silent) setStatus(err instanceof UserError ? err.message : '양방향 맞추기 중 문제가 생겼어요.', 'err');
+    else setStatus('자동 맞추기 실패: ' + (err instanceof UserError ? err.message : '알 수 없는 오류'), 'err');
+  } finally { setBusy(false); }
+}
+
+// ── 화면 표시·자동 맞추기 ─────────────────────────────────────
+function updateAutoTimer() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  if (!config.autoSync) return;
+  autoTimer = setInterval(() => {
+    if (busy) return;
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
+    const s = getSession();
+    if (s.role !== 'owner' || !config.url || !config.token) return;
+    runMerge({ silent: true });
+  }, AUTO_SYNC_MS);
+}
+function refreshSection() {
+  const s = getSession();
+  const isOwner = s.role === 'owner' && !!s.uid;
+  if (els.divider) els.divider.style.display = isOwner ? '' : 'none';
+  if (els.section) els.section.style.display = isOwner ? '' : 'none';
+  if (!isOwner) {
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    return;
+  }
+  loadConfig(false).then(() => updateLastText());
+}
+
+if (els.save) els.save.addEventListener('click', () => saveConfig());
+if (els.ping) els.ping.addEventListener('click', () => doPing());
+if (els.pull) els.pull.addEventListener('click', () => doPull());
+if (els.push) els.push.addEventListener('click', () => doPush());
+if (els.merge) els.merge.addEventListener('click', () => runMerge({}));
+if (els.auto) els.auto.addEventListener('change', () => {
+  config = { ...config, autoSync: !!(els.auto && els.auto.checked) };
+  updateAutoTimer();
+  if (!configLoaded) return;
+  const s = getSession();
+  if (s.role !== 'owner' || !s.uid) return;
+  setDoc(cfgRef(), { autoSync: config.autoSync, updatedAt: serverTimestamp(), updatedBy: s.uid }, { merge: true }).catch(() => {
+    setStatus('자동 맞추기 설정을 저장하지 못했어요. [저장]을 다시 눌러 주세요.', 'err');
+  });
+});
+
+window.addEventListener('mm-auth-changed', refreshSection);
+document.addEventListener('click', (e) => {
+  const t = e && e.target;
+  if (t && typeof t.closest === 'function' && t.closest('#openThemeSheetBtn')) {
+    refreshSection();
+  }
+});
+
+updateLastText();
+refreshSection();

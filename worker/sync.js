@@ -99,6 +99,17 @@ async function flushPush() {
 window.MM_FLUSH_SYNC = async () => {
   try { return await flushPush(); } catch (_) { return false; }
 };
+// 로그아웃 직전에 남은 저장을 잠깐 기다린다(최대 2.5초).
+// 오프라인이라 저장이 끝나지 않아도 로그아웃이 멈추지 않게 짧게 끊는다.
+const LOGOUT_FLUSH_TIMEOUT_MS = 2500;
+async function flushBeforeLogout() {
+  try {
+    await Promise.race([
+      Promise.resolve().then(() => flushPush()).catch(() => false),
+      new Promise(resolve => setTimeout(() => resolve(false), LOGOUT_FLUSH_TIMEOUT_MS))
+    ]);
+  } catch (_) {}
+}
 function schedulePush() {
   if (!activeOwnerId || applyingRemote) return;
   if (pushTimer) clearTimeout(pushTimer);
@@ -733,11 +744,16 @@ if (gearBtn) gearBtn.addEventListener('click', refreshSettingsProfileState);
 async function logoutFromSettings() {
   if (!authState.user) return;
   if (!window.confirm('로그아웃할까요?')) return;
+  // 직전 0.5초 안에 바꾼 내용(청구·공정 체크 등)이 서버에 올라가기 전에 로그아웃되면 사라질 수 있어 먼저 마저 올린다.
+  if (settingsLogoutBtn) settingsLogoutBtn.disabled = true;
+  try { await flushBeforeLogout(); } catch (_) {}
   try {
     await signOut(auth);
     toast('로그아웃했어요.');
   } catch (_) {
     toast('로그아웃에 실패했어요.');
+  } finally {
+    if (settingsLogoutBtn) settingsLogoutBtn.disabled = false;
   }
 }
 if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', logoutFromSettings);

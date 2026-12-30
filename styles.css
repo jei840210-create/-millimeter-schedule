@@ -4509,3 +4509,132 @@
     outline: 2px solid var(--t-text);
     outline-offset: 2px;
   }
+
+  /* ===== 2026-12-30: 설정 창 안 '구글 시트 연동' (관리자 전용) ===== */
+  #themeSheet .sheets-sync-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #themeSheet .sheets-sync-owner-tag {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font-size: 10.5px;
+    font-weight: 800;
+    vertical-align: middle;
+  }
+  #themeSheet .sheets-sync-desc {
+    margin: 0 0 2px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--t-quiet-68);
+    word-break: keep-all;
+  }
+  #themeSheet .sheets-sync-section .auth-field {
+    margin-bottom: 0;
+  }
+  #themeSheet .sheets-sync-section .auth-field label {
+    color: var(--t-quiet-68);
+  }
+  #themeSheet .sheets-sync-section .auth-field input {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    border: 0;
+    outline: 0;
+    border-radius: 12px;
+    padding: 11px 12px;
+    font: inherit;
+    font-size: 13px;
+  }
+  #themeSheet .sheets-sync-section .auth-field input:focus {
+    box-shadow: var(--t-input-focus-ring);
+  }
+  #themeSheet .sheets-sync-row {
+    display: flex;
+    gap: 8px;
+  }
+  #themeSheet .sheets-sync-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #themeSheet .sheets-sync-grid .primary {
+    grid-column: 1 / -1;
+  }
+  #themeSheet .sheets-sync-btn {
+    flex: 1 1 0;
+    padding: 11px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, transform 90ms ease;
+  }
+  #themeSheet .sheets-sync-btn:active {
+    background: var(--t-soft-btn);
+    transform: scale(0.98);
+  }
+  #themeSheet .sheets-sync-btn.primary {
+    background: var(--t-inv-active-bg);
+    color: var(--t-inv-active-fg);
+  }
+  #themeSheet .sheets-sync-btn:disabled {
+    opacity: 0.55;
+  }
+  #themeSheet .sheets-sync-auto {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--t-quiet-68);
+    cursor: pointer;
+  }
+  #themeSheet .sheets-sync-auto input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--t-text);
+  }
+  #themeSheet .sheets-sync-status {
+    margin: 2px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    font-weight: 700;
+    color: var(--t-quiet-68);
+    word-break: keep-all;
+    white-space: pre-wrap;
+  }
+  #themeSheet .sheets-sync-status.ok {
+    color: #22C55E;
+  }
+  #themeSheet .sheets-sync-status.err {
+    color: #F87171;
+  }
+  html[data-theme="white"] #themeSheet .sheets-sync-status.ok {
+    color: #15803D;
+  }
+  html[data-theme="white"] #themeSheet .sheets-sync-status.err {
+    color: #B91C1C;
+  }
+  #themeSheet .sheets-sync-last {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--t-quiet-68);
+  }
+  #themeSheet .sheets-sync-btn:focus-visible,
+  #themeSheet .sheets-sync-auto input:focus-visible {
+    outline: 2px solid var(--t-text);
+    outline-offset: 2px;
+  }
