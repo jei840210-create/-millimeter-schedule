@@ -102,6 +102,22 @@
   let searchQuery = '';
   let selectedSiteId = null;
   let ledgerYear = 'all';
+  let ledgerPage = 1;
+  const LEDGER_PAGE_SIZE = 10;
+  function ledgerPageCount(total) {
+    return Math.max(1, Math.ceil((Number(total) || 0) / LEDGER_PAGE_SIZE));
+  }
+  // 페이지 번호 창: 현재 페이지를 가운데 둔 최대 5개 (예: 1 2 3 4 5 / 4 5 6 7 8 ...)
+  function ledgerPageWindow(cur, total, maxButtons) {
+    const max = Math.max(1, maxButtons || 5);
+    const size = Math.min(max, Math.max(1, total || 1));
+    const center = Math.floor(size / 2);
+    let start = Math.max(1, (cur || 1) - center);
+    if (start + size - 1 > total) start = Math.max(1, total - size + 1);
+    const out = [];
+    for (let i = 0; i < size; i++) out.push(start + i);
+    return out;
+  }
   let selectedWorker = sessionStorage.getItem(UI_WORKER_KEY) || '진영전기';
   const NOW = new Date();
   let calYear = NOW.getFullYear();
@@ -608,8 +624,6 @@
     back.addEventListener('click', () => { selectedSiteId = null; inlineEditSiteId = null; render(); });
     wrap.appendChild(back);
 
-    const wageSum = site.steps.reduce((a, st) => a + (Number(st.days)||0)*(Number(st.rate)||0), 0);
-
     const geoInfo = getSiteGeo(site);
     const infoCard = document.createElement('div');
     infoCard.className = 'card';
@@ -972,42 +986,8 @@
       });
     });
 
-    const stepCard = document.createElement('div');
-    stepCard.className = 'card';
-    stepCard.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <h2 class="card-title" style="margin:0;">공정 순서표 <span style="font-size:13px;font-weight:600;color:var(--quiet);">일당 합계 ${won(wageSum)}</span></h2>
-        <button class="btn primary" id="openAddStepBtn" type="button" style="flex:0 0 auto;min-height:36px;padding:0 12px;font-size:13px;">+ 공정 추가</button>
-      </div>
-      <p class="note-box">공정을 눌러 상태를 바꾸거나 날짜·일당·카톡 안내 문구를 확인하세요.</p>
-      <div class="step-list" id="stepList"></div>
-    `;
-    wrap.appendChild(stepCard);
-    stepCard.querySelector('#openAddStepBtn').addEventListener('click', () => openAddStepSheet(site));
-
-    const listEl = stepCard.querySelector('#stepList');
-    site.steps.forEach((st, idx) => {
-      const btn = document.createElement('button');
-      btn.className = 'step-row tap';
-      btn.type = 'button';
-      const amt = (Number(st.days)||0) * (Number(st.rate)||0);
-      btn.innerHTML = `
-        <div class="step-left">
-          <span class="step-num">${idx+1}</span>
-          <div class="step-main">
-            <p class="step-trade">${esc(st.trade)}</p>
-            <p class="step-sub">${esc(st.worker)} · ${esc(st.date)}${st.workerSynced ? ` · <span style="font-weight:700;color:#2563EB;">시공팀 ${esc(STATUS_LABEL[st.workerStatus] || '완료 체크')}</span>` : ''}</p>
-          </div>
-        </div>
-        <div class="step-right">
-          <span class="badge ${st.status}">${STATUS_LABEL[st.status]}</span>
-          <span class="step-wage">${st.days}일 · ${shortWon(amt)}</span>
-        </div>
-      `;
-      btn.addEventListener('click', () => openStepSheet(site, idx));
-      listEl.appendChild(btn);
-    });
-
+    // 2026-12-30: 전체 현장 → 공사현장 상세에서는 아래 '공정 순서표'를 표시하지 않는다.
+    // (공정 데이터·공정표는 그대로 두고 이 화면의 순서표 카드만 뺀다)
     const noteCard = document.createElement('div');
     noteCard.className = 'card';
     noteCard.innerHTML = `
@@ -1170,7 +1150,7 @@
     `).join('');
     wrap.appendChild(chips);
     chips.querySelectorAll('.chip').forEach(ch => {
-      ch.addEventListener('click', () => { ledgerYear = ch.dataset.y; render(); });
+      ch.addEventListener('click', () => { ledgerYear = ch.dataset.y; ledgerPage = 1; render(); });
     });
 
     const sumCard = document.createElement('div');
@@ -1202,16 +1182,27 @@
           </div>
           <div class="amt">${won(ySum)}</div>
         `;
-        row.addEventListener('click', () => { ledgerYear = y; render(); });
+        row.addEventListener('click', () => { ledgerYear = y; ledgerPage = 1; render(); });
         yrCard.appendChild(row);
       });
       wrap.appendChild(yrCard);
     }
 
+    // 매출 하단 '전체 현장별 매출': 10곳씩 페이지 이동 + 좌우 드래그(이 목록만)
     const siteCard = document.createElement('div');
     siteCard.className = 'card';
-    siteCard.innerHTML = `<h2 class="card-title">${ledgerYear==='all'?'전체 현장별 매출':ledgerYear+'년 현장별 매출'}</h2>`;
-    filtered.slice().sort((a, b) => getSiteStartKey(a.site).localeCompare(getSiteStartKey(b.site))).forEach(({ site: s, sy }) => {
+    const sortedLedger = filtered.slice().sort((a, b) => getSiteStartKey(a.site).localeCompare(getSiteStartKey(b.site)));
+    const totalPages = ledgerPageCount(sortedLedger.length);
+    if (ledgerPage > totalPages) ledgerPage = totalPages;
+    if (ledgerPage < 1) ledgerPage = 1;
+    siteCard.innerHTML = `
+      <h2 class="card-title">${ledgerYear==='all'?'전체 현장별 매출':ledgerYear+'년 현장별 매출'}</h2>
+      <div class="ledger-site-list" id="ledgerSiteList" aria-live="polite"></div>
+      <div class="ledger-pager" id="ledgerPager" role="navigation" aria-label="현장별 매출 페이지"></div>
+    `;
+    const listEl = siteCard.querySelector('#ledgerSiteList');
+    const pagerEl = siteCard.querySelector('#ledgerPager');
+    function buildLedgerRow({ site: s, sy }) {
       const row = document.createElement('div');
       row.className = 'row-line';
       row.style.cursor = 'pointer';
@@ -1223,8 +1214,114 @@
         <div class="amt">${won(s.totalAmount)}</div>
       `;
       row.addEventListener('click', () => { activeTab = 'sites'; selectedSiteId = s.id; render(); });
-      siteCard.appendChild(row);
+      return row;
+    }
+    function goLedgerPage(p) {
+      const n = Math.max(1, Math.min(totalPages, p));
+      if (n === ledgerPage) return;
+      ledgerPage = n;
+      paintLedgerPage();
+    }
+    function paintLedgerPage() {
+      const cur = Math.max(1, Math.min(totalPages, ledgerPage));
+      ledgerPage = cur;
+      listEl.innerHTML = '';
+      sortedLedger.slice((cur - 1) * LEDGER_PAGE_SIZE, cur * LEDGER_PAGE_SIZE).forEach(item => listEl.appendChild(buildLedgerRow(item)));
+      pagerEl.innerHTML = '';
+      pagerEl.style.display = sortedLedger.length ? '' : 'none';
+      const prev = document.createElement('button');
+      prev.type = 'button';
+      prev.className = 'ledger-pager-btn ledger-pager-arrow';
+      prev.setAttribute('aria-label', '이전 페이지');
+      prev.textContent = '<';
+      prev.disabled = cur <= 1;
+      prev.addEventListener('click', () => goLedgerPage(cur - 1));
+      pagerEl.appendChild(prev);
+      ledgerPageWindow(cur, totalPages, 5).forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ledger-pager-btn' + (p === cur ? ' active' : '');
+        b.setAttribute('aria-label', `${p}페이지`);
+        if (p === cur) b.setAttribute('aria-current', 'page');
+        b.textContent = String(p);
+        b.addEventListener('click', () => goLedgerPage(p));
+        pagerEl.appendChild(b);
+      });
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'ledger-pager-btn ledger-pager-arrow';
+      next.setAttribute('aria-label', '다음 페이지');
+      next.textContent = '>';
+      next.disabled = cur >= totalPages;
+      next.addEventListener('click', () => goLedgerPage(cur + 1));
+      pagerEl.appendChild(next);
+    }
+    paintLedgerPage();
+
+    // 좌우 드래그(터치·마우스): 가로로 민 경우에만 페이지를 넘기고 세로 스크롤은 그대로 둔다.
+    let lTouchX = null, lTouchY = null;
+    listEl.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      lTouchX = e.touches[0].clientX;
+      lTouchY = e.touches[0].clientY;
+    }, { passive: true });
+    listEl.addEventListener('touchmove', (e) => {
+      if (lTouchX === null || !e.touches || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - lTouchX;
+      const dy = e.touches[0].clientY - lTouchY;
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        if (e.cancelable) e.preventDefault();
+        listEl.classList.add('is-dragging');
+      }
+    }, { passive: false });
+    const endLedgerTouch = (e) => {
+      if (lTouchX === null) return;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      listEl.classList.remove('is-dragging');
+      if (t) {
+        const dx = t.clientX - lTouchX;
+        const dy = t.clientY - lTouchY;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+          if (dx < 0) goLedgerPage(ledgerPage + 1); else goLedgerPage(ledgerPage - 1);
+        }
+      }
+      lTouchX = null; lTouchY = null;
+    };
+    listEl.addEventListener('touchend', endLedgerTouch);
+    listEl.addEventListener('touchcancel', endLedgerTouch);
+    let lMouseDown = false, lMouseX = 0, lMouseY = 0, lMouseMoved = false;
+    listEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      lMouseDown = true; lMouseMoved = false;
+      lMouseX = e.clientX; lMouseY = e.clientY;
     });
+    window.addEventListener('mousemove', (e) => {
+      if (!lMouseDown) return;
+      const dx = e.clientX - lMouseX;
+      const dy = e.clientY - lMouseY;
+      if (!lMouseMoved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        lMouseMoved = true;
+        listEl.classList.add('is-dragging');
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!lMouseDown) return;
+      lMouseDown = false;
+      listEl.classList.remove('is-dragging');
+      const dx = (e.clientX || 0) - lMouseX;
+      const dy = (e.clientY || 0) - lMouseY;
+      if (lMouseMoved && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) goLedgerPage(ledgerPage + 1); else goLedgerPage(ledgerPage - 1);
+      }
+      setTimeout(() => { lMouseMoved = false; }, 0);
+    });
+    listEl.addEventListener('click', (e) => {
+      if (lMouseMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        lMouseMoved = false;
+      }
+    }, true);
     wrap.appendChild(siteCard);
 
     appEl.appendChild(wrap);
@@ -1490,6 +1587,54 @@
     render();
   }
 
+  // 2026-12-30: 공정표 왼쪽에서 공사현장 이름을 누르면 전체 현장 탭으로 넘어가지 않고,
+  // 그 현장 정보만 담은 깔끔한 창(우상단 ×, 흰 테두리 없음, '완료' 버튼 없음)으로 띄운다.
+  function openGanttSiteModal(site) {
+    const modal = document.getElementById('ganttSiteModal');
+    const body = document.getElementById('ganttSiteModalBody');
+    const closeBtn = document.getElementById('closeGanttSiteModalBtn');
+    if (!modal || !body) return;
+    const s = site;
+    const geoInfo = getSiteGeo(s);
+    body.innerHTML = `
+      <div class="site-head">
+        <div>
+          <h3 class="card-title" style="font-size:19px;margin:0;">${esc(s.name)}${s.shortName ? ` <span style="font-size:13px;font-weight:600;color:var(--quiet);">(${esc(s.shortName)})</span>` : ''}</h3>
+          <p class="site-sub">${s.year}년 · ${esc(s.company || s.brand)}${s.customerName ? ` · ${esc(s.customerName)}` : ''}${s.customerPhone ? ` (${esc(s.customerPhone)})` : ''} · ${esc(s.manager)} · ${esc(s.period)}</p>
+          ${geoInfo.address ? `<p class="site-sub" style="margin-top:4px;">주소: ${esc(geoInfo.address)}</p>` : ''}
+        </div>
+        <span class="badge ${s.status}">${SITE_STATUS_LABEL[s.status]}</span>
+      </div>
+      <div class="money-grid">
+        <div class="stat-tile"><div class="k">총 계약금액</div><div class="v">${fmtNumInput(s.totalAmount || 0)}원</div></div>
+        <div class="stat-tile"><div class="k">계약금 (${s.totalAmount > 0 ? Math.round(((s.deposit || 0) / s.totalAmount) * 100) : 50}%)</div><div class="v">${fmtNumInput(s.deposit || 0)}원</div></div>
+        <div class="stat-tile"><div class="k">중도금 (${s.totalAmount > 0 ? Math.round(((s.midPay || 0) / s.totalAmount) * 100) : 40}%)</div><div class="v">${fmtNumInput(s.midPay || 0)}원</div></div>
+        <div class="stat-tile"><div class="k">잔금 (${s.totalAmount > 0 ? Math.round(((s.balance || 0) / s.totalAmount) * 100) : 10}%)</div><div class="v">${fmtNumInput(s.balance || 0)}원</div></div>
+      </div>
+      <div class="btn-row gantt-site-status-row" role="group" aria-label="현장 상태 변경">
+        <button class="btn ${s.status==='pre'||s.status==='plan'?'active-state':''}" data-ss="pre" type="button">계약 전</button>
+        <button class="btn ${s.status==='contracted'?'active-state':''}" data-ss="contracted" type="button">계약 완료</button>
+        <button class="btn ${s.status==='active'?'active-state':''}" data-ss="active" type="button">진행 중</button>
+      </div>
+      ${s.note ? `<div class="note-box">${esc(s.note)}</div>` : ''}
+    `;
+    body.querySelectorAll('[data-ss]').forEach(b => {
+      b.addEventListener('click', () => {
+        const nextSt = b.dataset.ss;
+        const prevRaw = localStorage.getItem('sitemeta:' + s.id);
+        const prevMeta = prevRaw ? JSON.parse(prevRaw) : {};
+        localStorage.setItem('sitemeta:' + s.id, JSON.stringify({ ...prevMeta, status: nextSt }));
+        showToast(`현장 상태를 '${SITE_STATUS_LABEL[nextSt]}'으로 바꿨어요.`);
+        modal.classList.remove('open');
+        render();
+      });
+    });
+    modal.classList.add('open');
+    const close = () => modal.classList.remove('open');
+    if (closeBtn) closeBtn.onclick = close;
+    modal.onclick = (e) => { if (e.target === modal) close(); };
+  }
+
   function renderGantt(sites) {
     const _nowY = new Date();
     const _curYear = _nowY.getFullYear();
@@ -1632,6 +1777,7 @@
       const prefix = `[${info.rawOwner}]`;
       return title.indexOf(prefix) === 0 ? title : `${prefix} ${title}`.trim();
     }
+    const pinRowStates = [];
     pinnedRows.forEach((pr, pIdx) => {
       const isLastPinned = pIdx === pinnedRows.length - 1;
       const bBottom = isLastPinned ? '1.5px solid rgb(127 127 127 / .28)' : '1px solid rgb(127 127 127 / .12)';
@@ -1702,6 +1848,7 @@
         const clickedDate = days[dayIdx] ? days[dayIdx].key : null;
         openMemoSheet(null, pr.key, clickedDate);
       });
+      const pinBars = [];
       rowMemoPlaced.forEach(({ mm, info, sIdx, eIdx, lane }) => {
         const barW = (eIdx - sIdx + 1) * cellW - 1;
         const mseg = document.createElement('button');
@@ -1727,8 +1874,10 @@
           else openMemoSheet(mm, editOwner);
         });
         tr.appendChild(mseg);
+        pinBars.push({ el: mseg, sIdx, eIdx });
       });
       tracks.appendChild(tr);
+      pinRowStates.push({ lr, tr, bars: pinBars, memoLaneH, memoLaneGap, memoPad });
     });
 
     wireGanttYearChips(card, _curYear, render);
@@ -1768,7 +1917,7 @@
       mainBtn.className = 'gantt-left-main tap';
       mainBtn.type = 'button';
       mainBtn.innerHTML = `<span class="gn">${esc(shortName)}</span><span class="gp${isPre ? ' pre' : ''}">${isPre ? '계약 전' : esc(spanTxt)}</span>`;
-      mainBtn.addEventListener('click', () => { activeTab = 'sites'; selectedSiteId = s.id; render(); });
+      mainBtn.addEventListener('click', () => { openGanttSiteModal(s); });
       lr.appendChild(mainBtn);
       leftRows.appendChild(lr);
 
@@ -1887,11 +2036,43 @@
     emptyRow.textContent = '이 기간에는 잡힌 공사가 없어요. 위쪽 월 버튼으로 이동해 보세요.';
     tracks.appendChild(emptyRow);
 
+    // 2026-12-30: 직원·비고 줄의 높이를 '지금 보이는 날짜 구간'에 실제로 걸린 메모만 기준으로 다시 계산한다.
+    // 보이는 구간에 메모가 없으면 한 줄짜리 빈 칸(32px)으로 줄고, 있으면 메모 레인 + 빈 한 줄(+1)로 늘어난다.
+    // 왼쪽 이름 칸(lr)과 오른쪽 트랙(tr)을 항상 같은 높이로 맞춰 어긋남을 없앤다.
+    function updatePinnedRowHeights(visStart, visEnd) {
+      pinRowStates.forEach(state => {
+        const { lr, tr, bars, memoPad, memoLaneH, memoLaneGap } = state;
+        const vis = [];
+        bars.forEach(b => {
+          const inView = b.eIdx >= visStart && b.sIdx <= visEnd;
+          if (inView) vis.push(b);
+          b.el.style.display = inView ? '' : 'none';
+        });
+        vis.sort((a, b) => a.sIdx - b.sIdx || a.eIdx - b.eIdx);
+        const laneEnds = [];
+        vis.forEach(b => {
+          let lane = laneEnds.findIndex(endIdx => b.sIdx > endIdx);
+          if (lane === -1) { lane = laneEnds.length; laneEnds.push(b.eIdx); }
+          else laneEnds[lane] = b.eIdx;
+          b.el.style.top = (memoPad + lane * (memoLaneH + memoLaneGap)) + 'px';
+        });
+        const laneCount = laneEnds.length;
+        const totalLanes = laneCount ? laneCount + 1 : 1;
+        const rowH = laneCount
+          ? Math.max(32, memoPad * 2 + totalLanes * memoLaneH + (totalLanes - 1) * memoLaneGap)
+          : 32;
+        lr.style.height = rowH + 'px';
+        tr.style.height = rowH + 'px';
+      });
+    }
+
     function updateVisibleRows() {
       const vw = scrollEl.clientWidth || 300;
       const sl = scrollEl.scrollLeft;
       const visStart = Math.floor(sl / cellW);
       const visEnd = Math.ceil((sl + vw) / cellW);
+      // 좌우 스크롤이 끝에 닿기 직전에 다음 메모 줄이 미리 자리 잡도록 2일 여유를 둔다.
+      updatePinnedRowHeights(Math.max(0, visStart - 2), Math.min(totalDays - 1, visEnd + 2));
       let shown = 0;
       rowItems.forEach(item => {
         const ok = item.maxIdx >= visStart && item.minIdx <= visEnd;
@@ -3323,6 +3504,13 @@
   window.MM_REFRESH_STAFF = () => { try { refreshGanttIfChanged(); } catch (_) {} };
 
   updateClaimBadge();
+
+  // 공정표 현장 정보 창: ESC 키로도 닫기
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    const ganttSiteModal = document.getElementById('ganttSiteModal');
+    if (ganttSiteModal && ganttSiteModal.classList.contains('open')) ganttSiteModal.classList.remove('open');
+  });
 
   // Tab switcher
   document.querySelectorAll('.tab').forEach(t => {

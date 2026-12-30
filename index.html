@@ -24,7 +24,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261230a12">
+<link rel="stylesheet" href="styles.css?v=20261230a14">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -187,28 +187,39 @@
 
 <div id="tradeMgrSheet" role="dialog" aria-modal="true" aria-labelledby="tradeMgrTitle">
   <div class="auth-card">
-    <h3 id="tradeMgrTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">공정 관리 (관리자 전용)</h3>
-    <p style="margin:0 0 10px;font-size:12px;color:var(--quiet);">여기서 추가한 공정은 회원가입(시공팀)과 공정 추가 창에 바로 반영됩니다.</p>
-    <div style="font-size:12px;font-weight:700;color:var(--quiet);">현재 공정 목록</div>
+    <div class="sheet-x-head">
+      <h3 id="tradeMgrTitle" style="margin:0;font-size:17px;font-weight:800;">공정 관리 <span class="sheet-title-sub">관리자 전용</span></h3>
+      <button type="button" class="sheet-x-btn" id="tradeMgrCloseBtn" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p class="sheet-desc">여기서 추가한 공정은 회원가입(시공팀)과 공정 추가 창에 바로 반영됩니다.</p>
+    <div class="trade-mgr-section-label">현재 공정 목록</div>
     <div class="trade-mgr-list" id="tradeMgrList"></div>
-    <div class="auth-field">
-      <label for="tradeMgrNameInput">새 공정 이름 추가</label>
-      <input id="tradeMgrNameInput" type="text" maxlength="20" placeholder="예: 도배, 유리, 간판">
+    <div class="trade-mgr-add-box">
+      <div class="trade-mgr-section-label">새 공정 추가</div>
+      <div class="trade-mgr-add-row">
+        <input id="tradeMgrNameInput" type="text" maxlength="20" placeholder="예: 도배, 유리, 간판">
+        <button type="button" class="trade-mgr-add-btn" id="tradeMgrAddBtn">공정 추가</button>
+      </div>
+      <div class="trade-mgr-color-row">
+        <span class="trade-mgr-color-label">막대 색상</span>
+        <div class="trade-mgr-colors" id="tradeMgrColors"></div>
+      </div>
     </div>
-    <div style="font-size:12px;font-weight:700;color:var(--quiet);">막대 색상 선택</div>
-    <div class="trade-mgr-colors" id="tradeMgrColors"></div>
     <div id="tradeMgrMsg" class="auth-msg" role="alert"></div>
-    <div class="brand-sheet-actions">
-      <button type="button" class="brand-mini-btn" id="tradeMgrCloseBtn" style="padding:12px;">닫기</button>
-      <button type="button" class="auth-submit" id="tradeMgrAddBtn" style="margin-top:0;">공정 추가</button>
-    </div>
   </div>
 </div>
 
 <div id="inviteSheet" role="dialog" aria-modal="true" aria-labelledby="inviteSheetTitle">
   <div class="auth-card">
-    <h3 id="inviteSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">팀원 초대 (관리자 전용)</h3>
-    <p style="margin:0 0 12px;font-size:12px;color:var(--quiet);">보낼 곳을 고르면 초대 링크가 만들어져요. 링크로 가입하면 사장님 계정과 자동으로 연결됩니다.</p>
+    <div class="sheet-x-head">
+      <h3 id="inviteSheetTitle" style="margin:0;font-size:17px;font-weight:800;">팀원 초대 <span class="sheet-title-sub">관리자 전용</span></h3>
+      <button type="button" class="sheet-x-btn" id="inviteCloseBtn" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p class="sheet-desc">보낼 곳을 고르면 초대 링크가 만들어져요. 링크로 가입하면 사장님 계정과 자동으로 연결됩니다.</p>
     <div class="invite-choice-grid">
       <button type="button" class="invite-choice-btn" id="inviteStaffBtn">
         <svg class="invite-choice-ico" viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true">
@@ -234,9 +245,6 @@
       <button type="button" class="auth-submit" id="inviteShareBtn" style="margin-top:8px;">카톡·문자로 공유하기</button>
     </div>
     <div id="inviteMsg" class="auth-msg" role="alert"></div>
-    <div style="margin-top:12px;display:flex;justify-content:flex-end;">
-      <button type="button" class="brand-mini-btn" id="inviteCloseBtn" style="padding:10px 16px;">닫기</button>
-    </div>
   </div>
 </div>
 
@@ -287,20 +295,27 @@
 
 <div id="memberMgrSheet" role="dialog" aria-modal="true" aria-labelledby="memberMgrTitle">
   <div class="auth-card" style="max-width:460px;">
-    <h3 id="memberMgrTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">회원 관리 (관리자 전용)</h3>
-    <p style="margin:0 0 12px;font-size:12px;color:var(--quiet);">인테리어팀(직원)·시공팀 전체 목록이에요. 여기서 권한을 바꾸거나 탈퇴(접근 차단)시킬 수 있어요.</p>
+    <div class="sheet-x-head">
+      <h3 id="memberMgrTitle" style="margin:0;font-size:17px;font-weight:800;">회원 관리 <span class="sheet-title-sub">관리자 전용</span></h3>
+      <button type="button" class="sheet-x-btn" id="memberMgrCloseBtn" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <p class="sheet-desc">인테리어팀(직원)·시공팀 전체 목록이에요. 여기서 권한을 바꾸거나 탈퇴(접근 차단)시킬 수 있어요.</p>
     <div id="memberMgrList" class="member-mgr-list"></div>
     <div id="memberMgrMsg" class="auth-msg" role="alert"></div>
-    <div style="margin-top:12px;display:flex;justify-content:flex-end;">
-      <button type="button" class="brand-mini-btn" id="memberMgrCloseBtn" style="padding:10px 16px;">닫기</button>
-    </div>
   </div>
 </div>
 
 <!-- 설정 창 (화면 테마 + 개인정보 수정 · 로그인한 모든 팀원이 자기 화면 테마를 바꿀 수 있음) -->
 <div id="themeSheet" role="dialog" aria-modal="true" aria-labelledby="themeSheetTitle">
   <div class="auth-card">
-    <h3 id="themeSheetTitle" style="margin:0 0 10px;font-size:17px;font-weight:800;">설정</h3>
+    <div class="sheet-x-head">
+      <h3 id="themeSheetTitle" style="margin:0;font-size:17px;font-weight:800;">설정</h3>
+      <button type="button" class="sheet-x-btn" id="themeSheetCloseBtn" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
     <div class="settings-section-label">화면 테마</div>
     <p style="margin:4px 0 10px;font-size:12px;color:var(--quiet);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
     <div class="theme-choice-grid" role="group" aria-label="화면 테마 선택">
@@ -351,8 +366,7 @@
       <p class="sheets-sync-last" id="sheetsSyncLast"></p>
     </div>
     <div class="theme-sheet-actions">
-      <span id="appVersionLine" style="margin-right:auto;font-size:11px;font-weight:600;color:var(--quiet);">앱 버전 20261230a13</span>
-      <button type="button" id="themeSheetCloseBtn">닫기</button>
+      <span id="appVersionLine" style="margin-right:auto;font-size:11px;font-weight:600;color:var(--quiet);">앱 버전 20261230a14</span>
     </div>
   </div>
 </div>
@@ -508,9 +522,18 @@
       </button>
     </div>
     <div class="map-navi-row" id="mapNaviRow" style="display:none;">
-      <a class="map-navi-btn kakao" id="naviKakaoLink" href="kakaomap://route?ep=37.652241,126.777611&by=car">카카오내비</a>
-      <a class="map-navi-btn naver" id="naviNaverLink" href="nmap://navigation?dlat=37.652241&dlng=126.777611&dname=%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90&appname=https%3A%2F%2Fjei840210-create.github.io%2F-millimeter-schedule%2F">네이버 지도</a>
-      <a class="map-navi-btn tmap-white" id="naviTmapAppLink" href="tmap://route?goalname=%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90&goalx=126.777611&goaly=37.652241">티맵</a>
+      <a class="map-navi-btn kakao" id="naviKakaoLink" href="kakaomap://route?ep=37.652241,126.777611&by=car">
+        <span class="map-navi-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2C6.62 3.2 2.25 6.72 2.25 11c0 2.74 1.82 5.14 4.56 6.5-.2.74-.73 2.68-.84 3.1-.13.52.19.51.4.37.17-.11 2.65-1.8 3.72-2.52.6.09 1.23.13 1.91.13 5.38 0 9.75-3.52 9.75-7.8S17.38 3.2 12 3.2z"/></svg></span>
+        <span class="map-navi-label">카카오내비</span>
+      </a>
+      <a class="map-navi-btn tmap-white" id="naviTmapAppLink" href="tmap://route?goalname=%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90&goalx=126.777611&goaly=37.652241">
+        <span class="map-navi-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 4.5h18v4.2h-6.4V20h-5.2V8.7H3z"/></svg></span>
+        <span class="map-navi-label">티맵</span>
+      </a>
+      <a class="map-navi-btn naver" id="naviNaverLink" href="nmap://navigation?dlat=37.652241&dlng=126.777611&dname=%EC%9A%B0%EC%A7%80%EC%BB%A4%ED%94%BC%20%EC%9D%BC%EC%82%B0%EC%A0%90&appname=https%3A%2F%2Fjei840210-create.github.io%2F-millimeter-schedule%2F">
+        <span class="map-navi-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.27 12.84 7.46 2H2v20h5.73V11.16L16.54 22H22V2h-5.73z"/></svg></span>
+        <span class="map-navi-label">네이버 지도</span>
+      </a>
       <button class="map-navi-btn tmap-copy" id="naviTmapCopyBtn" type="button">주소 복사</button>
       <input class="map-navi-copybox" id="naviTmapCopyInput" type="text" readonly style="display:none;">
       <p class="map-navi-note">휴대폰에 깔린 카카오맵·네이버 지도·티맵 앱이 바로 열려요. 안 열리면 주소 복사를 눌러 붙여 넣어 주세요.</p>
@@ -860,6 +883,18 @@
   </div>
 </div>
 
+<div class="sheet-backdrop" id="ganttSiteModal" role="dialog" aria-modal="true" aria-labelledby="ganttSiteTitle">
+  <div class="sheet gantt-site-sheet">
+    <div class="sheet-head">
+      <h2 id="ganttSiteTitle">현장 정보</h2>
+      <button class="icon-btn" id="closeGanttSiteModalBtn" type="button" aria-label="닫기">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+      </button>
+    </div>
+    <div id="ganttSiteModalBody" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
 <div class="sheet-backdrop" id="discardConfirmModal" role="dialog" aria-modal="true" aria-label="변경 사항 확인" style="z-index:10050;">
   <div class="sheet" style="max-width:340px;">
     <h3 style="margin:0 0 6px;font-size:16px;font-weight:800;">변경된 내용이 있어요</h3>
@@ -871,20 +906,20 @@
   </div>
 </div>
 
-<div class="sheet-backdrop" id="barPreviewModal" role="dialog" aria-modal="true" style="align-items:center;justify-content:center;padding:20px;">
-  <div class="sheet" style="max-width:300px;width:100%;border-radius:16px;padding:16px;max-height:none;">
-    <div id="barPreviewText" style="font-size:14px;font-weight:700;color:var(--text);line-height:1.45;word-break:keep-all;white-space:pre-wrap;margin-bottom:14px;"></div>
-    <div class="btn-row two">
-      <button class="btn" id="barPreviewCloseBtn" type="button">닫기</button>
-      <button class="btn primary" id="barPreviewDetailBtn" type="button">자세히 보기</button>
-    </div>
+<div class="sheet-backdrop" id="barPreviewModal" role="dialog" aria-modal="true" aria-label="막대 글씨 미리보기" style="align-items:center;justify-content:center;padding:20px;">
+  <div class="sheet bar-preview-sheet">
+    <div id="barPreviewText" class="bar-preview-text"></div>
+    <button class="btn primary bar-preview-edit-btn" id="barPreviewDetailBtn" type="button">수정</button>
+    <button class="sheet-x-btn bar-preview-x-btn" id="barPreviewCloseBtn" type="button" aria-label="닫기">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+    </button>
   </div>
 </div>
 
-<script src="app.js?v=20261230a13"></script>
-<script src="backup.js?v=20261230a8"></script>
-<script type="module" src="auth.js?v=20261230a9"></script>
-<script type="module" src="sheets-sync.js?v=20261230a11"></script>
+<script src="app.js?v=20261230a14"></script>
+<script src="backup.js?v=20261230a14"></script>
+<script type="module" src="auth.js?v=20261230a14"></script>
+<script type="module" src="sheets-sync.js?v=20261230a14"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (초대·화면 테마·회원 관리·공정 관리·개인정보 수정 창 5개 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,

@@ -868,7 +868,7 @@
   }
   .gantt-left-row {
     height: 62px;
-    padding: 4px 4px 4px 6px;
+    padding: 2px 4px 2px 6px;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -892,7 +892,7 @@
     color: var(--text);
     text-align: left;
     font: inherit;
-    padding: 4px 0;
+    padding: 0;
     cursor: pointer;
   }
   .gantt-add-mini {
@@ -1093,7 +1093,7 @@
     position: absolute;
     top: 10px;
     height: 42px;
-    border-radius: 8px;
+    border-radius: 4px;
     border: 0;
     padding: 0 4px;
     color: #FFFFFF;
@@ -1106,7 +1106,7 @@
     overflow: hidden;
     white-space: nowrap;
     cursor: pointer;
-    box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / .22);
+    box-shadow: none;
     transition: transform 120ms ease-out;
   }
   .gantt-seg.is-clipped {
@@ -1136,7 +1136,7 @@
   }
   .gantt-seg.status-ready {
     border: 0.75px solid var(--text);
-    box-shadow: inset 0 0 0 0.5px #FFFFFF;
+    box-shadow: none;
     z-index: 3;
   }
   .gantt-seg.status-pre {
@@ -2547,8 +2547,8 @@
     --t-faint-28: rgba(255, 255, 255, 0.28);
     --t-backdrop: rgba(0, 0, 0, 0.68);
     --t-sheet: #161616;
-    --t-sheet-border: rgba(255, 255, 255, 0.26);
-    --t-sheet-border-strong: rgba(255, 255, 255, 0.34);
+    --t-sheet-border: transparent;
+    --t-sheet-border-strong: transparent;
     --t-modal: #1A1A1C;
     --t-modal-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
     --t-row-press-bg: #FFFFFF;
@@ -3489,7 +3489,7 @@
   .postcode-modal {
     background: var(--t-sheet) !important;
     color: var(--t-text) !important;
-    border: 1px solid var(--t-sheet-border) !important;
+    border: 0 !important;
     border-radius: 22px 22px 0 0 !important;
     box-shadow: var(--t-modal-shadow) !important;
   }
@@ -3497,12 +3497,13 @@
     border-radius: 20px !important;
   }
 
-  /* 8) 공정 막대 미리보기 작은 팝업 */
+  /* 8) 공정 막대 미리보기 작은 팝업: 흰 테두리 없는 매트 팝업 */
   #barPreviewModal .sheet,
   #barPreviewModal .modal-card {
     background: var(--t-pop-sheet) !important;
     color: var(--t-text) !important;
-    border: 1px solid var(--t-sheet-border-strong) !important;
+    border: 0 !important;
+    box-shadow: var(--t-modal-shadow) !important;
   }
 
   /* 9) 현장 카드/항목 터치 피드백 */
@@ -3589,13 +3590,13 @@
     box-shadow: var(--t-modal-shadow) !important;
   }
   #addSheet .close-btn {
-    background: var(--t-subcard) !important;
+    background: transparent !important;
     border: 0 !important;
     color: var(--t-text) !important;
     box-shadow: none !important;
   }
   #addSheet .close-btn:active {
-    background: var(--t-icon-active-bg) !important;
+    background: var(--t-press) !important;
     color: var(--t-press-fg) !important;
     border: 0 !important;
   }
@@ -4080,37 +4081,7 @@
     box-shadow: var(--t-input-focus-ring) !important;
   }
 
-  /* 공정 관리 창: 닫기 · 공정 추가는 테두리·배경 없는 순수 텍스트, 조금 더 크게 */
-  #tradeMgrSheet .brand-sheet-actions {
-    align-items: center !important;
-  }
-  #tradeMgrSheet #tradeMgrCloseBtn,
-  #tradeMgrSheet #tradeMgrAddBtn {
-    background: transparent !important;
-    border: 0 !important;
-    outline: 0 !important;
-    box-shadow: none !important;
-    color: var(--t-text) !important;
-    border-radius: 12px !important;
-    margin-top: 0 !important;
-    padding: 10px 8px !important;
-    font-size: 17px !important;
-    font-weight: 700 !important;
-    line-height: 1.2 !important;
-    width: auto !important;
-    text-align: center !important;
-    -webkit-tap-highlight-color: transparent !important;
-  }
-  #tradeMgrSheet #tradeMgrCloseBtn:active,
-  #tradeMgrSheet #tradeMgrAddBtn:active {
-    background: var(--t-soft-btn-2) !important;
-    color: var(--t-text) !important;
-    border: 0 !important;
-    transform: none !important;
-  }
-  #tradeMgrSheet #tradeMgrAddBtn:disabled {
-    opacity: 0.5;
-  }
+  /* 공정 관리 창: 닫기는 우상단 × 버튼(.sheet-x-btn), 공정 추가는 입력칸 옆 알약 버튼 (아래 a14 절) */
 
   /* ===== 2026-12-28: 관리자·설정 모달 배경 스크롤 잠금 (초대·테마·회원·공정 4개 공통) ===== */
   /* 창이 열린 동안 html·body를 고정 (top 값은 공용 모달 스크립트가 -scrollY로 설정) */
@@ -4283,25 +4254,7 @@
     background: var(--t-icon-active-bg) !important;
     color: var(--t-icon-active-fg) !important;
   }
-  #memberMgrSheet #memberMgrCloseBtn {
-    background: transparent !important;
-    border: 0 !important;
-    outline: 0 !important;
-    box-shadow: none !important;
-    color: var(--t-text) !important;
-    border-radius: 12px !important;
-    margin-top: 0 !important;
-    padding: 10px 8px !important;
-    font-size: 17px !important;
-    font-weight: 700 !important;
-    line-height: 1.2 !important;
-    width: auto !important;
-    -webkit-tap-highlight-color: transparent !important;
-  }
-  #memberMgrSheet #memberMgrCloseBtn:active {
-    background: var(--t-soft-btn-2) !important;
-    color: var(--t-text) !important;
-  }
+  /* 회원 관리 창 닫기는 우상단 × 버튼(.sheet-x-btn) */
   /* 회원 관리 안 안내 문구(권한 변경·탈퇴 안내)도 테마별로 읽기 쉬운 색으로 */
   #memberMgrSheet .auth-msg {
     border-radius: 12px !important;
@@ -4495,22 +4448,7 @@
     justify-content: flex-end;
     margin-top: 14px;
   }
-  #themeSheet #themeSheetCloseBtn {
-    margin: 0;
-    padding: 10px 18px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--t-subcard);
-    color: var(--t-text);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #themeSheet #themeSheetCloseBtn:active {
-    background: var(--t-soft-btn);
-  }
+  /* 설정 창 닫기는 우상단 × 버튼(.sheet-x-btn) */
 
   /* ===== 2026-12-30: 설정 창(화면 테마 아래 개인정보 수정 메뉴) · 개인정보 수정 창 ===== */
   /* 카카오·네이버 로그인 버튼은 개발자 앱 등록 전까지 숨김 */
@@ -4872,4 +4810,378 @@
   }
   :root[data-theme="white"] .gantt-track {
     --gantt-dayline: rgba(17, 17, 17, 0.07);
+  }
+
+  /* ===== 2026-12-30 a14: 모달 우상단 × · 무테두리 팝업 · 공정 추가 정리 · 매출 페이지 · 내비 로고 ===== */
+
+  /* 1) 관리자 모달(초대·공정 관리·회원 관리·설정) 공통: 제목 왼쪽 + 우상단 × 버튼 */
+  .sheet-x-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 6px;
+  }
+  .sheet-x-head h3 {
+    margin: 0 !important;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .sheet-title-sub {
+    display: inline-block;
+    margin-left: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--t-quiet-68);
+    vertical-align: middle;
+  }
+  .sheet-desc {
+    margin: 0 0 10px !important;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--t-quiet-68) !important;
+  }
+  .sheet-x-btn {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    margin: -6px -8px 0 0;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    color: var(--t-text) !important;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, transform 90ms ease;
+  }
+  .sheet-x-btn .glyph,
+  .sheet-x-btn svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+    pointer-events: none;
+  }
+  .sheet-x-btn:active {
+    background: var(--t-press) !important;
+    color: var(--t-text) !important;
+    transform: scale(0.94);
+  }
+  .sheet-x-btn:focus-visible {
+    outline: 2px solid var(--t-text);
+    outline-offset: 2px;
+  }
+
+  /* 2) 모든 시트형 팝업: 흰색 테두리 제거 · 우상단 × 버튼은 테두리 없는 깔끔한 × 아이콘으로 통일 */
+  .sheet,
+  #barPreviewModal .sheet,
+  #barPreviewModal .modal-card,
+  #ganttSiteModal .sheet {
+    border: 0 !important;
+    box-shadow: var(--t-modal-shadow) !important;
+  }
+  .sheet .close-btn,
+  .sheet .icon-btn {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    color: var(--t-text) !important;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, transform 90ms ease !important;
+  }
+  .sheet .close-btn:active,
+  .sheet .icon-btn:active {
+    background: var(--t-press) !important;
+    color: var(--t-text) !important;
+    border: 0 !important;
+    transform: scale(0.95) !important;
+  }
+  /* 팝업 안 입력칸도 새 현장 추가 창과 같은 무테두리 매트 박스로 통일 */
+  .sheet input:not([type="checkbox"]):not([type="radio"]),
+  .sheet textarea,
+  .sheet select,
+  .sheet .input-field,
+  .sheet .textarea-field,
+  .sheet .select-field {
+    background: var(--t-add-input) !important;
+    color: var(--t-text) !important;
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+  .sheet input:not([type="checkbox"]):not([type="radio"]):focus,
+  .sheet textarea:focus,
+  .sheet select:focus,
+  .sheet .input-field:focus,
+  .sheet .textarea-field:focus {
+    box-shadow: var(--t-input-focus-ring) !important;
+    border: 0 !important;
+    outline: 0 !important;
+  }
+
+  /* 3) 공정 관리 창: 현재 목록 + 새 공정 추가 박스를 깔끔하게 정리 */
+  #tradeMgrSheet .trade-mgr-section-label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--t-quiet-68);
+  }
+  #tradeMgrSheet .trade-mgr-list {
+    margin: 2px 0 4px;
+    gap: 6px;
+  }
+  #tradeMgrSheet .trade-mgr-item {
+    padding: 7px 12px !important;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  #tradeMgrSheet .trade-mgr-add-box {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-top: 6px;
+    padding: 12px;
+    border-radius: 18px;
+    background: var(--t-subcard);
+  }
+  #tradeMgrSheet .trade-mgr-add-box .trade-mgr-section-label {
+    color: var(--t-quiet-68);
+  }
+  #tradeMgrSheet .trade-mgr-add-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  #tradeMgrSheet #tradeMgrNameInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    background: var(--t-modal) !important;
+    color: var(--t-text) !important;
+    border: 0 !important;
+    outline: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    font: inherit;
+    font-size: 14px;
+  }
+  #tradeMgrSheet #tradeMgrNameInput:focus {
+    box-shadow: var(--t-input-focus-ring) !important;
+  }
+  #tradeMgrSheet #tradeMgrAddBtn {
+    flex: 0 0 auto;
+    width: auto !important;
+    height: 44px;
+    margin: 0 !important;
+    padding: 0 14px !important;
+    background: var(--t-inv-active-bg) !important;
+    color: var(--t-inv-active-fg) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    font: inherit;
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent !important;
+    transform: none !important;
+  }
+  #tradeMgrSheet #tradeMgrAddBtn:active {
+    opacity: 0.82;
+    transform: scale(0.97) !important;
+  }
+  #tradeMgrSheet #tradeMgrAddBtn:disabled {
+    opacity: 0.5;
+  }
+  #tradeMgrSheet .trade-mgr-color-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #tradeMgrSheet .trade-mgr-color-label {
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--t-quiet-68);
+  }
+  #tradeMgrSheet .trade-mgr-colors {
+    margin: 0;
+    gap: 6px;
+  }
+  #tradeMgrSheet .trade-mgr-color {
+    width: 22px;
+    height: 22px;
+  }
+  #themeSheet .theme-sheet-actions {
+    margin-top: 10px;
+  }
+
+  /* 4) 막대 글씨 미리보기 팝업: 글씨 — 수정 — ×(닫기) 한 줄 */
+  #barPreviewModal .sheet.bar-preview-sheet {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    width: auto;
+    min-width: 210px;
+    max-width: min(360px, 100%) !important;
+    max-height: none !important;
+    padding: 10px 10px 10px 16px !important;
+    border-radius: 16px !important;
+    background: var(--t-pop-sheet) !important;
+    color: var(--t-text) !important;
+    border: 0 !important;
+    box-shadow: var(--t-modal-shadow) !important;
+  }
+  #barPreviewText.bar-preview-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--t-text);
+    line-height: 1.4;
+    word-break: keep-all;
+    white-space: pre-wrap;
+  }
+  #barPreviewModal #barPreviewDetailBtn.bar-preview-edit-btn {
+    flex: 0 0 auto;
+    min-height: 34px;
+    height: 34px;
+    margin: 0 !important;
+    padding: 0 14px !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    white-space: nowrap;
+  }
+  #barPreviewModal #barPreviewCloseBtn.bar-preview-x-btn {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    margin: 0 !important;
+  }
+
+  /* 5) 공정표에서 공사현장 이름을 누르면 뜨는 그 현장 전용 창 */
+  #ganttSiteModal .sheet.gantt-site-sheet {
+    max-width: 420px !important;
+    gap: 12px !important;
+  }
+  #ganttSiteModal .gantt-site-status-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #ganttSiteModal .note-box {
+    white-space: pre-wrap;
+  }
+
+  /* 6) 매출: 전체 현장별 매출 10개씩 페이지 이동 + 좌우 드래그 */
+  .ledger-site-list {
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .ledger-site-list.is-dragging {
+    cursor: grabbing;
+  }
+  .ledger-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 12px;
+  }
+  .ledger-pager-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--t-muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+  .ledger-pager-btn.active {
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font-weight: 800;
+  }
+  .ledger-pager-btn:active:not(:disabled) {
+    background: var(--t-press);
+    color: var(--t-press-fg);
+  }
+  .ledger-pager-btn:disabled {
+    opacity: 0.28;
+    cursor: default;
+  }
+
+  /* 7) 내비 버튼 앞 로고 아이콘 + 좁은 화면 대응 */
+  .map-navi-btn {
+    gap: 5px;
+  }
+  .map-navi-ico {
+    flex: 0 0 auto;
+    width: 15px;
+    height: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .map-navi-ico svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .map-navi-label {
+    display: inline-block;
+    line-height: 1.1;
+  }
+  @media (max-width: 400px) {
+    .map-navi-btn {
+      padding: 0 6px;
+      font-size: 11.5px;
+      gap: 4px;
+    }
+    .map-navi-ico {
+      width: 13px;
+      height: 13px;
+    }
   }
