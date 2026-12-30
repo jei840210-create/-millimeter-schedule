@@ -935,6 +935,29 @@
   .color-dot-btn.active {
     box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text);
   }
+  /* 색 고르기 맨 앞의 '글씨만'(색 없음): 투명 배경 + 점선 테두리 알약 버튼 */
+  .color-dot-btn.color-none-btn {
+    width: auto;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1.5px dashed rgb(127 127 127 / .65);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .color-dot-btn.color-none-btn.active {
+    border-style: solid;
+    box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text);
+  }
   .step-del-box {
     display: flex;
     flex-direction: column;
@@ -1075,6 +1098,24 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* 이름 옆(직원·비고) 막대의 기본 모양: '글씨만' — 색 막대 없이 글씨만 (매트 블랙·화이트 모두 var(--text) 색) */
+  .gantt-seg.is-text-only {
+    background: transparent !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    font-weight: 600;
+  }
+  .gantt-seg.is-text-only.is-clipped {
+    display: block;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .gantt-seg.is-text-only:active {
+    opacity: .65;
   }
   .gantt-seg.status-ready {
     border: 0.75px solid var(--text);

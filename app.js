@@ -1576,7 +1576,11 @@
       const prof = isStaff ? getStaffProfile(pr.key, pr.defColor) : null;
       const displayName = pr.key;
       const displaySub = isStaff ? (pr.sub || (prof && prof.role) || '') : '';
-      const displayColor = (prof && prof.color) ? prof.color : pr.defColor;
+      // 이름 옆(직원·비고) 막대는 기본이 '글씨만'(색 없음).
+      // · 이 줄 담당자가 직원 정보 창에서 직접 색을 고른 경우(prof.colorExplicit)에만 그 색을 기본으로 쓰고
+      // · 막대마다 일정 창에서 고른 색(mm.colorExplicit)이 있으면 그 색이 우선한다.
+      // · 예전에 자동으로 정해지던 색(colorExplicit 없음)은 글씨만으로 보여 준다.
+      const displayColor = (prof && prof.colorExplicit === true && prof.color && prof.color !== 'none') ? prof.color : 'none';
 
       // 이 줄에 표시할 메모를 모으고, 날짜가 겹치면 위아래로 쌓는다(비고 줄에 여러 이름이 모여도 깔끔하게).
       const rowMemoPlaced = [];
@@ -1638,9 +1642,11 @@
       rowMemoPlaced.forEach(({ mm, info, sIdx, eIdx, lane }) => {
         const barW = (eIdx - sIdx + 1) * cellW - 1;
         const mseg = document.createElement('button');
-        mseg.className = 'gantt-seg';
+        const mmColor = (mm.colorExplicit === true) ? ((mm.color && mm.color !== 'none') ? mm.color : 'none') : displayColor;
+        const memoTextOnly = !mmColor || mmColor === 'none';
+        mseg.className = 'gantt-seg' + (memoTextOnly ? ' is-text-only' : '');
         mseg.type = 'button';
-        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;background:${mm.color || displayColor};color:#FFFFFF;font-size:${barW < 42 ? '9.5px' : '10px'};padding:0 3px;`;
+        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;font-size:${barW < 42 ? '9.5px' : '10px'};padding:0 3px;` + (memoTextOnly ? '' : `background:${mmColor};color:#FFFFFF;`);
         const memoFullText = memoBarText(mm, info) || displayName;
         mseg.textContent = memoFullText;
         mseg.title = `${info.matched ? displayName : info.rawOwner + ' · 비고'} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
@@ -3043,8 +3049,17 @@
   // Gantt "비고" memo sheet
   const GANTT_MEMOS_KEY = 'gantt_memos';
   const MEMO_COLORS = CUSTOM_COLOR_PALETTE;
+  const NO_COLOR = 'none';
+  // 색 고르기 줄: 맨 앞에 '글씨만'(색 없음) 버튼을 두고, 그 뒤에 색 동그라미를 둔다.
+  function colorChoiceButtonsHtml(colors, current, attr) {
+    const cur = String(current || NO_COLOR).toLowerCase();
+    const noneBtn = `<button class="color-dot-btn color-none-btn ${cur === NO_COLOR ? 'active' : ''}" type="button" data-${attr}="none" aria-label="글씨만 (색 없음)" title="글씨만 (색 없음)">글씨만</button>`;
+    return noneBtn + colors.map(c => `<button class="color-dot-btn ${c.toLowerCase()===cur?'active':''}" type="button" data-${attr}="${c}" style="background:${c};" aria-label="색상 ${c}" title="색상 ${c}"></button>`).join('');
+  }
   let editingMemoId = null;
-  let editingMemoColor = '#0F766E';
+  let editingMemoColor = NO_COLOR;
+  let editingMemoColorExplicit = false;
+  let editingMemoColorTouched = false;
   function getGanttMemos() {
     try {
       const raw = localStorage.getItem(GANTT_MEMOS_KEY);
@@ -3058,10 +3073,11 @@
   function renderMemoColors() {
     const row = document.getElementById('memoColorRow');
     if (!row) return;
-    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot-btn ${c.toLowerCase()===String(editingMemoColor).toLowerCase()?'active':''}" type="button" data-mc="${c}" style="background:${c};" aria-label="색상 ${c}"></button>`).join('');
+    row.innerHTML = colorChoiceButtonsHtml(MEMO_COLORS, editingMemoColor, 'mc');
     row.querySelectorAll('[data-mc]').forEach(b => {
       b.addEventListener('click', () => {
         editingMemoColor = b.dataset.mc;
+        editingMemoColorTouched = true;
         renderMemoColors();
       });
     });
@@ -3086,7 +3102,11 @@
     const todayIso = presetDate || `${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`;
     const owner = (mm && mm.owner) ? String(mm.owner).trim() : (presetOwner || MEMO_ROW_KEY);
     editingMemoId = mm ? mm.id : null;
-    editingMemoColor = (mm && mm.color) ? mm.color : staffColorFor(owner);
+    // 새 일정은 '글씨만'이 기본. 이미 저장된 일정에 직접 고른 색(mm.colorExplicit)이 있을 때만 그 색을 골라 둔다.
+    const memoHasExplicit = !!(mm && mm.colorExplicit === true && mm.color && mm.color !== 'none');
+    editingMemoColor = memoHasExplicit ? mm.color : NO_COLOR;
+    editingMemoColorExplicit = !!(mm && mm.colorExplicit === true);
+    editingMemoColorTouched = false;
     populateMemoOwnerOptions(owner);
     document.getElementById('memoSheetTitle').textContent = mm ? `${owner} 일정 수정` : `${owner} 일정 추가`;
     document.getElementById('memoOwner').value = owner;
@@ -3110,11 +3130,15 @@
     if (!title) { showToast('일정 내용을 입력해 주세요.'); return; }
     if (!start) { showToast('시작일을 골라 주세요.'); return; }
     const list = getGanttMemos();
+    // 색을 직접 고르면(글씨만 포함) colorExplicit=true로 이 막대만의 색이 되고,
+    // 아무것도 안 고르면 담당자의 기본(기본도 '글씨만'이면 글씨만)을 따른다.
+    const memoColorExplicit = editingMemoColorExplicit || editingMemoColorTouched;
+    const memoColor = editingMemoColor === NO_COLOR ? NO_COLOR : editingMemoColor;
     if (editingMemoId) {
       const idx = list.findIndex(x => x.id === editingMemoId);
-      if (idx >= 0) list[idx] = { ...list[idx], owner, title, start, end: end < start ? start : end, color: editingMemoColor, memo };
+      if (idx >= 0) list[idx] = { ...list[idx], owner, title, start, end: end < start ? start : end, color: memoColor, colorExplicit: memoColorExplicit, memo };
     } else {
-      list.push({ id: 'gm-' + Date.now(), owner, title, start, end: end < start ? start : end, color: editingMemoColor, memo });
+      list.push({ id: 'gm-' + Date.now(), owner, title, start, end: end < start ? start : end, color: memoColor, colorExplicit: memoColorExplicit, memo });
     }
     saveGanttMemos(list);
     memoSheet.classList.remove('open');
@@ -3148,16 +3172,20 @@
     try {
       const raw = localStorage.getItem('staff_profile:' + key);
       const parsed = raw ? JSON.parse(raw) : {};
+      // 기본 일정 색상은 '글씨만'(none). 직원 정보 창에서 색을 직접 고른 colorExplicit만 그 색을 쓰고,
+      // 예전에 자동으로 정해지던 색(parsed.color만 있고 colorExplicit 없음)은 글씨만으로 보여 준다.
+      const explicit = !!(parsed.colorExplicit === true && parsed.color && parsed.color !== NO_COLOR);
       return {
         name: key,
         role: rosterPos || parsed.role || '',
         phone: rosterPhone || parsed.phone || '',
         email: rosterEmail || parsed.email || '',
         memo: parsed.memo || '',
-        color: parsed.color || defColor || staffColorFor(key)
+        color: explicit ? parsed.color : NO_COLOR,
+        colorExplicit: explicit
       };
     } catch {
-      return { name: key, role: rosterPos, phone: rosterPhone, email: rosterEmail, memo: '', color: defColor || staffColorFor(key) };
+      return { name: key, role: rosterPos, phone: rosterPhone, email: rosterEmail, memo: '', color: NO_COLOR, colorExplicit: false };
     }
   }
   function saveStaffProfile(key, data) {
@@ -3165,11 +3193,11 @@
   }
   const staffSheet = document.getElementById('staffSheet');
   let editingStaffKey = null;
-  let editingStaffColor = '#2563EB';
+  let editingStaffColor = NO_COLOR;
   function renderStaffColors() {
     const row = document.getElementById('staffColorRow');
     if (!row) return;
-    row.innerHTML = MEMO_COLORS.map(c => `<button class="color-dot-btn ${c.toLowerCase()===String(editingStaffColor).toLowerCase()?'active':''}" type="button" data-sc="${c}" style="background:${c};" aria-label="색상 ${c}"></button>`).join('');
+    row.innerHTML = colorChoiceButtonsHtml(MEMO_COLORS, editingStaffColor, 'sc');
     row.querySelectorAll('[data-sc]').forEach(b => {
       b.addEventListener('click', () => { editingStaffColor = b.dataset.sc; renderStaffColors(); });
     });
@@ -3196,7 +3224,7 @@
     const phone = document.getElementById('staffPhone').value.trim();
     const email = document.getElementById('staffEmail').value.trim();
     const memo = document.getElementById('staffMemo').value.trim();
-    saveStaffProfile(editingStaffKey, { name, role, phone, email, memo, color: editingStaffColor });
+    saveStaffProfile(editingStaffKey, { name, role, phone, email, memo, color: editingStaffColor, colorExplicit: editingStaffColor !== NO_COLOR });
     // 직책이 바뀌었으면 계정 프로필(users 문서)의 직책도 사장 계정에서 같이 바꿔 준다(모든 기기에 반영).
     const entry = getStaffRoster().find(s => s.name === editingStaffKey) || null;
     const prevPos = (entry && entry.position) ? entry.position : '';

@@ -571,13 +571,22 @@ function memoRowToAppObj(r) {
   // 줄 이름(row_label)을 그대로 앱의 owner로 보존한다. 가입 전 이름은 앱에서 비고 줄에 [이름]으로 보이고,
   // 그 사람이 가입하면 바로 자기 줄로 옮겨 보인다.
   const label = String(r.row_label || '').trim() || MEMO_ROW_KEY;
+  // 시트에는 막대 색 칸이 없다. 이 기기에 이미 저장된 같은 메모가 직접 고른 색(색·글씨만)을 갖고 있으면
+  // 시트에서 다시 읽어 온 뒤에도 그 색을 그대로 살린다. 나머지 막대는 기본대로 '글씨만'이다.
+  let prev = null;
+  try {
+    const cur = readJson('gantt_memos', []);
+    prev = (Array.isArray(cur) ? cur : []).find(m => m && m.id === r.memo_id) || null;
+  } catch (_) {}
+  const keepColor = !!(prev && prev.colorExplicit === true && prev.color);
   return {
     id: r.memo_id,
     owner: label,
     title: r.text || '',
     start: r.date,
     end: r.date,
-    color: staffColorForLabel(label),
+    color: keepColor ? prev.color : 'none',
+    colorExplicit: keepColor,
     memo: ''
   };
 }
