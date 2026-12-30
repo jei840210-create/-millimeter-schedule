@@ -104,6 +104,12 @@
   let ledgerYear = 'all';
   let ledgerPage = 1;
   const LEDGER_PAGE_SIZE = 10;
+  // 전체 현장 목록: 매출 목록과 같은 10곳씩 페이지 이동 + 좌우 드래그
+  let sitesPage = 1;
+  const SITES_PAGE_SIZE = 10;
+  function sitePageCount(total) {
+    return Math.max(1, Math.ceil((Number(total) || 0) / SITES_PAGE_SIZE));
+  }
   function ledgerPageCount(total) {
     return Math.max(1, Math.ceil((Number(total) || 0) / LEDGER_PAGE_SIZE));
   }
@@ -118,6 +124,30 @@
     for (let i = 0; i < size; i++) out.push(start + i);
     return out;
   }
+  // 전체 현장 목록의 마우스 좌우 드래그: 목록은 render()마다 새로 만들어지므로 window 리스너는 한 번만 건다.
+  let sitesMouseDrag = null;
+  let sitesDragMoved = false;
+  window.addEventListener('mousemove', (e) => {
+    if (!sitesMouseDrag) return;
+    const dx = e.clientX - sitesMouseDrag.x;
+    const dy = e.clientY - sitesMouseDrag.y;
+    if (!sitesDragMoved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+      sitesDragMoved = true;
+      sitesMouseDrag.listEl.classList.add('is-dragging');
+    }
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (!sitesMouseDrag) return;
+    const d = sitesMouseDrag;
+    sitesMouseDrag = null;
+    d.listEl.classList.remove('is-dragging');
+    const dx = (e.clientX || 0) - d.x;
+    const dy = (e.clientY || 0) - d.y;
+    if (sitesDragMoved && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) d.next(); else d.prev();
+    }
+    setTimeout(() => { sitesDragMoved = false; }, 0);
+  });
   let selectedWorker = sessionStorage.getItem(UI_WORKER_KEY) || '진영전기';
   const NOW = new Date();
   let calYear = NOW.getFullYear();
@@ -554,49 +584,155 @@
     `;
     wrap.appendChild(ctrl);
 
-    const grid = document.createElement('div');
-    grid.className = 'site-grid';
+    // 전체 현장 목록: 매출 하단 목록과 같은 10곳씩 페이지 이동 + 좌우 드래그(이 목록만)
+    const totalPages = sitePageCount(filtered.length);
+    if (sitesPage > totalPages) sitesPage = totalPages;
+    if (sitesPage < 1) sitesPage = 1;
 
-    if (filtered.length === 0) {
-      grid.innerHTML = '<div class="card empty">검색 조건에 맞는 현장이 없어요.</div>';
-    } else {
-      filtered.forEach(s => {
-        const doneCount = s.steps.filter(st => st.status === 'done').length;
-        const pct = s.steps.length ? doneCount / s.steps.length : 0;
-        const waitCount = s.steps.filter(st => st.status === 'wait').length;
-        const btn = document.createElement('button');
-        btn.className = 'site-item tap';
-        btn.type = 'button';
-        btn.innerHTML = `
-          <div class="site-head">
-            <div>
-              <p class="site-name">${esc(s.name)}</p>
-              <p class="site-sub">${s.year}년 · ${esc(s.brand)} · ${esc(s.manager)}</p>
-            </div>
-            <span class="badge ${s.status}">${SITE_STATUS_LABEL[s.status]}</span>
+    const grid = document.createElement('div');
+    grid.className = 'site-grid site-paged-list';
+    grid.id = 'sitesList';
+    grid.setAttribute('aria-live', 'polite');
+
+    const pagerEl = document.createElement('div');
+    pagerEl.className = 'ledger-pager site-pager';
+    pagerEl.id = 'sitesPager';
+    pagerEl.setAttribute('role', 'navigation');
+    pagerEl.setAttribute('aria-label', '전체 현장 페이지');
+
+    function buildSiteItem(s) {
+      const doneCount = s.steps.filter(st => st.status === 'done').length;
+      const pct = s.steps.length ? doneCount / s.steps.length : 0;
+      const waitCount = s.steps.filter(st => st.status === 'wait').length;
+      const btn = document.createElement('button');
+      btn.className = 'site-item tap';
+      btn.type = 'button';
+      btn.innerHTML = `
+        <div class="site-head">
+          <div>
+            <p class="site-name">${esc(s.name)}</p>
+            <p class="site-sub">${s.year}년 · ${esc(s.brand)} · ${esc(s.manager)}</p>
           </div>
-          <div class="progress-row">
-            <div class="track"><div class="bar" style="transform:scaleX(${pct})"></div></div>
-            <span style="font-size:13px;font-weight:700;white-space:nowrap;">${doneCount}/${s.steps.length}</span>
-          </div>
-          <div class="site-meta">
-            <span>${esc(s.period)}</span>
-            <span>${waitCount > 0 ? `확인 대기 ${waitCount}건` : esc(s.paidStage)}</span>
-          </div>
-        `;
-        btn.addEventListener('click', () => {
-          selectedSiteId = s.id;
-          render();
-        });
-        grid.appendChild(btn);
+          <span class="badge ${s.status}">${SITE_STATUS_LABEL[s.status]}</span>
+        </div>
+        <div class="progress-row">
+          <div class="track"><div class="bar" style="transform:scaleX(${pct})"></div></div>
+          <span style="font-size:13px;font-weight:700;white-space:nowrap;">${doneCount}/${s.steps.length}</span>
+        </div>
+        <div class="site-meta">
+          <span>${esc(s.period)}</span>
+          <span>${waitCount > 0 ? `확인 대기 ${waitCount}건` : esc(s.paidStage)}</span>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        selectedSiteId = s.id;
+        render();
       });
+      return btn;
     }
+    function goSitesPage(p) {
+      const n = Math.max(1, Math.min(totalPages, p));
+      if (n === sitesPage) return;
+      sitesPage = n;
+      paintSitesPage();
+    }
+    function paintSitesPage() {
+      const cur = Math.max(1, Math.min(totalPages, sitesPage));
+      sitesPage = cur;
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="card empty">검색 조건에 맞는 현장이 없어요.</div>';
+      } else {
+        filtered.slice((cur - 1) * SITES_PAGE_SIZE, cur * SITES_PAGE_SIZE).forEach(s => grid.appendChild(buildSiteItem(s)));
+      }
+      pagerEl.innerHTML = '';
+      pagerEl.style.display = filtered.length ? '' : 'none';
+      const prev = document.createElement('button');
+      prev.type = 'button';
+      prev.className = 'ledger-pager-btn ledger-pager-arrow';
+      prev.setAttribute('aria-label', '이전 페이지');
+      prev.textContent = '<';
+      prev.disabled = cur <= 1;
+      prev.addEventListener('click', () => goSitesPage(cur - 1));
+      pagerEl.appendChild(prev);
+      ledgerPageWindow(cur, totalPages, 5).forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ledger-pager-btn' + (p === cur ? ' active' : '');
+        b.setAttribute('aria-label', `${p}페이지`);
+        if (p === cur) b.setAttribute('aria-current', 'page');
+        b.textContent = String(p);
+        b.addEventListener('click', () => goSitesPage(p));
+        pagerEl.appendChild(b);
+      });
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'ledger-pager-btn ledger-pager-arrow';
+      next.setAttribute('aria-label', '다음 페이지');
+      next.textContent = '>';
+      next.disabled = cur >= totalPages;
+      next.addEventListener('click', () => goSitesPage(cur + 1));
+      pagerEl.appendChild(next);
+    }
+    paintSitesPage();
+
+    // 좌우 드래그(터치·마우스): 가로로 민 경우에만 페이지를 넘기고 세로 스크롤은 그대로 둔다.
+    let sTouchX = null, sTouchY = null;
+    grid.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      sTouchX = e.touches[0].clientX;
+      sTouchY = e.touches[0].clientY;
+    }, { passive: true });
+    grid.addEventListener('touchmove', (e) => {
+      if (sTouchX === null || !e.touches || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - sTouchX;
+      const dy = e.touches[0].clientY - sTouchY;
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        if (e.cancelable) e.preventDefault();
+        grid.classList.add('is-dragging');
+      }
+    }, { passive: false });
+    const endSitesTouch = (e) => {
+      if (sTouchX === null) return;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      grid.classList.remove('is-dragging');
+      if (t) {
+        const dx = t.clientX - sTouchX;
+        const dy = t.clientY - sTouchY;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+          if (dx < 0) goSitesPage(sitesPage + 1); else goSitesPage(sitesPage - 1);
+        }
+      }
+      sTouchX = null; sTouchY = null;
+    };
+    grid.addEventListener('touchend', endSitesTouch);
+    grid.addEventListener('touchcancel', endSitesTouch);
+    grid.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      sitesDragMoved = false;
+      sitesMouseDrag = {
+        listEl: grid,
+        x: e.clientX, y: e.clientY,
+        prev: () => goSitesPage(sitesPage - 1),
+        next: () => goSitesPage(sitesPage + 1),
+      };
+    });
+    grid.addEventListener('click', (e) => {
+      if (sitesDragMoved) {
+        e.preventDefault();
+        e.stopPropagation();
+        sitesDragMoved = false;
+      }
+    }, true);
+
     wrap.appendChild(grid);
+    wrap.appendChild(pagerEl);
     appEl.appendChild(wrap);
 
     const sb = document.getElementById('searchBox');
     sb.addEventListener('input', e => {
       searchQuery = e.target.value;
+      sitesPage = 1;
       const pos = e.target.selectionStart;
       render();
       const next = document.getElementById('searchBox');
@@ -605,6 +741,7 @@
     ctrl.querySelectorAll('.chip').forEach(ch => {
       ch.addEventListener('click', () => {
         statusFilter = ch.dataset.f;
+        sitesPage = 1;
         render();
       });
     });

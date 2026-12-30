@@ -5193,3 +5193,16 @@
       height: 13px;
     }
   }
+
+  /* 8) 전체 현장: 매출 목록과 같은 10곳씩 페이지 이동 + 좌우 드래그 */
+  .site-grid.site-paged-list {
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .site-grid.site-paged-list.is-dragging {
+    cursor: grabbing;
+  }
+  .site-pager {
+    margin-top: 0;
+  }
