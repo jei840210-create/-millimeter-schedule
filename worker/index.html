@@ -21,7 +21,7 @@
 <link rel="icon" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
-<link rel="stylesheet" href="styles.css?v=20261229w11">
+<link rel="stylesheet" href="styles.css?v=20261230w12">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
@@ -43,7 +43,7 @@
         <span class="dot" aria-hidden="true"></span>
         <span class="label" id="workerLoginLabel">로그인</span>
       </button>
-      <button type="button" class="icon-btn" id="openThemeSheetBtn" aria-label="설정" title="설정 (화면 테마·개인정보)">
+      <button type="button" class="icon-btn" id="openThemeSheetBtn" aria-label="설정" title="설정 (화면 테마·개인정보·로그아웃)">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" clip-rule="evenodd" d="M19.16 9.95 L21.76 10.37 A9.9 9.9 0 0 1 21.76 13.63 L19.16 14.05 A7.45 7.45 0 0 1 18.52 15.61 L20.06 17.75 A9.9 9.9 0 0 1 17.75 20.06 L15.61 18.52 A7.45 7.45 0 0 1 14.05 19.16 L13.63 21.76 A9.9 9.9 0 0 1 10.37 21.76 L9.95 19.16 A7.45 7.45 0 0 1 8.39 18.52 L6.25 20.06 A9.9 9.9 0 0 1 3.94 17.75 L5.48 15.61 A7.45 7.45 0 0 1 4.84 14.05 L2.24 13.63 A9.9 9.9 0 0 1 2.24 10.37 L4.84 9.95 A7.45 7.45 0 0 1 5.48 8.39 L3.94 6.25 A9.9 9.9 0 0 1 6.25 3.94 L8.39 5.48 A7.45 7.45 0 0 1 9.95 4.84 L10.37 2.24 A9.9 9.9 0 0 1 13.63 2.24 L14.05 4.84 A7.45 7.45 0 0 1 15.61 5.48 L17.75 3.94 A9.9 9.9 0 0 1 20.06 6.25 L18.52 8.39 A7.45 7.45 0 0 1 19.16 9.95 Z M8.7 12A3.3 3.3 0 1 0 15.3 12A3.3 3.3 0 1 0 8.7 12Z"></path>
         </svg>
@@ -184,6 +184,18 @@
     </button>
     <p class="settings-note" id="settingsProfileNote">로그인 후 수정할 수 있어요.</p>
     <button type="button" class="settings-login-link" id="settingsLoginBtn">로그인하기</button>
+    <!-- 로그아웃은 이 설정 창 안에서만 할 수 있어요 (로그인한 상태에서만 보임) -->
+    <div class="settings-divider" id="settingsLogoutDivider" aria-hidden="true" hidden></div>
+    <button type="button" class="settings-menu-btn settings-logout-btn" id="settingsLogoutBtn" hidden>
+      <span class="settings-menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4.5H5.5a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5H10"></path><polyline points="15 16.5 20 12 15 7.5"></polyline><line x1="20" y1="12" x2="9.5" y2="12"></line></svg>
+      </span>
+      <span class="settings-menu-text">
+        <b>로그아웃</b>
+        <small>이 기기에서 시공팀 앱 연결을 해제해요</small>
+      </span>
+      <svg class="settings-menu-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </button>
     <div class="theme-sheet-actions">
       <button type="button" id="themeSheetCloseBtn">닫기</button>
     </div>
@@ -333,8 +345,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=20261229w11"></script>
-<script type="module" src="sync.js?v=20261229w11"></script>
+<script src="app.js?v=20261230w12"></script>
+<script type="module" src="sync.js?v=20261230w12"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (비용 청구 · 로그인/회원가입 · 설정 · 개인정보 수정 창 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
@@ -466,6 +478,8 @@
     if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
   }
   if (window.MM_REGISTER_MODAL_CLOSER) window.MM_REGISTER_MODAL_CLOSER('themeSheet', closeThemeSheet);
+  // 상단 연결 상태 버튼 등에서 설정 창을 열 때 쓴다 (로그아웃은 설정 창 안에서만)
+  window.MM_OPEN_THEME_SHEET = openThemeSheet;
 
   if (gear) {
     gear.addEventListener('click', (e) => {

@@ -1964,3 +1964,13 @@ html[data-theme="white"] .job-box .badge:not(.confirm):not(.done):not(.billed):n
   background: rgba(245, 184, 77, 0.14);
   color: #FFD58A;
 }
+
+/* ===== 2026-12-30: 설정 창 안 로그아웃 행 (로그인한 상태에서만 표시) ===== */
+.settings-menu-btn[hidden],
+.settings-divider[hidden] {
+  display: none !important;
+}
+.settings-logout-btn .settings-menu-ico {
+  background: var(--t-soft-btn);
+  color: var(--t-text);
+}

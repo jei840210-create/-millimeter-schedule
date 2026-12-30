@@ -435,8 +435,8 @@ function updateLoginButton() {
     const text = name ? `${name} · 연결됨` : '연결됨';
     loginLabel.textContent = text;
     loginBtn.classList.add('is-on');
-    loginBtn.setAttribute('title', '사장님 일정표와 실시간 연결됨 · 눌러서 로그아웃');
-    loginBtn.setAttribute('aria-label', text + ' (눌러서 로그아웃)');
+    loginBtn.setAttribute('title', '사장님 일정표와 실시간 연결됨 · 설정 열기');
+    loginBtn.setAttribute('aria-label', text + ' (설정 열기)');
   } else if (authState.user) {
     const name = authState.name || '';
     const text = name ? `${name} · 연결 대기` : '연결 대기';
@@ -633,13 +633,9 @@ if (tabSignup) tabSignup.addEventListener('click', () => setWorkerTab('signup'))
 if (loginBtn) {
   loginBtn.addEventListener('click', async () => {
     if (authState.user) {
-      if (!window.confirm('로그아웃할까요?')) return;
-      try {
-        await signOut(auth);
-        toast('로그아웃했어요.');
-      } catch (_) {
-        toast('로그아웃에 실패했어요.');
-      }
+      // 로그아웃은 설정 창 안에서만 할 수 있다. 헤더의 연결 상태 버튼은 설정 창을 연다.
+      refreshSettingsProfileState();
+      if (typeof window.MM_OPEN_THEME_SHEET === 'function') window.MM_OPEN_THEME_SHEET();
       return;
     }
     openLoginSheet(pendingInvite ? '사장님 초대가 확인됐어요. 로그인하면 바로 연결돼요.' : '', '', 'login');
@@ -719,14 +715,32 @@ const profCompany = document.getElementById('profCompany');
 const profBank = document.getElementById('profBank');
 const themeSheetEl = document.getElementById('themeSheet');
 const gearBtn = document.getElementById('openThemeSheetBtn');
+const settingsLogoutBtn = document.getElementById('settingsLogoutBtn');
+const settingsLogoutDivider = document.getElementById('settingsLogoutDivider');
 
 function refreshSettingsProfileState() {
   if (!window.__mmWorkerChipsReady) return;
   const loggedIn = !!authState.user;
   if (settingsNote) settingsNote.style.display = loggedIn ? 'none' : '';
   if (settingsLoginBtn) settingsLoginBtn.style.display = loggedIn ? 'none' : '';
+  if (settingsLogoutBtn) settingsLogoutBtn.hidden = !loggedIn;
+  if (settingsLogoutDivider) settingsLogoutDivider.hidden = !loggedIn;
 }
 if (gearBtn) gearBtn.addEventListener('click', refreshSettingsProfileState);
+
+// 설정 창 안 로그아웃: 한 번 더 확인 → signOut → onAuthStateChanged가 창을 모두 닫고
+// 배경 스크롤 잠금을 풀며 개인 정보 상태(공정·이름·프로필)를 초기화한다.
+async function logoutFromSettings() {
+  if (!authState.user) return;
+  if (!window.confirm('로그아웃할까요?')) return;
+  try {
+    await signOut(auth);
+    toast('로그아웃했어요.');
+  } catch (_) {
+    toast('로그아웃에 실패했어요.');
+  }
+}
+if (settingsLogoutBtn) settingsLogoutBtn.addEventListener('click', logoutFromSettings);
 
 function captureProfileForm() {
   return {
@@ -947,6 +961,8 @@ onAuthStateChanged(auth, async (user) => {
     forceCloseProfileSheet();
     startSync(null);
     updateLoginButton();
+    // 설정 창(로그아웃 버튼이 있는 곳)을 포함해 열려 있던 창을 모두 닫고 배경 잠금 해제
+    if (typeof window.MM_CLOSE_ALL_MODALS === 'function') window.MM_CLOSE_ALL_MODALS();
     return;
   }
   // 회원가입 직후엔 users/{uid} 저장이 끝날 때까지 잠깐 기다린다

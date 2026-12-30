@@ -4298,3 +4298,214 @@
   #themeSheet #themeSheetCloseBtn:active {
     background: var(--t-soft-btn);
   }
+
+  /* ===== 2026-12-30: 설정 창(화면 테마 아래 개인정보 수정 메뉴) · 개인정보 수정 창 ===== */
+  /* 카카오·네이버 로그인 버튼은 개발자 앱 등록 전까지 숨김 */
+  .social-login-group .social-btn[hidden] {
+    display: none !important;
+  }
+
+  .settings-section-label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: var(--t-quiet-68);
+  }
+  .settings-divider {
+    height: 1px;
+    margin: 14px 0 12px;
+    background: var(--t-line);
+  }
+  .settings-menu-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 13px 14px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, transform 90ms ease;
+  }
+  .settings-menu-btn:active {
+    background: var(--t-soft-btn);
+    transform: scale(0.98);
+  }
+  .settings-menu-ico {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--t-inv-active-bg);
+    color: var(--t-inv-active-fg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .settings-menu-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .settings-menu-text b {
+    font-size: 14.5px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .settings-menu-text small {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--t-quiet-68);
+  }
+  .settings-menu-chevron {
+    flex: 0 0 auto;
+    opacity: 0.5;
+  }
+
+  /* 개인정보 수정 창: 무테두리 24px 중앙 모달 (다른 설정 창과 같은 스타일) */
+  #profileSheet {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: var(--t-backdrop);
+    overscroll-behavior: contain;
+  }
+  #profileSheet.open {
+    display: flex;
+  }
+  #profileSheet .auth-card {
+    width: 100%;
+    max-width: 400px;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--t-modal) !important;
+    color: var(--t-text) !important;
+    border: 0 !important;
+    border-radius: 24px !important;
+    box-shadow: var(--t-modal-shadow) !important;
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  #profileSheet #profileSheetTitle {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--t-text);
+  }
+  #profileSheet .profile-desc {
+    margin: -4px 0 2px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--t-quiet-68);
+  }
+  #profileSheet .auth-field {
+    margin-bottom: 0;
+  }
+  #profileSheet .auth-field label {
+    color: var(--t-quiet-68);
+  }
+  #profileSheet .auth-field input {
+    background: var(--t-subcard);
+    color: var(--t-text);
+    border: 0;
+    outline: 0;
+    border-radius: 12px;
+  }
+  #profileSheet .auth-field input:focus {
+    box-shadow: var(--t-input-focus-ring);
+  }
+  #profileSheet .auth-field input[readonly] {
+    opacity: 0.62;
+  }
+  #profileSheet #profileAddress {
+    cursor: pointer;
+    opacity: 1;
+  }
+  #profileSheet .req {
+    color: #FF6B6B;
+  }
+  #profileSheet .profile-hint {
+    margin: 6px 2px 0;
+    font-size: 11.5px;
+    color: var(--t-quiet-68);
+  }
+  #profileSheet .addr-search-btn {
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--t-inv-active-bg);
+    color: var(--t-inv-active-fg);
+    font-size: 13px;
+    font-weight: 800;
+  }
+  #profileSheet .addr-search-btn:active {
+    background: var(--t-inv-active-bg);
+  }
+  #profileSheet .auth-msg {
+    margin-top: 0;
+    border-radius: 12px;
+  }
+  #profileSheet .auth-msg.err {
+    background: color-mix(in srgb, #DC2626 16%, transparent);
+    color: #FCA5A5;
+  }
+  #profileSheet .auth-msg.ok {
+    background: color-mix(in srgb, #22C55E 15%, transparent);
+    color: #86EFAC;
+  }
+  html[data-theme="white"] #profileSheet .auth-msg.err {
+    background: rgb(220 38 38 / .10);
+    color: #B91C1C;
+  }
+  html[data-theme="white"] #profileSheet .auth-msg.ok {
+    background: rgb(22 163 74 / .10);
+    color: #15803D;
+  }
+  #profileSheet .brand-sheet-actions {
+    margin-top: 4px;
+  }
+  #profileSheet #profileCloseBtn {
+    border: 0;
+    border-radius: 999px;
+    background: var(--t-subcard);
+    color: var(--t-text);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  #profileSheet #profileCloseBtn:active {
+    background: var(--t-soft-btn);
+  }
+  #profileSheet #profileSaveBtn {
+    border: 0;
+    border-radius: 999px;
+    padding: 13px;
+  }
+  #profileSheet #profileSaveBtn:disabled {
+    opacity: 0.6;
+  }
+  /* 키보드 포커스가 보이도록 (접근성) */
+  #themeSheet .settings-menu-btn:focus-visible,
+  #profileSheet button:focus-visible {
+    outline: 2px solid var(--t-text);
+    outline-offset: 2px;
+  }

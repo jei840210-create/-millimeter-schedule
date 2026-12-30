@@ -23,7 +23,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261229c">
+<link rel="stylesheet" href="styles.css?v=20261230a1">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -60,13 +60,14 @@
         </svg>
         <span>구글로 계속하기</span>
       </button>
-      <button type="button" class="social-btn" id="kakaoLoginBtn">
+      <!-- 카카오·네이버 로그인은 개발자 앱 등록을 마친 뒤 다시 켤 때까지 숨김 (hidden: 화면·탭·포커스 제외) -->
+      <button type="button" class="social-btn" id="kakaoLoginBtn" hidden>
         <svg class="social-ico" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#191919" d="M12 3C6.48 3 2 6.58 2 11c0 2.86 1.89 5.37 4.73 6.79-.21.77-.76 2.79-.87 3.22-.14.54.2.53.42.38.17-.12 2.75-1.86 3.86-2.61.6.09 1.22.13 1.86.13 5.52 0 10-3.58 10-8S17.52 3 12 3z"/>
         </svg>
         <span>카카오로 계속하기</span>
       </button>
-      <button type="button" class="social-btn" id="naverLoginBtn">
+      <button type="button" class="social-btn" id="naverLoginBtn" hidden>
         <svg class="social-ico" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#03C75A" d="M16.27 12.84 7.46 2H2v20h5.73V11.16L16.54 22H22V2h-5.73z"/>
         </svg>
@@ -295,11 +296,12 @@
   </div>
 </div>
 
-<!-- 화면 테마 선택 창 (로그인한 모든 팀원이 자기 화면 테마를 바꿀 수 있음) -->
+<!-- 설정 창 (화면 테마 + 개인정보 수정 · 로그인한 모든 팀원이 자기 화면 테마를 바꿀 수 있음) -->
 <div id="themeSheet" role="dialog" aria-modal="true" aria-labelledby="themeSheetTitle">
   <div class="auth-card">
-    <h3 id="themeSheetTitle" style="margin:0 0 6px;font-size:17px;font-weight:800;">화면 테마</h3>
-    <p style="margin:0 0 14px;font-size:12px;color:var(--quiet);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
+    <h3 id="themeSheetTitle" style="margin:0 0 10px;font-size:17px;font-weight:800;">설정</h3>
+    <div class="settings-section-label">화면 테마</div>
+    <p style="margin:4px 0 10px;font-size:12px;color:var(--quiet);line-height:1.45;">원하는 화면 테마를 고르면 이 기기에 바로 저장돼요.</p>
     <div class="theme-choice-grid" role="group" aria-label="화면 테마 선택">
       <button type="button" class="theme-choice-btn" data-theme-choice="black" aria-pressed="false">
         <span class="theme-swatch theme-swatch-black" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -310,8 +312,62 @@
         <span class="theme-choice-title">화이트</span>
       </button>
     </div>
+    <div class="settings-divider" aria-hidden="true"></div>
+    <div class="settings-section-label">개인정보</div>
+    <button type="button" class="settings-menu-btn" id="openProfileSheetBtn">
+      <span class="settings-menu-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+      </span>
+      <span class="settings-menu-text">
+        <b>개인정보 수정</b>
+        <small>이름·전화번호·주소·직책·담당 공정</small>
+      </span>
+      <svg class="settings-menu-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </button>
     <div class="theme-sheet-actions">
       <button type="button" id="themeSheetCloseBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 개인정보 수정 창 (로그인한 본인 정보만 수정 · 이메일은 읽기 전용) -->
+<div id="profileSheet" role="dialog" aria-modal="true" aria-labelledby="profileSheetTitle">
+  <div class="auth-card">
+    <h3 id="profileSheetTitle">개인정보 수정</h3>
+    <p class="profile-desc">내 정보를 바꿀 수 있어요. 저장하기 전에 한 번 더 확인해요.</p>
+    <div class="auth-field">
+      <label for="profileEmail">이메일 (변경 불가)</label>
+      <input id="profileEmail" type="email" readonly tabindex="-1">
+    </div>
+    <div class="auth-field">
+      <label for="profileName">이름 <span class="req">*</span></label>
+      <input id="profileName" type="text" autocomplete="name" placeholder="예: 홍길동">
+    </div>
+    <div class="auth-field">
+      <label for="profilePhone">전화번호 <span class="req">*</span></label>
+      <input id="profilePhone" type="tel" autocomplete="tel" placeholder="010-1234-5678">
+    </div>
+    <div class="auth-field" id="profilePositionWrap" style="display:none;">
+      <label for="profilePosition">직책</label>
+      <input id="profilePosition" type="text" placeholder="예: 대표, 실장, 대리">
+    </div>
+    <div class="auth-field" id="profileTradesWrap" style="display:none;">
+      <label>담당 공정</label>
+      <div class="trade-check-grid" id="profileTradesGrid" role="group" aria-label="담당 공정 선택"></div>
+      <p class="profile-hint">여러 개 고를 수 있어요. (최소 1개)</p>
+    </div>
+    <div class="auth-field">
+      <label for="profileAddress">주소</label>
+      <div class="addr-search-row">
+        <input id="profileAddress" type="text" placeholder="눌러서 주소 검색" readonly style="cursor:pointer;">
+        <button type="button" class="brand-mini-btn addr-search-btn" id="profileAddressBtn">주소 찾기</button>
+      </div>
+      <input id="profileAddressDetail" type="text" placeholder="상세 주소 입력 (동·호수 등, 선택)" style="margin-top:6px;">
+    </div>
+    <div id="profileMsg" class="auth-msg" role="alert"></div>
+    <div class="brand-sheet-actions">
+      <button type="button" class="brand-mini-btn" id="profileCloseBtn" style="padding:12px;">닫기</button>
+      <button type="button" class="auth-submit" id="profileSaveBtn" style="margin-top:0;">저장</button>
     </div>
   </div>
 </div>
@@ -386,7 +442,7 @@
           <path d="M9.5 13.2c-3.5 0-6.2 1.85-6.2 4.35 0 .88.62 1.45 1.55 1.45h9.3c.93 0 1.55-.57 1.55-1.45 0-2.5-2.7-4.35-6.2-4.35z" stroke="#141414" stroke-width="1.2" paint-order="stroke fill"></path>
         </svg>
       </button>
-      <button type="button" class="auth-ico-btn" id="openThemeSheetBtn" aria-label="화면 테마 설정" title="화면 테마">
+      <button type="button" class="auth-ico-btn" id="openThemeSheetBtn" aria-label="설정" title="설정 (화면 테마·개인정보)">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" clip-rule="evenodd" d="M19.16 9.95 L21.76 10.37 A9.9 9.9 0 0 1 21.76 13.63 L19.16 14.05 A7.45 7.45 0 0 1 18.52 15.61 L20.06 17.75 A9.9 9.9 0 0 1 17.75 20.06 L15.61 18.52 A7.45 7.45 0 0 1 14.05 19.16 L13.63 21.76 A9.9 9.9 0 0 1 10.37 21.76 L9.95 19.16 A7.45 7.45 0 0 1 8.39 18.52 L6.25 20.06 A9.9 9.9 0 0 1 3.94 17.75 L5.48 15.61 A7.45 7.45 0 0 1 4.84 14.05 L2.24 13.63 A9.9 9.9 0 0 1 2.24 10.37 L4.84 9.95 A7.45 7.45 0 0 1 5.48 8.39 L3.94 6.25 A9.9 9.9 0 0 1 6.25 3.94 L8.39 5.48 A7.45 7.45 0 0 1 9.95 4.84 L10.37 2.24 A9.9 9.9 0 0 1 13.63 2.24 L14.05 4.84 A7.45 7.45 0 0 1 15.61 5.48 L17.75 3.94 A9.9 9.9 0 0 1 20.06 6.25 L18.52 8.39 A7.45 7.45 0 0 1 19.16 9.95 Z M8.7 12A3.3 3.3 0 1 0 15.3 12A3.3 3.3 0 1 0 8.7 12Z"></path>
         </svg>
@@ -791,15 +847,15 @@
   </div>
 </div>
 
-<script src="app.js?v=20261229d"></script>
-<script src="backup.js?v=20261229d"></script>
-<script type="module" src="auth.js?v=20261229d"></script>
+<script src="app.js?v=20261230a1"></script>
+<script src="backup.js?v=20261230a1"></script>
+<script type="module" src="auth.js?v=20261230a1"></script>
 <script>
-/* 공용 모달 배경 스크롤 잠금 (초대·화면 테마·회원 관리·공정 관리 창 4개 공통)
+/* 공용 모달 배경 스크롤 잠금 (초대·화면 테마·회원 관리·공정 관리·개인정보 수정 창 5개 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
-   4개 모달이 모두 닫혔을 때만 저장해 둔 scrollY 위치로 되돌린다. */
+   5개 모달이 모두 닫혔을 때만 저장해 둔 scrollY 위치로 되돌린다. */
 (function () {
-  const MODAL_IDS = ['inviteSheet', 'themeSheet', 'memberMgrSheet', 'tradeMgrSheet'];
+  const MODAL_IDS = ['inviteSheet', 'themeSheet', 'memberMgrSheet', 'tradeMgrSheet', 'profileSheet'];
   const MODAL_CLOSERS = {};
   let modalBgLocked = false;
   let modalBgSavedY = 0;
@@ -869,7 +925,7 @@
   // ESC 키: 열려 있는 모달 중 가장 위에 뜬 창 하나만 닫고, 모두 닫혔으면 배경 잠금 해제
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
-    const topFirst = ['themeSheet', 'memberMgrSheet', 'tradeMgrSheet', 'inviteSheet'];
+    const topFirst = ['profileSheet', 'themeSheet', 'memberMgrSheet', 'tradeMgrSheet', 'inviteSheet'];
     const openId = topFirst.find(isModalOpen);
     if (!openId) return;
     e.preventDefault();

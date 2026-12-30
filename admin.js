@@ -221,6 +221,38 @@ export function initAdmin({ db, selectedSignupTrades }) {
     if (typeof window.MM_REFRESH_TRADES === 'function') {
       window.MM_REFRESH_TRADES();
     }
+    if (typeof window.MM_REFRESH_PROFILE_TRADES === 'function') {
+      window.MM_REFRESH_PROFILE_TRADES();
+    }
+  }
+
+  // 개인정보 수정 창의 '담당 공정' 선택 칩 (회원가입 그리드와 같은 공정 목록·스타일)
+  function renderTradeChipsInto(container, selectedSet) {
+    if (!container || !selectedSet) return;
+    container.innerHTML = '';
+    getAllTrades().forEach(t => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trade-chip-toggle' + (selectedSet.has(t.name) ? ' selected' : '');
+      btn.style.setProperty('--tc', t.color || '#64748B');
+      btn.setAttribute('aria-pressed', selectedSet.has(t.name) ? 'true' : 'false');
+      btn.innerHTML = '<span class="dot"></span><span></span>';
+      btn.lastChild.textContent = t.name;
+      btn.addEventListener('click', () => {
+        if (selectedSet.has(t.name)) selectedSet.delete(t.name);
+        else selectedSet.add(t.name);
+        const on = selectedSet.has(t.name);
+        btn.classList.toggle('selected', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      container.appendChild(btn);
+    });
+    if (!container.childNodes.length) {
+      const empty = document.createElement('p');
+      empty.className = 'profile-hint';
+      empty.textContent = '설정된 공정이 없어요.';
+      container.appendChild(empty);
+    }
   }
 
   function applyBrand(b) {
@@ -675,6 +707,8 @@ export function initAdmin({ db, selectedSignupTrades }) {
 
   return {
     renderSignupTradeChips,
+    renderTradeChipsInto,
+    getTradeOptionList: getAllTrades,
     setSession(user, role) {
       currentUser = user || null;
       currentUserRole = role || null;

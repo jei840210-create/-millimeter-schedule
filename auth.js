@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261228m";
+import { initAdmin } from "./admin.js?v=20261230a1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -193,6 +193,214 @@ const accountText = document.getElementById('authAccountText');
 const logoutBtn = document.getElementById('authLogoutBtn');
 const forgotBtn = document.getElementById('forgotPwBtn');
 
+// ── 개인정보 수정 창 (로그인한 본인 정보만 수정) ──
+const profileSheet = document.getElementById('profileSheet');
+const profileEmail = document.getElementById('profileEmail');
+const profileName = document.getElementById('profileName');
+const profilePhone = document.getElementById('profilePhone');
+const profilePositionWrap = document.getElementById('profilePositionWrap');
+const profilePosition = document.getElementById('profilePosition');
+const profileTradesWrap = document.getElementById('profileTradesWrap');
+const profileTradesGrid = document.getElementById('profileTradesGrid');
+const profileAddress = document.getElementById('profileAddress');
+const profileAddressBtn = document.getElementById('profileAddressBtn');
+const profileAddressDetail = document.getElementById('profileAddressDetail');
+const profileMsg = document.getElementById('profileMsg');
+const profileCloseBtn = document.getElementById('profileCloseBtn');
+const profileSaveBtn = document.getElementById('profileSaveBtn');
+const openProfileSheetBtn = document.getElementById('openProfileSheetBtn');
+const themeSheetEl = document.getElementById('themeSheet');
+
+let currentUser = null;
+let currentUserProfile = null;
+let currentUserRole = '';
+let currentRoleLabel = '';
+let currentUserEmail = '';
+const selectedProfileTrades = new Set();
+let profileBusy = false;
+let initialProfileJson = '';
+
+function renderAccountText(name, roleLabel) {
+  const safeName = String(name || '').replace(/[<>&"]/g, '');
+  const safeRole = String(roleLabel || '회원').replace(/[<>&"]/g, '');
+  accountText.innerHTML = `<span class="auth-account-name">${safeName}</span><span class="auth-account-role">${safeRole}</span>`;
+}
+function setProfileMsg(text, kind) {
+  if (!profileMsg) return;
+  profileMsg.textContent = text || '';
+  profileMsg.className = 'auth-msg' + (kind ? ' ' + kind : '');
+}
+function profileFieldValue(el) {
+  return (el && el.value !== undefined && el.value !== null) ? String(el.value).trim() : '';
+}
+function combineProfileAddress(base, detail) {
+  if (detail) return base ? base + ' ' + detail : detail;
+  return base;
+}
+function renderProfileTrades() {
+  if (typeof admin.renderTradeChipsInto === 'function') {
+    admin.renderTradeChipsInto(profileTradesGrid, selectedProfileTrades);
+  }
+}
+window.MM_REFRESH_PROFILE_TRADES = () => {
+  if (profileSheet && profileSheet.classList.contains('open')) renderProfileTrades();
+};
+function captureProfileForm() {
+  return {
+    name: profileFieldValue(profileName),
+    phone: profileFieldValue(profilePhone),
+    position: currentUserRole === 'staff' ? profileFieldValue(profilePosition) : '',
+    address: profileFieldValue(profileAddress),
+    addressDetail: profileFieldValue(profileAddressDetail),
+    trades: currentUserRole === 'worker'
+      ? admin.getTradeOptionList().map(t => t.name).filter(n => selectedProfileTrades.has(n))
+      : []
+  };
+}
+function isProfileDirty() {
+  if (!profileSheet || !profileSheet.classList.contains('open')) return false;
+  return JSON.stringify(captureProfileForm()) !== initialProfileJson;
+}
+function fillProfileForm(d) {
+  const role = currentUserRole;
+  if (profileEmail) profileEmail.value = currentUserEmail || d.email || '';
+  if (profileName) profileName.value = d.name || '';
+  if (profilePhone) profilePhone.value = d.phone || '';
+  if (profilePosition) profilePosition.value = d.position || '';
+  if (profilePositionWrap) profilePositionWrap.style.display = role === 'staff' ? '' : 'none';
+  if (profileTradesWrap) profileTradesWrap.style.display = role === 'worker' ? '' : 'none';
+  selectedProfileTrades.clear();
+  const available = new Set(admin.getTradeOptionList().map(t => t.name));
+  (Array.isArray(d.trades) ? d.trades : []).forEach(n => {
+    if (typeof n === 'string' && available.has(n)) selectedProfileTrades.add(n);
+  });
+  renderProfileTrades();
+  if (profileAddress) profileAddress.value = d.address || '';
+  if (profileAddressDetail) profileAddressDetail.value = '';
+  setProfileMsg('', '');
+  initialProfileJson = JSON.stringify(captureProfileForm());
+}
+async function openProfileSheet() {
+  if (!profileSheet || !currentUser) return false;
+  let d = currentUserProfile || {};
+  try {
+    const snap = await getDoc(doc(db, 'users', currentUser.uid));
+    if (snap.exists()) {
+      d = snap.data() || {};
+      currentUserProfile = d;
+    }
+  } catch (_) {}
+  fillProfileForm(d);
+  profileSheet.classList.add('open');
+  if (window.MM_LOCK_MODAL_BG) window.MM_LOCK_MODAL_BG();
+  if (themeSheetEl) themeSheetEl.classList.remove('open');
+  if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+  return true;
+}
+function forceCloseProfileSheet() {
+  if (!profileSheet) return;
+  profileSheet.classList.remove('open');
+  initialProfileJson = '';
+  setProfileMsg('', '');
+  if (window.MM_SYNC_MODAL_LOCK) window.MM_SYNC_MODAL_LOCK();
+}
+function attemptCloseProfileSheet() {
+  if (profileSheet && profileSheet.classList.contains('open') && isProfileDirty()) {
+    if (!window.confirm('변경한 내용이 저장되지 않았어요. 닫을까요?')) return;
+  }
+  forceCloseProfileSheet();
+}
+if (window.MM_REGISTER_MODAL_CLOSER) window.MM_REGISTER_MODAL_CLOSER('profileSheet', attemptCloseProfileSheet);
+
+async function saveProfile() {
+  if (profileBusy || !currentUser) return;
+  if (!profileSheet || !profileSheet.classList.contains('open')) return;
+  const f = captureProfileForm();
+  if (JSON.stringify(f) === initialProfileJson) {
+    showSyncToast('바뀐 내용이 없어요.');
+    forceCloseProfileSheet();
+    return;
+  }
+  if (!f.name) {
+    setProfileMsg('이름을 입력해 주세요.', 'err');
+    if (profileName) profileName.focus();
+    return;
+  }
+  if (!f.phone) {
+    setProfileMsg('전화번호를 입력해 주세요.', 'err');
+    if (profilePhone) profilePhone.focus();
+    return;
+  }
+  if (currentUserRole === 'worker' && admin.getTradeOptionList().length > 0 && f.trades.length === 0) {
+    setProfileMsg('담당 공정을 하나 이상 선택해 주세요.', 'err');
+    return;
+  }
+  if (!window.confirm('변경된 개인정보를 저장할까요?')) return;
+  profileBusy = true;
+  if (profileSaveBtn) { profileSaveBtn.disabled = true; profileSaveBtn.textContent = '저장 중…'; }
+  setProfileMsg('저장하는 중이에요…', '');
+  try {
+    const uid = currentUser.uid;
+    const address = combineProfileAddress(f.address, f.addressDetail);
+    // 본인이 바꿀 수 있는 항목만 명시적으로 저장한다.
+    // role · disabled · ownerId · inviteCode · email · createdAt 같은 권한·계정 필드는 절대 포함하지 않는다.
+    const payload = {
+      name: f.name,
+      phone: f.phone,
+      address,
+      updatedAt: serverTimestamp()
+    };
+    if (currentUserRole === 'staff') payload.position = f.position;
+    if (currentUserRole === 'worker') payload.trades = f.trades.slice();
+    await setDoc(doc(db, 'users', uid), payload, { merge: true });
+    try {
+      if (currentUser.displayName !== f.name) await updateProfile(currentUser, { displayName: f.name });
+    } catch (_) {}
+    currentUserProfile = { ...(currentUserProfile || {}), name: f.name, phone: f.phone, address };
+    if (currentUserRole === 'staff') currentUserProfile.position = f.position;
+    if (currentUserRole === 'worker') currentUserProfile.trades = f.trades.slice();
+    renderAccountText(f.name, currentRoleLabel || '회원');
+    profileBusy = false;
+    if (profileSaveBtn) { profileSaveBtn.disabled = false; profileSaveBtn.textContent = '저장'; }
+    forceCloseProfileSheet();
+    showSyncToast('개인정보를 저장했어요.');
+  } catch (err) {
+    profileBusy = false;
+    if (profileSaveBtn) { profileSaveBtn.disabled = false; profileSaveBtn.textContent = '저장'; }
+    const code = (err && err.code) || '';
+    setProfileMsg(
+      code === 'permission-denied'
+        ? '권한 문제로 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+        : '저장에 실패했어요. 잠시 뒤 다시 시도해 주세요.',
+      'err'
+    );
+  }
+}
+if (openProfileSheetBtn) {
+  openProfileSheetBtn.addEventListener('click', () => { openProfileSheet(); });
+}
+if (profileCloseBtn) profileCloseBtn.addEventListener('click', attemptCloseProfileSheet);
+if (profileSaveBtn) profileSaveBtn.addEventListener('click', saveProfile);
+if (profileSheet) {
+  profileSheet.addEventListener('click', (e) => { if (e.target === profileSheet) attemptCloseProfileSheet(); });
+}
+[profileName, profilePhone, profilePosition, profileAddressDetail].forEach((inp) => {
+  if (!inp) return;
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); saveProfile(); }
+  });
+  inp.addEventListener('input', () => setProfileMsg('', ''));
+});
+function openProfileAddressSearch() {
+  if (!window.daum || !window.daum.Postcode) {
+    setProfileMsg('주소 검색 창을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.', 'err');
+    return;
+  }
+  openAddressSearch(profileAddress, profileAddressDetail);
+}
+if (profileAddress) profileAddress.addEventListener('click', openProfileAddressSearch);
+if (profileAddressBtn) profileAddressBtn.addEventListener('click', openProfileAddressSearch);
+
 // URL 초대 코드(?invite=CODE) 확인
 (async () => {
   try {
@@ -351,6 +559,7 @@ forgotBtn.addEventListener('click', async () => {
 
 logoutBtn.addEventListener('click', async () => {
   if (!window.confirm('로그아웃할까요?')) return;
+  forceCloseProfileSheet();
   try { await signOut(auth); } catch (_) {}
 });
 
@@ -522,6 +731,13 @@ onAuthStateChanged(auth, async (user) => {
   window.MM_AUTH_ACTIVE = !!user;
   try { window.dispatchEvent(new Event('storage')); } catch (_) {}
   if (!user) {
+    currentUser = null;
+    currentUserProfile = null;
+    currentUserRole = '';
+    currentRoleLabel = '';
+    currentUserEmail = '';
+    selectedProfileTrades.clear();
+    forceCloseProfileSheet();
     startWorkspaceSync(null);
     admin.setSession(null, null);
     if (typeof window.MM_CLOSE_ALL_MODALS === 'function') window.MM_CLOSE_ALL_MODALS();
@@ -536,11 +752,14 @@ onAuthStateChanged(auth, async (user) => {
   let ownerId = null;
   let isDisabled = false;
   let hasProfile = false;
+  currentUser = user;
+  currentUserEmail = user.email || '';
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
       hasProfile = true;
       const d = snap.data();
+      currentUserProfile = d || {};
       if (d.disabled === true) isDisabled = true;
       if (d.name) displayName = d.name;
       if (d.role) {
@@ -551,6 +770,8 @@ onAuthStateChanged(auth, async (user) => {
       else if (d.role === 'owner') ownerId = user.uid;
     }
   } catch (_) {}
+  currentUserRole = role;
+  currentRoleLabel = roleLabel;
   if (!hasProfile && socialProfileSheet) {
     pendingSocialUser = user;
     spName.value = user.displayName || '';
@@ -578,9 +799,7 @@ onAuthStateChanged(auth, async (user) => {
   }
   admin.setSession(user, role);
   startWorkspaceSync(ownerId);
-  const safeName = String(displayName).replace(/[<>&"]/g, '');
-  const safeRole = String(roleLabel || '회원').replace(/[<>&"]/g, '');
-  accountText.innerHTML = `<span class="auth-account-name">${safeName}</span><span class="auth-account-role">${safeRole}</span>`;
+  renderAccountText(displayName, roleLabel);
   accountBar.style.display = 'flex';
   if (appMainWrap) appMainWrap.style.display = '';
   gate.style.display = 'none';
