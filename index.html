@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>밀리미터 일정표</title>
 <meta name="theme-color" content="#141414">
+<meta http-equiv="Cache-Control" content="no-cache">
 <script>
 /* 첫 화면 깜빡임 방지: 저장된 화면 테마(mm_theme)를 그리기 전에 먼저 적용 (기본값 black) */
 (function () {
@@ -23,7 +24,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261230a11">
+<link rel="stylesheet" href="styles.css?v=20261230a12">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -350,6 +351,7 @@
       <p class="sheets-sync-last" id="sheetsSyncLast"></p>
     </div>
     <div class="theme-sheet-actions">
+      <span id="appVersionLine" style="margin-right:auto;font-size:11px;font-weight:600;color:var(--quiet);">앱 버전 20261230a12</span>
       <button type="button" id="themeSheetCloseBtn">닫기</button>
     </div>
   </div>
@@ -489,7 +491,7 @@
     </div>
     <div class="map-chips" id="mapChips" role="tablist" aria-label="지도 현장 선택"></div>
     <div class="map-frame-wrap">
-      <iframe id="siteMapFrame" title="현장 위치 지도" src="https://www.openstreetmap.org/export/embed.html?bbox=126.769611,37.647241,126.785611,37.657241&amp;layer=mapnik&amp;marker=37.652241,126.777611"></iframe>
+      <iframe id="siteMapFrame" title="현장 위치 지도" src="about:blank"></iframe>
     </div>
     <div class="map-meta">
       <button class="map-addr-btn" id="mapAddrText" type="button">현장을 선택해 주세요</button>
@@ -879,7 +881,7 @@
   </div>
 </div>
 
-<script src="app.js?v=20261230a11"></script>
+<script src="app.js?v=20261230a12"></script>
 <script src="backup.js?v=20261230a8"></script>
 <script type="module" src="auth.js?v=20261230a9"></script>
 <script type="module" src="sheets-sync.js?v=20261230a11"></script>

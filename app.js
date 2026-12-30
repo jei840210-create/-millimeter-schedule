@@ -268,8 +268,13 @@
     const dLon = 0.008, dLat = 0.005;
     return `https://www.openstreetmap.org/export/embed.html?bbox=${(lng - dLon).toFixed(6)},${(lat - dLat).toFixed(6)},${(lng + dLon).toFixed(6)},${(lat + dLat).toFixed(6)}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
   }
-  let activeMapSiteId = sessionStorage.getItem('mm_map_site') || 'wooji-ilsan-2611';
-  let lastRenderedMapSrc = osmEmbedUrl(37.652241, 126.777611);
+  // 시트에서 가져온 현장은 좌표(lat/lng) 없이 주소(address)만 있는 경우가 대부분이라,
+  // 주소만 있는 현장은 구글 지도 주소 검색 임베드로 그 현장 위치를 보여 준다. (좌표를 지어내지 않음)
+  function googleMapsEmbedUrl(address) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(String(address || '').trim())}&hl=ko&z=16&output=embed`;
+  }
+  let activeMapSiteId = sessionStorage.getItem('mm_map_site') || '';
+  let lastRenderedMapSrc = '';
 
   function getSiteGeo(site) {
     const def = DEFAULT_COORDS[site.id] || null;
@@ -373,6 +378,7 @@
       if (naviRow) naviRow.style.display = 'none';
       if (specWrap) specWrap.style.display = 'none';
       if (carBtnEl) carBtnEl.style.display = 'none';
+      if (lastRenderedMapSrc !== '') { frameEl.src = 'about:blank'; lastRenderedMapSrc = ''; }
       return;
     }
     if (carBtnEl) carBtnEl.style.display = '';
@@ -399,12 +405,18 @@
 
     const geo = getSiteGeo(current);
     const shortName = current.shortName || current.name.replace('우지커피 ', '').replace('우지 ', '');
+    // 지도 iframe: 좌표가 있으면 OSM 마커 지도, 주소만 있으면 구글 지도 주소 임베드,
+    // 둘 다 없으면 이전 현장 지도가 남지 않도록 비운다.
+    let resolvedMapSrc = '';
+    if (geo.lat !== null && geo.lng !== null) resolvedMapSrc = osmEmbedUrl(geo.lat, geo.lng);
+    else if (geo.address) resolvedMapSrc = googleMapsEmbedUrl(geo.address);
+    if (resolvedMapSrc !== lastRenderedMapSrc) {
+      frameEl.src = resolvedMapSrc || 'about:blank';
+      lastRenderedMapSrc = resolvedMapSrc;
+    }
+    const mapWrap = frameEl.closest ? frameEl.closest('.map-frame-wrap') : frameEl.parentElement;
+    if (mapWrap) mapWrap.classList.toggle('is-empty', !resolvedMapSrc);
     if (geo.lat !== null && geo.lng !== null) {
-      const src = osmEmbedUrl(geo.lat, geo.lng);
-      if (src !== lastRenderedMapSrc) {
-        frameEl.src = src;
-        lastRenderedMapSrc = src;
-      }
       const encName = encodeURIComponent(current.name);
       const latS = geo.lat.toFixed(6);
       const lngS = geo.lng.toFixed(6);
@@ -1658,9 +1670,9 @@
       const memoLaneH = 24;
       const memoLaneGap = 3;
       const memoPad = 4;
-      const rowH = memoLaneEnds.length
-        ? Math.max(32, memoPad * 2 + memoLaneEnds.length * memoLaneH + (memoLaneEnds.length - 1) * memoLaneGap)
-        : 32;
+      // 막대가 있는 날짜 아래에도 빈 한 줄(+1 레인)을 항상 남겨, 사장·직원 모두 빈 칸을 눌러 일정을 추가할 수 있게 한다.
+      const totalMemoLanes = memoLaneEnds.length ? memoLaneEnds.length + 1 : 1;
+      const rowH = Math.max(32, memoPad * 2 + totalMemoLanes * memoLaneH + (totalMemoLanes - 1) * memoLaneGap);
 
       const lr = document.createElement('div');
       lr.className = 'gantt-left-row';
@@ -1696,17 +1708,21 @@
         const memoTextOnly = !mmColor || mmColor === 'none';
         mseg.className = 'gantt-seg' + (memoTextOnly ? ' is-text-only' : '');
         mseg.type = 'button';
-        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;font-size:${barW < 42 ? '9.5px' : '10px'};padding:0 3px;` + (memoTextOnly ? '' : `background:${mmColor};color:#FFFFFF;`);
         const memoFullText = memoBarText(mm, info) || displayName;
-        mseg.textContent = memoFullText;
-        mseg.title = `${info.matched ? displayName : info.rawOwner + ' · 비고'} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
+        const memoChars = Array.from(memoFullText);
         let memoEstW = 0;
-        for (const ch of memoFullText) memoEstW += ch.charCodeAt(0) > 127 ? 10 : 6;
-        const memoClipped = memoEstW > Math.max(12, barW - 6);
+        for (const ch of memoChars) memoEstW += ch.charCodeAt(0) > 127 ? 10 : 6;
+        // 좁은 칸(하루 막대 포함)이나 글씨가 넘치는 막대는 '…' 대신 앞 4글자만 보여 준다.
+        const memoClipped = barW <= 46 || memoEstW > Math.max(12, barW - 6);
+        const memoTruncated = memoClipped && memoChars.length > 4;
+        // 앞 4글자는 하루 칸(46px) 안에도 4번째 글자까지 다 들어오게 여백·자간을 살짝 줄인다.
+        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH}px;left:${sIdx * cellW + 0.5}px;width:${barW}px;font-size:${barW < 42 ? '9.5px' : '10px'};padding:0 ${memoClipped ? 2 : 3}px;${memoClipped ? 'letter-spacing:-0.05em;' : ''}` + (memoTextOnly ? '' : `background:${mmColor};color:#FFFFFF;`);
+        mseg.textContent = memoClipped ? memoChars.slice(0, 4).join('') : memoFullText;
+        mseg.title = `${info.matched ? displayName : info.rawOwner + ' · 비고'} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
         if (memoClipped) mseg.classList.add('is-clipped');
         mseg.addEventListener('click', () => {
           const editOwner = info.matched ? pr.key : MEMO_ROW_KEY;
-          if (memoClipped) openBarPreview(memoFullText, () => openMemoSheet(mm, editOwner));
+          if (memoTruncated) openBarPreview(memoFullText, () => openMemoSheet(mm, editOwner));
           else openMemoSheet(mm, editOwner);
         });
         tr.appendChild(mseg);
