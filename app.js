@@ -1613,7 +1613,7 @@
       main.className = 'gantt-left-main';
       main.style.cursor = 'pointer';
       main.title = isStaff ? `${displayName} 정보 보기·수정` : '비고 · 할 일 추가';
-      main.innerHTML = `<span class="gn" style="color:var(--text);white-space:nowrap;">${escHtml(displayName)}${displaySub ? ` <span style="font-size:9px;font-weight:500;color:var(--quiet);opacity:.78;">${escHtml(displaySub)}</span>` : ''}</span>`;
+      main.innerHTML = `<span class="gn" style="color:var(--text);">${escHtml(displayName)}</span>${displaySub ? `<span class="g-role">${escHtml(displaySub)}</span>` : ''}`;
       main.addEventListener('click', () => {
         if (isStaff) openStaffSheet(pr.key, pr.defColor);
         else openMemoSheet(null, pr.key);
@@ -1953,6 +1953,34 @@
     return card;
   }
 
+  // 왼쪽 칸 글씨가 줄바꿈·직책 때문에 줄 높이보다 커지면 왼쪽 줄과 오른쪽 트랙을 같은 높이로 늘려
+  // 줄이 서로 어긋나지 않게 한다.
+  function fitGanttLeftRowHeights(card) {
+    const leftRowsEl = card.querySelector('#ganttLeftRows');
+    const tracksEl = card.querySelector('#ganttTracks');
+    if (!leftRowsEl || !tracksEl) return;
+    const lefts = leftRowsEl.children;
+    const tracks = tracksEl.children;
+    const n = Math.min(lefts.length, tracks.length);
+    for (let i = 0; i < n; i++) {
+      const lr = lefts[i];
+      const tr = tracks[i];
+      if (!lr || !tr || !lr.classList || !lr.classList.contains('gantt-left-row')) continue;
+      const main = lr.firstElementChild;
+      if (!main) continue;
+      const mainH = main.getBoundingClientRect().height;
+      if (!mainH) continue;
+      const cs = window.getComputedStyle(lr);
+      const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const need = Math.ceil(mainH + padV);
+      const cur = parseFloat(lr.style.height) || 0;
+      if (need > cur) {
+        lr.style.height = need + 'px';
+        tr.style.height = need + 'px';
+      }
+    }
+  }
+
   function wrap_gantt_init(card, scrollEl, initScroll, updateVisibleRows) {
     const target = initScroll || 0;
     const headView = card.querySelector('.gantt-head-view');
@@ -1962,12 +1990,14 @@
       updateVisibleRows();
     };
     requestAnimationFrame(() => {
+      fitGanttLeftRowHeights(card);
       applyScroll(target);
     });
     setTimeout(() => {
       if (Math.abs((scrollEl.scrollLeft || 0) - target) > 4) {
         applyScroll(target);
       }
+      fitGanttLeftRowHeights(card);
     }, 90);
   }
 

@@ -805,8 +805,8 @@
     min-width: 0;
   }
   .gantt-left {
-    flex: 0 0 58px;
-    width: 58px;
+    flex: 0 0 72px;
+    width: 72px;
     background: var(--fill);
     display: flex;
     flex-direction: column;
@@ -836,8 +836,8 @@
     background: var(--fill);
   }
   .gantt-left-head {
-    flex: 0 0 58px;
-    width: 58px;
+    flex: 0 0 72px;
+    width: 72px;
     height: 62px;
     padding: 0 8px;
     display: flex;
@@ -958,10 +958,23 @@
   .gantt-left-row .gn {
     font-size: 12px;
     font-weight: 700;
+    line-height: 1.18;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  /* 직원 줄: 이름 바로 아래에 직책을 얇고 작게 */
+  .g-role {
+    display: block;
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--quiet);
+    opacity: .78;
     line-height: 1.15;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    margin-top: 1px;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   .gantt-left-row .gp {
     font-size: 10px;
