@@ -4834,3 +4834,25 @@
     outline: 2px solid var(--t-text);
     outline-offset: 2px;
   }
+
+  /* 공정표 날짜별 세로 구분선: 날짜 머리줄(1, 2, 3 …)과 같은 칸 너비(--gantt-cell-w, 46px)마다
+     1px 얇고 흐린 선을 트랙 배경에 깔아 막대가 어느 날짜 칸에 있는지 맞춰 볼 수 있게 한다.
+     트랙 배경(뒤)에 그리므로 막대를 가리지 않고, 클릭·탭도 막지 않는다. 테마마다 색만 다르게 쓴다. */
+  .gantt-track {
+    --gantt-dayline: rgba(17, 17, 17, 0.07);
+    background-image: repeating-linear-gradient(
+      to right,
+      var(--gantt-dayline) 0,
+      var(--gantt-dayline) 1px,
+      transparent 1px,
+      transparent var(--gantt-cell-w, 46px)
+    ) !important;
+    background-size: 100% 100% !important;
+    background-repeat: no-repeat !important;
+  }
+  :root[data-theme="black"] .gantt-track {
+    --gantt-dayline: rgba(255, 255, 255, 0.06);
+  }
+  :root[data-theme="white"] .gantt-track {
+    --gantt-dayline: rgba(17, 17, 17, 0.07);
+  }

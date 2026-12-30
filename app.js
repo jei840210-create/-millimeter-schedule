@@ -1340,6 +1340,9 @@
   // · 순서는 가입 순서와 상관없이 항상 1번 정인용, 2번 김기열, 그 뒤 가입순(같으면 이름순).
   const STAFF_ROSTER_KEY = 'staff_roster';
   const MEMO_ROW_KEY = '비고';
+  // 직원 줄들 바로 아래, 비고 위에 늘 보이는 고정 메모 줄(순서: 결제일 → 설계팀 → 비고).
+  const FIXED_MEMO_ROWS = ['결제일', '설계팀'];
+  const FIXED_MEMO_ROW_SET = new Set(FIXED_MEMO_ROWS);
   const STAFF_COLOR_PALETTE = [
     '#7C3AED', '#0891B2', '#DB2777', '#059669', '#0284C7',
     '#DC2626', '#65A30D', '#4F46E5', '#0D9488', '#9333EA', '#B45309', '#1D4ED8'
@@ -1396,21 +1399,76 @@
     if (!list) list = readStaffRosterStorage();
     return sortStaffRoster(list);
   }
+  function isFixedMemoRow(name) { return name === MEMO_ROW_KEY || FIXED_MEMO_ROW_SET.has(name); }
+  function stripFixedMemoPrefix(name, text) {
+    if (!FIXED_MEMO_ROW_SET.has(name)) return String(text || '');
+    const escName = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return String(text || '').trim().replace(new RegExp('^\\[' + escName + '\\]\\s*'), '');
+  }
+  // 메모 한 건이 어느 줄에, 어떤 제목으로 보일지 정한다.
+  // · 결제일·설계팀은 직원 줄 바로 아래, 비고 위의 고정 줄로 보낸다.
+  // · 예전에 비고 줄로 들어온 메모('시트 줄: 결제일', '[결제일] …')도 원래 고정 줄로 옮기고 [결제일] 꼬리표는 뗀다.
+  // · 가입하지 않은 다른 이름(장세미·전달사항 등)은 비고 줄에 [이름]을 붙여 그대로 보여 준다.
+  function resolveMemoMeta(mm) {
+    const staffNameSet = new Set(getStaffRoster().map(s => s.name));
+    let owner = String((mm && mm.owner) || MEMO_ROW_KEY).trim() || MEMO_ROW_KEY;
+    let title = String((mm && mm.title) || '');
+    const memo = String((mm && mm.memo) || '');
+    if (owner === MEMO_ROW_KEY) {
+      // 예전 시트 가져오기(비고 줄 + memo '시트 줄: 이름')로 저장된 메모도 원래 이름을 붙여 보여 준다.
+      const legacy = memo.trim().match(/^시트 줄:\s*(.+)$/);
+      const legacyName = legacy ? legacy[1].trim() : '';
+      if (legacyName && legacyName !== MEMO_ROW_KEY && !staffNameSet.has(legacyName)) {
+        owner = legacyName;
+      } else {
+        // 예전에 비고 줄에 '[결제일] …'·'[설계팀] …' 처럼 붙여 저장된 메모는 원래 고정 줄로 옮긴다.
+        const pfx = title.trim().match(/^\[([^\]]+)\]\s*([\s\S]*)$/);
+        const pfxName = pfx ? pfx[1].trim() : '';
+        if (pfxName && FIXED_MEMO_ROW_SET.has(pfxName)) {
+          owner = pfxName;
+          title = pfx[2];
+        }
+      }
+    }
+    if (FIXED_MEMO_ROW_SET.has(owner)) {
+      title = stripFixedMemoPrefix(owner, title);
+      return { owner, rowKey: owner, rawOwner: owner, matched: true, title, memo };
+    }
+    if (owner === MEMO_ROW_KEY) return { owner, rowKey: MEMO_ROW_KEY, rawOwner: owner, matched: true, title, memo };
+    if (staffNameSet.has(owner)) return { owner, rowKey: owner, rawOwner: owner, matched: true, title, memo };
+    return { owner, rowKey: MEMO_ROW_KEY, rawOwner: owner, matched: false, title, memo };
+  }
   let lastGanttFingerprint = null;
+  // 공정표에 보이는 자료가 바뀌었는지 가리는 지문.
+  // 현장(site:)뿐 아니라 공정 추가·수정·삭제(customsteps:·step:·deletedsteps:), 현장 정보(sitemeta:·canceled:·note:),
+  // 특이사항(specialnote:), 직원 정보(staff_profile:), 시공팀 체크(wjob:), 메모·명단까지 전부 넣는다.
+  // 같은 길이로 값만 바뀐 경우(날짜만 다른 날로 수정 등)도 잡도록 키와 값을 정렬해 해시한다.
   function ganttDisplayFingerprint() {
-    let siteCount = 0, siteBytes = 0;
+    const keys = [];
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.indexOf('site:') === 0) { siteCount++; siteBytes += (localStorage.getItem(k) || '').length; }
+        if (!k) continue;
+        if (k === STAFF_ROSTER_KEY || k === 'gantt_memos' || k === 'custom_site_ids' ||
+            /^(site|customsteps|step|deletedsteps|sitemeta|canceled|note|specialnote|staff_profile|wjob):/.test(k)) {
+          keys.push(k);
+        }
       }
-    } catch (_) {}
-    return [
-      localStorage.getItem(STAFF_ROSTER_KEY) || '',
-      localStorage.getItem('gantt_memos') || '',
-      localStorage.getItem('custom_site_ids') || '',
-      siteCount, siteBytes
-    ].join('§');
+    } catch (_) { return 'err'; }
+    keys.sort();
+    let count = 0, bytes = 0, h1 = 2166136261, h2 = 5381;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const v = localStorage.getItem(k) || '';
+      count++; bytes += v.length;
+      const s = k + '\u0001' + v + '\u0002';
+      for (let j = 0; j < s.length; j++) {
+        const c = s.charCodeAt(j);
+        h1 ^= c; h1 = Math.imul(h1, 16777619);
+        h2 = ((h2 * 33) + c) | 0;
+      }
+    }
+    return [count, bytes, h1 >>> 0, h2 >>> 0].join('§');
   }
   // 명단·메모·현장이 바뀌었을 때만 다시 그린다(같으면 아무 일도 하지 않음).
   function refreshGanttIfChanged(force) {
@@ -1475,6 +1533,7 @@
     const card = document.createElement('div');
     card.className = 'card';
     card.style.padding = '16px 10px';
+    card.style.setProperty('--gantt-cell-w', cellW + 'px');
     card.innerHTML = `
       <div class="cal-head" style="padding:0 6px">
         <h2>현장별 공정표</h2>
@@ -1540,31 +1599,22 @@
     const rowItems = [];
     const gridBg = `linear-gradient(to right, rgb(127 127 127 / .08) 0.5px, transparent 0.5px)`;
 
-    // Always-visible top rows directly under dates: 가입한 관리자·직원(owner·staff) + 비고
-    // (순서: 정인용 → 김기열 → 나머지 가입순. 아직 가입하지 않은 사람의 메모는 비고 줄에 [이름]을 붙여 표시)
+    // Always-visible top rows directly under dates: 가입한 관리자·직원(owner·staff) + 결제일 · 설계팀 · 비고
+    // (순서: 정인용 → 김기열 → 나머지 가입순 → 결제일 → 설계팀 → 비고. 아직 가입하지 않은 사람의 메모는 비고 줄에 [이름]을 붙여 표시)
     const ganttMemos = getGanttMemos();
     const staffRows = getStaffRoster();
     lastGanttFingerprint = ganttDisplayFingerprint();
     const staffNameSet = new Set(staffRows.map(s => s.name));
     const pinnedRows = staffRows
       .map(s => ({ key: s.name, sub: s.position || '', defColor: staffColorFor(s.name) }))
+      .concat(FIXED_MEMO_ROWS.map(k => ({ key: k, sub: '', defColor: STAFF_FIXED_COLORS[k] || STAFF_FIXED_COLORS[MEMO_ROW_KEY] })))
       .concat([{ key: MEMO_ROW_KEY, sub: '', defColor: STAFF_FIXED_COLORS[MEMO_ROW_KEY] }]);
     function memoRowInfo(mm) {
-      let rawOwner = String((mm && mm.owner) || MEMO_ROW_KEY).trim() || MEMO_ROW_KEY;
-      if (rawOwner === MEMO_ROW_KEY) {
-        // 예전 시트 가져오기(비고 줄 + memo '시트 줄: 이름')로 저장된 메모도 원래 이름을 붙여 보여 준다.
-        const legacy = String((mm && mm.memo) || '').trim().match(/^시트 줄:\s*(.+)$/);
-        const legacyName = legacy ? legacy[1].trim() : '';
-        if (legacyName && !staffNameSet.has(legacyName)) rawOwner = legacyName;
-      }
-      if (rawOwner === MEMO_ROW_KEY) return { rowKey: MEMO_ROW_KEY, rawOwner, matched: true };
-      if (staffNameSet.has(rawOwner)) return { rowKey: rawOwner, rawOwner, matched: true };
-      // 아직 가입하지 않은 사람·직원 줄이 아닌 이름(장세미·전달사항·설계팀·결제일 등)은
-      // 메모를 버리지 않고 비고 줄에 [이름]을 붙여 그대로 보여 준다.
-      return { rowKey: MEMO_ROW_KEY, rawOwner, matched: false };
+      const r = resolveMemoMeta(mm);
+      return { rowKey: r.rowKey, rawOwner: r.rawOwner, matched: r.matched, title: r.title };
     }
     function memoBarText(mm, info) {
-      const title = String((mm && mm.title) || '');
+      const title = String(info.title || '').trim();
       if (info.matched) return title;
       const prefix = `[${info.rawOwner}]`;
       return title.indexOf(prefix) === 0 ? title : `${prefix} ${title}`.trim();
@@ -1572,7 +1622,7 @@
     pinnedRows.forEach((pr, pIdx) => {
       const isLastPinned = pIdx === pinnedRows.length - 1;
       const bBottom = isLastPinned ? '1.5px solid rgb(127 127 127 / .28)' : '1px solid rgb(127 127 127 / .12)';
-      const isStaff = pr.key !== MEMO_ROW_KEY;
+      const isStaff = !isFixedMemoRow(pr.key);
       const prof = isStaff ? getStaffProfile(pr.key, pr.defColor) : null;
       const displayName = pr.key;
       const displaySub = isStaff ? (pr.sub || (prof && prof.role) || '') : '';
@@ -1618,7 +1668,7 @@
       const main = document.createElement('div');
       main.className = 'gantt-left-main';
       main.style.cursor = 'pointer';
-      main.title = isStaff ? `${displayName} 정보 보기·수정` : '비고 · 할 일 추가';
+      main.title = isStaff ? `${displayName} 정보 보기·수정` : `${displayName} · 일정 추가`;
       main.innerHTML = `<span class="gn" style="color:var(--text);">${escHtml(displayName)}</span>${displaySub ? `<span class="g-role">${escHtml(displaySub)}</span>` : ''}`;
       main.addEventListener('click', () => {
         if (isStaff) openStaffSheet(pr.key, pr.defColor);
@@ -3082,25 +3132,28 @@
       });
     });
   }
-  // 담당자 선택 칸: 비고 + 지금 가입한 관리자·직원 줄(같은 순서).
+  // 담당자 선택 칸: 직원 줄 + 결제일 · 설계팀 + 비고(같은 순서).
   // 이미 저장된 메모가 아직 가입하지 않은 이름이면 그 이름을 임시 항목으로 남겨 고쳐 저장해도 이름이 사라지지 않게 한다.
   function populateMemoOwnerOptions(currentOwner) {
     const sel = document.getElementById('memoOwner');
     if (!sel) return;
     const names = getStaffRoster().map(s => s.name);
     const cur = String(currentOwner || '').trim();
-    const extra = (cur && cur !== MEMO_ROW_KEY && names.indexOf(cur) < 0) ? cur : '';
+    const isFixed = isFixedMemoRow(cur);
+    const extra = (cur && !isFixed && names.indexOf(cur) < 0) ? cur : '';
     let html = names.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
     if (extra) html += `<option value="${escHtml(extra)}">${escHtml(extra)} (미가입 · 비고 줄에 표시)</option>`;
+    html += FIXED_MEMO_ROWS.map(k => `<option value="${escHtml(k)}">${escHtml(k)}</option>`).join('');
     html += `<option value="${MEMO_ROW_KEY}">${MEMO_ROW_KEY} (할 일·메모)</option>`;
     sel.innerHTML = html;
-    sel.value = (cur && (names.indexOf(cur) >= 0 || cur === MEMO_ROW_KEY || cur === extra)) ? cur : MEMO_ROW_KEY;
+    sel.value = (cur && (names.indexOf(cur) >= 0 || isFixed || cur === extra)) ? cur : MEMO_ROW_KEY;
   }
   function openMemoSheet(mm, presetOwner, presetDate) {
     const n = new Date();
     const p2 = x => String(x).padStart(2, '0');
     const todayIso = presetDate || `${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`;
-    const owner = (mm && mm.owner) ? String(mm.owner).trim() : (presetOwner || MEMO_ROW_KEY);
+    const meta = mm ? resolveMemoMeta(mm) : null;
+    const owner = meta ? meta.owner : (presetOwner || MEMO_ROW_KEY);
     editingMemoId = mm ? mm.id : null;
     // 새 일정은 '글씨만'이 기본. 이미 저장된 일정에 직접 고른 색(mm.colorExplicit)이 있을 때만 그 색을 골라 둔다.
     const memoHasExplicit = !!(mm && mm.colorExplicit === true && mm.color && mm.color !== 'none');
@@ -3110,10 +3163,12 @@
     populateMemoOwnerOptions(owner);
     document.getElementById('memoSheetTitle').textContent = mm ? `${owner} 일정 수정` : `${owner} 일정 추가`;
     document.getElementById('memoOwner').value = owner;
-    document.getElementById('memoTitle').value = mm ? (mm.title || '') : '';
+    document.getElementById('memoTitle').value = meta ? (meta.title || '') : '';
     document.getElementById('memoStart').value = mm ? (mm.start || todayIso) : todayIso;
     document.getElementById('memoEnd').value = mm ? (mm.end || mm.start || todayIso) : todayIso;
-    document.getElementById('memoDetail').value = mm ? (mm.memo || '') : '';
+    // '시트 줄: …' 꼬리표는 예전 가져오기 표시용이라 수정 창에는 빈 칸으로 보여 준다.
+    const metaMemo = meta ? String(meta.memo || '') : '';
+    document.getElementById('memoDetail').value = /^시트 줄:/.test(metaMemo.trim()) ? '' : metaMemo;
     document.getElementById('memoDeleteBtn').style.display = mm ? 'inline-flex' : 'none';
     document.getElementById('memoDeleteConfirm').style.display = 'none';
     renderMemoColors();

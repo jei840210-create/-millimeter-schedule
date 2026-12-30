@@ -30,6 +30,13 @@ const STEP_STATUS_CODE = { '대기': 'wait', '확인': 'confirm', '준비 완료
 // 직원일정 줄 이름: 앱이 쓰는 가입 직원 명단(localStorage['staff_roster'] · MM_GET_STAFF_ROSTER)을 그대로 쓴다.
 // 아직 가입하지 않은 이름(장세미·전달사항·설계팀·결제일 등)도 줄 이름을 바꾸지 않고 보존한다.
 const MEMO_ROW_KEY = '비고';
+// 직원 줄 아래, 비고 위의 고정 메모 줄. 시트에서도 같은 줄 이름(row_label)으로 왕복한다.
+const FIXED_MEMO_ROWS = ['결제일', '설계팀'];
+function stripFixedMemoPrefix(label, text) {
+  if (FIXED_MEMO_ROWS.indexOf(label) < 0) return String(text || '');
+  const escName = String(label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return String(text || '').trim().replace(new RegExp('^\\[' + escName + '\\]\\s*'), '');
+}
 const STAFF_COLOR_PALETTE = [
   '#7C3AED', '#0891B2', '#DB2777', '#059669', '#0284C7',
   '#DC2626', '#65A30D', '#4F46E5', '#0D9488', '#9333EA', '#B45309', '#1D4ED8'
@@ -448,14 +455,19 @@ function memoRowLabel(m) {
   // 예전에 '비고' 줄로 가져온 메모(memo에 '시트 줄: 이름'이 남아 있음)도 원래 줄 이름을 살린다.
   const legacy = String(m && m.memo || '').trim().match(/^시트 줄:\s*(.+)$/);
   if (legacy && legacy[1].trim()) return legacy[1].trim();
+  // 예전에 비고 줄에 '[결제일] …'·'[설계팀] …' 처럼 붙어 저장된 메모도 원래 고정 줄로 보낸다.
+  const pfx = String(m && m.title || '').trim().match(/^\[([^\]]+)\]/);
+  if (pfx && FIXED_MEMO_ROWS.indexOf(pfx[1].trim()) >= 0) return pfx[1].trim();
   return MEMO_ROW_KEY;
 }
 function localMemoToRow(m, updatedAt) {
+  const label = memoRowLabel(m);
   return normMemoRow({
     memo_id: m.id,
-    row_label: memoRowLabel(m),
+    row_label: label,
     date: m.start || '',
-    text: appMemoText(m),
+    // 고정 줄 제목에 붙어 있던 [결제일]·[설계팀] 꼬리표는 시트로 내보낼 때 뗀다(중복 방지).
+    text: stripFixedMemoPrefix(label, appMemoText(m)),
     updated_at: updatedAt
   });
 }
@@ -582,7 +594,7 @@ function memoRowToAppObj(r) {
   return {
     id: r.memo_id,
     owner: label,
-    title: r.text || '',
+    title: stripFixedMemoPrefix(label, r.text || ''),
     start: r.date,
     end: r.date,
     color: keepColor ? prev.color : 'none',
