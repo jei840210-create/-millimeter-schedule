@@ -1444,7 +1444,7 @@
     const startDate = new Date(ganttYear, 0, 1);
     const endDate = new Date(ganttYear, 11, 31);
     const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
-    const cellW = 34;
+    const cellW = 58;
     const dows = ['일','월','화','수','목','금','토'];
     const days = [];
     const monthStartIdx = {};
