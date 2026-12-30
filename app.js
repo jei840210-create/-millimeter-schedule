@@ -1603,7 +1603,7 @@
           <p class="site-sub">${s.year}년 · ${esc(s.company || s.brand)}${s.customerName ? ` · ${esc(s.customerName)}` : ''}${s.customerPhone ? ` (${esc(s.customerPhone)})` : ''} · ${esc(s.manager)} · ${esc(s.period)}</p>
           ${geoInfo.address ? `<p class="site-sub" style="margin-top:4px;">주소: ${esc(geoInfo.address)}</p>` : ''}
         </div>
-        <span class="badge ${s.status}">${SITE_STATUS_LABEL[s.status]}</span>
+        ${s.status === 'past' ? '' : `<span class="badge ${s.status}">${SITE_STATUS_LABEL[s.status]}</span>`}
       </div>
       <div class="money-grid">
         <div class="stat-tile"><div class="k">총 계약금액</div><div class="v">${fmtNumInput(s.totalAmount || 0)}원</div></div>

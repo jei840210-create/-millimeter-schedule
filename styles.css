@@ -5088,8 +5088,16 @@
 
   /* 5) 공정표에서 공사현장 이름을 누르면 뜨는 그 현장 전용 창 */
   #ganttSiteModal .sheet.gantt-site-sheet {
-    max-width: 420px !important;
+    max-width: 430px !important;
     gap: 12px !important;
+  }
+  /* 현장 창 안 금액 타일: 좁은 팝업에서 숫자가 줄바꿈되지 않게 2칸으로 */
+  #ganttSiteModal .money-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #ganttSiteModal .stat-tile .v {
+    white-space: nowrap;
+    font-size: 15px;
   }
   #ganttSiteModal .gantt-site-status-row {
     display: grid;
