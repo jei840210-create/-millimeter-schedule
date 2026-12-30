@@ -18,7 +18,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261230a3";
+import { initAdmin } from "./admin.js?v=20261230a8";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -227,6 +227,64 @@ let currentUserProfile = null;
 let currentUserRole = '';
 let currentRoleLabel = '';
 let currentUserEmail = '';
+let unsubPendingWatch = null;
+
+// ── 권한에 따른 화면 정리 ──────────────────────────────────────────────
+// · 백업 저장·불러오기(#backupRow)는 관리자(owner)에게만 보여 준다.
+// · 직원(staff)·시공팀(worker) 계정이 아직 대표님(관리자)과 연결되지 않았으면(ownerId 없음)
+//   "관리자 연결 대기 중이에요" 안내 배너(#pendingLinkBanner)를 보여 준다.
+function syncRoleUi(role, linkPending) {
+  const isOwner = role === 'owner';
+  window.MM_USER_ROLE = role || '';
+  const backupRow = document.getElementById('backupRow');
+  if (backupRow) backupRow.hidden = !isOwner;
+  const banner = document.getElementById('pendingLinkBanner');
+  if (banner) banner.hidden = !linkPending;
+}
+function stopPendingLinkWatch() {
+  if (unsubPendingWatch) { try { unsubPendingWatch(); } catch (_) {} unsubPendingWatch = null; }
+}
+// 연결 대기 중인 계정: 대표님이 회원 관리에서 연결(ownerId)을 승인하면
+// 새로고침 없이 바로 배너를 숨기고 회사 공정표 동기화를 시작한다.
+function watchPendingLink(user) {
+  stopPendingLinkWatch();
+  try {
+    unsubPendingWatch = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+      if (!currentUser || currentUser.uid !== user.uid) return;
+      if (!snap.exists()) return;
+      const d = snap.data() || {};
+      if (d.disabled === true) return;
+      const nextRole = d.role || '';
+      const nextOwnerId = d.ownerId || (nextRole === 'owner' ? user.uid : null);
+      if (!nextOwnerId) {
+        // 아직 연결 전: 권한만 바뀌었으면 화면에 반영
+        if (nextRole && nextRole !== currentUserRole) {
+          currentUserRole = nextRole;
+          currentRoleLabel = ROLE_LABEL[nextRole] || '';
+          currentUserProfile = d;
+          admin.setSession(user, nextRole);
+          syncRoleUi(nextRole, nextRole !== 'owner');
+        }
+        return;
+      }
+      stopPendingLinkWatch();
+      currentUserProfile = d;
+      const newRole = nextRole || currentUserRole;
+      currentUserRole = newRole;
+      currentRoleLabel = ROLE_LABEL[newRole] || '';
+      admin.setSession(user, newRole);
+      syncRoleUi(newRole, false);
+      startWorkspaceSync(nextOwnerId);
+      renderAccountText(d.name || user.displayName || user.email, currentRoleLabel || '회원');
+      if (typeof window.MM_SCROLL_GANTT_TODAY === 'function') {
+        requestAnimationFrame(() => window.MM_SCROLL_GANTT_TODAY());
+      }
+      notifyAuthSession();
+      refreshStaffUI();
+      showSyncToast('관리자 연결이 완료됐어요. 회사 공정표를 불러올게요.');
+    }, () => {});
+  } catch (_) { unsubPendingWatch = null; }
+}
 // 구글 시트 연동 모듈(sheets-sync.js)이 로그인 계정·권한을 읽어 갈 수 있게 열어 둔다.
 window.MM_GET_SESSION = () => ({
   uid: currentUser ? currentUser.uid : null,
@@ -796,6 +854,8 @@ onAuthStateChanged(auth, async (user) => {
     forceCloseProfileSheet();
     startWorkspaceSync(null);
     admin.setSession(null, null);
+    stopPendingLinkWatch();
+    syncRoleUi('', false);
     if (typeof window.MM_CLOSE_ALL_MODALS === 'function') window.MM_CLOSE_ALL_MODALS();
     if (appMainWrap) appMainWrap.style.display = 'none';
     gate.style.display = 'flex';
@@ -830,6 +890,7 @@ onAuthStateChanged(auth, async (user) => {
   } catch (_) {}
   currentUserRole = role;
   currentRoleLabel = roleLabel;
+  syncRoleUi(role, false);
   if (!hasProfile && socialProfileSheet) {
     pendingSocialUser = user;
     spName.value = user.displayName || '';
@@ -855,8 +916,12 @@ onAuthStateChanged(auth, async (user) => {
       pendingInvite = null;
     } catch (_) {}
   }
+  const linkPending = role !== 'owner' && !ownerId;
   admin.setSession(user, role);
   startWorkspaceSync(ownerId);
+  syncRoleUi(role, linkPending);
+  if (linkPending) watchPendingLink(user);
+  else stopPendingLinkWatch();
   renderAccountText(displayName, roleLabel);
   accountBar.style.display = 'flex';
   if (appMainWrap) appMainWrap.style.display = '';

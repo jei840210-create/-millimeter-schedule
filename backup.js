@@ -11,7 +11,18 @@
   };
   const file = document.getElementById('restoreFile');
 
+  // 백업 저장·불러오기는 관리자(owner) 계정에서만 동작한다.
+  // 버튼(#backupRow)도 auth.js가 관리자일 때만 보여 주지만, 프로그램으로 눌러도 막히게 한 번 더 확인한다.
+  // (로그인하지 않은 로컬 미리보기 화면은 막지 않는다.)
+  const canUseBackup = () => {
+    const role = window.MM_USER_ROLE;
+    if (role) return role === 'owner';
+    if (window.MM_AUTH_ACTIVE) return false; // 로그인 세션은 있는데 아직 권한이 안 실렸으면 막는다
+    return true;
+  };
+
   document.getElementById('backupBtn').addEventListener('click', () => {
+    if (!canUseBackup()) return;
     const d = new Date(), p = n => String(n).padStart(2, '0');
     const blob = new Blob([JSON.stringify({ app: 'millimeter', data: snapshot() }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -23,8 +34,12 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 
-  document.getElementById('restoreBtn').addEventListener('click', () => file.click());
+  document.getElementById('restoreBtn').addEventListener('click', () => {
+    if (!canUseBackup()) return;
+    file.click();
+  });
   file.addEventListener('change', async () => {
+    if (!canUseBackup()) { file.value = ''; return; }
     const f = file.files[0];
     file.value = '';
     if (!f) return;

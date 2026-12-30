@@ -708,6 +708,8 @@ export function initAdmin({ db, selectedSignupTrades }) {
         card.className = 'member-card' + (m.disabled ? ' disabled' : '');
         const isMe = m.uid === currentUser.uid;
         const roleTxt = m.disabled ? '탈퇴/차단' : ({ owner: '관리자', staff: '직원', worker: '시공팀' }[m.role] || '미지정');
+        // 아직 대표님(관리자) 계정에 연결되지 않은 활동 중 회원(ownerId 없음)
+        const isPendingLink = !m.disabled && m.role !== 'owner' && !m.ownerId;
 
         const top = document.createElement('div');
         top.className = 'member-card-top';
@@ -731,11 +733,38 @@ export function initAdmin({ db, selectedSignupTrades }) {
         meta.textContent = lines.join(' · ') || '추가 정보 없음';
         card.appendChild(meta);
 
+        if (isPendingLink) {
+          const pendingNote = document.createElement('div');
+          pendingNote.className = 'member-pending-note';
+          pendingNote.textContent = '연결 대기 중 — 아직 대표님 계정에 연결되지 않아 공정표가 보이지 않아요. 연결을 누르면 바로 연결됩니다.';
+          card.appendChild(pendingNote);
+        }
+
         if (!isMe) {
           const actions = document.createElement('div');
           actions.className = 'member-card-actions';
 
           if (!m.disabled) {
+            if (isPendingLink) {
+              const connectBtn = document.createElement('button');
+              connectBtn.type = 'button';
+              connectBtn.className = 'member-connect-btn';
+              connectBtn.textContent = '연결';
+              connectBtn.setAttribute('aria-label', `${m.name || '회원'}님을 내 회사에 연결`);
+              connectBtn.addEventListener('click', async () => {
+                connectBtn.disabled = true;
+                try {
+                  await updateDoc(doc(db, 'users', m.uid), { ownerId: currentUser.uid });
+                  // loadMembers()가 안내 문구를 지우므로, 목록을 새로 그린 뒤에 성공 안내를 남긴다.
+                  loadMembers();
+                  setMemberMsg(`${m.name || '회원'}님을 연결했어요. 이제 이 회원에게 회사 공정표가 보여요.`, 'ok');
+                } catch (_) {
+                  connectBtn.disabled = false;
+                  setMemberMsg('연결에 실패했어요.', 'err');
+                }
+              });
+              actions.appendChild(connectBtn);
+            }
             const sel = document.createElement('select');
             sel.className = 'member-role-sel';
             [['owner', '관리자'], ['staff', '직원 (인테리어팀)'], ['worker', '시공팀 (작업자)']].forEach(([val, label]) => {
