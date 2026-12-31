@@ -3544,6 +3544,8 @@
   document.getElementById('memoDelConfirmBtn').addEventListener('click', () => {
     if (!editingMemoId) return;
     const list = getGanttMemos().filter(x => x.id !== editingMemoId);
+    // 지운 표시를 남겨(모든 기기에 동기화) 구글 시트에 줄이 남아 있어도 다시 들어오지 않게 한다.
+    localStorage.setItem('canceled:memo:' + editingMemoId, '1');
     saveGanttMemos(list);
     memoSheet.classList.remove('open');
     showToast('비고 일정을 삭제했어요.');

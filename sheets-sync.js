@@ -354,7 +354,8 @@ function normMemoRow(o) {
 function normalizePull(data) {
   const sites = (Array.isArray(data.sites) ? data.sites : []).map(normSiteRow).filter(r => r.site_id);
   const steps = (Array.isArray(data.steps) ? data.steps : []).map(normStepRow).filter(r => r.site_id && r.date);
-  const staffMemos = (Array.isArray(data.staffMemos) ? data.staffMemos : []).map(normMemoRow).filter(r => r.memo_id);
+  const staffMemos = (Array.isArray(data.staffMemos) ? data.staffMemos : []).map(normMemoRow)
+    .filter(r => r.memo_id && localStorage.getItem('canceled:memo:' + r.memo_id) !== '1'); // 앱에서 지운 일정은 다시 들이지 않는다.
   return { sites, steps, staffMemos };
 }
 
