@@ -395,6 +395,14 @@ function localEffectiveSite(id) {
   const steps = [...baseSteps, ...(Array.isArray(customSteps) ? customSteps : [])];
   return { merged, steps };
 }
+// 앱 날짜에는 연도가 없다. 시트에서 온 공정은 시트 날짜(sheetDate)에 가장 가까운 해로 되돌린다.
+function stepStartIso(iso, sheetDate) {
+  const ref = Date.parse(sheetDate || '');
+  if (isNaN(ref)) return iso;
+  const y = Number(iso.slice(0, 4));
+  return [y - 1, y, y + 1].map(n => n + iso.slice(4))
+    .sort((a, b) => Math.abs(Date.parse(a) - ref) - Math.abs(Date.parse(b) - ref))[0];
+}
 function groupBy(rows, key) {
   const m = new Map();
   rows.forEach(r => {
@@ -433,7 +441,7 @@ function localSiteToRows(id, eff, updatedAt) {
       site_name: siteRow.name,
       trade: st.trade || '',
       worker: st.worker || '',
-      date: iso[0],
+      date: stepStartIso(iso[0], st.sheetDate),
       days,
       rate: st.rate || 0,
       status: STEP_STATUS_KO[st.status] || (STEP_STATUS_CODE[st.status] ? st.status : '대기'),
@@ -578,6 +586,77 @@ function siteRowToAppObj(r, steps) {
     }))
   };
 }
+/** 시트 공정 줄마다 같은 공정으로 볼 앱 공정(existing)의 번호를 찾는다. 없으면 -1. */
+function matchSteps(rows, existing) {
+  const result = rows.map(() => -1);
+  const used = new Set();
+  const start = st => String(st.date || '').split('~')[0].trim();
+  const rules = [
+    (r, st) => r.trade === st.trade && r.worker === (st.worker || '') && isoToMD(r.date) === start(st),
+    (r, st) => r.trade === st.trade && r.worker === (st.worker || ''),
+    (r, st) => r.trade === st.trade && isDated(st),
+    (r, st) => r.worker === (st.worker || '') && isoToMD(r.date) === start(st)
+  ];
+  rules.forEach(rule => rows.forEach((r, i) => {
+    if (result[i] >= 0) return;
+    const hit = existing.findIndex((st, j) => !used.has(j) && rule(r, st));
+    if (hit >= 0) { result[i] = hit; used.add(hit); }
+  }));
+  return result;
+}
+function isDated(st) { return expandDates(st.date, 2026).length > 0; }
+/**
+ * 시트 현장 한 곳을 앱에 쓴다. 시트에 칸이 없는 정보(고객 정보·좌표·공정 색 등)와
+ * 날짜가 미정이라 시트에 없는 공정은 그대로 두고, 공정 번호·cid 도 유지한다(시공팀 일감 연결용).
+ */
+function writeSiteFromSheet(siteRow, stepRows) {
+  const id = siteRow.site_id;
+  if (localStorage.getItem('canceled:' + id) === '1') return; // 앱에서 삭제한 현장은 건드리지 않는다.
+  const obj = siteRowToAppObj(siteRow, stepRows);
+  obj.steps.forEach((st, i) => { st.sheetDate = stepRows[i].date; });
+  const eff = localEffectiveSite(id);
+  if (!eff) {
+    clearSiteOverrides(id);
+    localStorage.setItem('site:' + id, JSON.stringify(obj));
+    return;
+  }
+  const base = readJson('site:' + id, {});
+  const baseSteps = Array.isArray(base.steps) ? base.steps : [];
+  const deleted = new Set(readJson('deletedsteps:' + id, []) || []);
+  const liveIdx = baseSteps.map((_, i) => i).filter(i => !deleted.has(i));
+  const matched = matchSteps(stepRows, eff.steps);
+  const rowOf = new Map();
+  matched.forEach((j, i) => { if (j >= 0) rowOf.set(j, i); });
+  const combine = (old, next) => {
+    const out = { ...old, ...next };
+    if (old.trade !== next.trade) delete out.color;
+    if (old.status !== next.status) out.updatedAt = Date.now();
+    return out;
+  };
+  const nextBase = baseSteps.slice();
+  const nextCustom = [];
+  eff.steps.forEach((old, j) => {
+    const isBase = j < liveIdx.length;
+    if (rowOf.has(j)) {
+      const st = combine(old, obj.steps[rowOf.get(j)]);
+      if (isBase) nextBase[liveIdx[j]] = st; else nextCustom.push(st);
+    } else if (!isDated(old)) {
+      if (isBase) nextBase[liveIdx[j]] = old; else nextCustom.push(old);
+    } else if (isBase) {
+      deleted.add(liveIdx[j]); // 시트에서 지운 공정
+    }
+  });
+  const stamp = Date.now();
+  obj.steps.forEach((st, i) => {
+    if (matched[i] < 0) nextCustom.push({ cid: `cs-${stamp}-${i}`, ...st });
+  });
+  const next = { ...eff.merged, ...obj, steps: nextBase };
+  if (String(eff.merged.address || '') !== obj.address) { delete next.lat; delete next.lng; }
+  clearSiteOverrides(id);
+  localStorage.setItem('site:' + id, JSON.stringify(next));
+  if (deleted.size) localStorage.setItem('deletedsteps:' + id, JSON.stringify(Array.from(deleted)));
+  if (nextCustom.length) localStorage.setItem('customsteps:' + id, JSON.stringify(nextCustom));
+}
 function memoRowToAppObj(r) {
   if (!r || !r.memo_id || !r.date) return null;
   // 줄 이름(row_label)을 그대로 앱의 owner로 보존한다. 가입 전 이름은 앱에서 비고 줄에 [이름]으로 보이고,
@@ -590,16 +669,21 @@ function memoRowToAppObj(r) {
     const cur = readJson('gantt_memos', []);
     prev = (Array.isArray(cur) ? cur : []).find(m => m && m.id === r.memo_id) || null;
   } catch (_) {}
+  if (prev && sigMemo(localMemoToRow(prev, '')) === sigMemo(r)) return prev; // 바뀐 게 없으면 기간·상세까지 그대로 둔다.
+  const text = stripFixedMemoPrefix(label, r.text || '');
+  const sameText = !!prev && localMemoToRow(prev, '').text === text;
+  // 시트에는 시작일만 있다. 여러 날 일정은 옮겨도 길이를 유지한다.
+  const span = prev && prev.start && prev.end ? Math.max(0, Math.round((Date.parse(prev.end) - Date.parse(prev.start)) / 86400000) || 0) : 0;
   const keepColor = !!(prev && prev.colorExplicit === true && prev.color);
   return {
     id: r.memo_id,
     owner: label,
-    title: stripFixedMemoPrefix(label, r.text || ''),
+    title: sameText ? prev.title : text,
     start: r.date,
-    end: r.date,
+    end: addDaysIso(r.date, span),
     color: keepColor ? prev.color : 'none',
     colorExplicit: keepColor,
-    memo: ''
+    memo: sameText ? (prev.memo || '') : ''
   };
 }
 function clearSiteOverrides(id) {
@@ -639,14 +723,12 @@ function applySnapshotToLocal(snap, opts) {
           clearSiteOverrides(id);
         }
       });
-      nextIds.forEach(id => clearSiteOverrides(id));
     }
     localStorage.setItem('custom_site_ids', JSON.stringify(nextIds));
     const stepsBySite = groupBy(snap.steps, 'site_id');
     snap.sites.forEach(siteRow => {
       if (onlyIds && !onlyIds.has(siteRow.site_id)) return;
-      const steps = stepsBySite.get(siteRow.site_id) || [];
-      localStorage.setItem('site:' + siteRow.site_id, JSON.stringify(siteRowToAppObj(siteRow, steps)));
+      writeSiteFromSheet(siteRow, stepsBySite.get(siteRow.site_id) || []);
     });
     const memos = snap.staffMemos.map(memoRowToAppObj).filter(Boolean);
     localStorage.setItem('gantt_memos', JSON.stringify(memos));
@@ -803,6 +885,10 @@ async function doPull() {
   try {
     const raw = await callApi({ action: 'pull' });
     const snap = normalizePull(raw);
+    if (!snap.sites.length && readCustomIds().length) {
+      setStatus('시트에 현장이 하나도 없어서 가져오지 않았어요. 앱 일정표는 그대로예요. 먼저 [시트로 내보내기]를 눌러 주세요.', 'err');
+      return;
+    }
     const ok = window.confirm(
       `시트 내용으로 이 앱의 일정표를 바꿀까요?\n\n현장 ${snap.sites.length}곳 · 공정 ${snap.steps.length}줄 · 직원일정 ${snap.staffMemos.length}건\n\n앱에서 아직 시트에 올리지 않은 변경은 사라져요.`
     );
