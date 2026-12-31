@@ -16,6 +16,7 @@ import {
   setDoc,
   getDoc,
   onSnapshot,
+  runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { initAdmin } from "./admin.js?v=20261230a9";
@@ -46,10 +47,14 @@ function resolveSignupRole(selectedRole) {
 }
 let pendingInvite = null;
 let unsubWorkspace = null;
-let syncApplyingRemote = false;
 let syncPushTimer = null;
 let activeWorkspaceOwnerId = null;
-const pendingDeletes = new Set();
+// 이 기기에서 바꿨지만 아직 서버에 올리지 못한 키 → 바꾸기 직전 값(없었으면 null).
+// 앱을 껐다 켜도 이어서 올릴 수 있게 localStorage에도 남긴다(동기화 키는 아님).
+const DIRTY_KEY = 'mm_sync_dirty';
+const RETRY_MS = 15000;
+let dirtyKeys = new Map();
+let syncPushRunning = null;
 let lastSyncErrorAt = 0;
 
 function readWorkspaceSnapshot() {
@@ -87,24 +92,151 @@ function notifySyncError(err) {
   lastSyncErrorAt = now;
   showSyncToast(syncErrorText(err));
 }
-// 삭제한 키는 kv에 null(tombstone)로 남겨 merge:true에서도 옛 값이 되살아나지 않게 한다.
-async function flushWorkspacePush() {
-  if (!activeWorkspaceOwnerId || syncApplyingRemote) return true;
-  if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
-  const kv = readWorkspaceSnapshot();
-  const deleted = Array.from(pendingDeletes).filter(k => localStorage.getItem(k) === null);
-  deleted.forEach(k => { kv[k] = null; });
+function saveDirtyKeys() {
   try {
-    await setDoc(doc(db, 'workspaces', activeWorkspaceOwnerId, 'data', 'main'), {
-      kv,
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-    deleted.forEach(k => pendingDeletes.delete(k));
-    return true;
+    if (!dirtyKeys.size) origRemoveItem(DIRTY_KEY);
+    else origSetItem(DIRTY_KEY, JSON.stringify({ ownerId: activeWorkspaceOwnerId, keys: Array.from(dirtyKeys) }));
+  } catch (_) {}
+}
+function loadDirtyKeys(ownerId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DIRTY_KEY) || 'null');
+    if (saved && saved.ownerId === ownerId && Array.isArray(saved.keys)) {
+      return new Map(saved.keys.filter(e => Array.isArray(e) && isSyncKey(e[0])));
+    }
+  } catch (_) {}
+  return new Map();
+}
+function markDirty(k, before) {
+  if (!activeWorkspaceOwnerId || !isSyncKey(k)) return;
+  if (!dirtyKeys.has(k)) {
+    if (localStorage.getItem(k) === before) return;
+    dirtyKeys.set(k, before);
+    saveDirtyKeys();
+  }
+  scheduleWorkspacePush();
+}
+
+// ── 3방향 합치기: base(바꾸기 전) · mine(이 기기) · theirs(서버) ──
+// 한쪽만 바꾼 부분은 그대로 살리고, 같은 부분을 둘 다 바꿨을 때만 이 기기 값을 쓴다.
+const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const listItemKey = v => {
+  if (typeof v === 'string' || typeof v === 'number') return typeof v + ':' + v;
+  const id = isPlainObject(v) ? (v.id || v.cid) : null;
+  return id ? 'id:' + id : null;
+};
+function indexList(list) {
+  const map = new Map();
+  for (const v of list) {
+    const key = listItemKey(v);
+    if (key === null || map.has(key)) return null;
+    map.set(key, v);
+  }
+  return map;
+}
+function mergeParsed(base, mine, theirs) {
+  if (sameJson(mine, theirs) || sameJson(theirs, base)) return mine;
+  if (sameJson(mine, base)) return theirs;
+  if (isPlainObject(mine) && isPlainObject(theirs)) {
+    const b = isPlainObject(base) ? base : {};
+    const out = {};
+    new Set([...Object.keys(theirs), ...Object.keys(mine)]).forEach(k => {
+      const v = mergeParsed(b[k], mine[k], theirs[k]);
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+  if (Array.isArray(mine) && Array.isArray(theirs)) {
+    const b = indexList(Array.isArray(base) ? base : []);
+    const m = indexList(mine);
+    const t = indexList(theirs);
+    if (!b || !m || !t) return mine;
+    const out = [];
+    m.forEach((v, key) => {
+      const merged = mergeParsed(b.get(key), v, t.get(key));
+      if (merged !== undefined) out.push(merged);
+    });
+    t.forEach((v, key) => {
+      if (m.has(key)) return;
+      const merged = mergeParsed(b.get(key), undefined, v);
+      if (merged !== undefined) out.push(merged);
+    });
+    return out;
+  }
+  return mine;
+}
+function mergeSyncValue(base, mine, theirs) {
+  if (mine === theirs || theirs === base) return mine;
+  if (mine === base) return theirs;
+  if (mine === null || theirs === null) return mine;
+  try {
+    const m = JSON.parse(mine);
+    const t = JSON.parse(theirs);
+    let b;
+    try { b = base === null ? undefined : JSON.parse(base); } catch (_) { b = undefined; }
+    if (!m || !t || typeof m !== 'object' || typeof t !== 'object') return mine;
+    return JSON.stringify(mergeParsed(b, m, t));
+  } catch (_) { return mine; }
+}
+
+function notifyWorkspaceChanged() {
+  // 시공팀 앱에서 올라온 청구(worker_claim:)·지급 상태(bill_claim_paid:) 등 원격 변경을
+  // 메인 앱의 청구 배지·열린 청구 창이 바로 반영하도록 storage 이벤트로 알린다.
+  try { window.dispatchEvent(new Event('storage')); } catch (_) {}
+  if (typeof window.MM_REFRESH_TRADES === 'function') window.MM_REFRESH_TRADES();
+}
+
+// 이 기기에서 바꾼 키만, 서버의 최신 값과 합쳐서 올린다.
+// 삭제한 키는 null(tombstone)로 남겨 merge:true에서도 옛 값이 되살아나지 않게 한다.
+async function pushDirtyKeys() {
+  const ownerId = activeWorkspaceOwnerId;
+  const sent = Array.from(dirtyKeys, ([k, base]) => ({ k, base, mine: localStorage.getItem(k) }));
+  const ref = doc(db, 'workspaces', ownerId, 'data', 'main');
+  let written = {};
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const remote = (snap.exists() && snap.data().kv) || {};
+    written = {};
+    sent.forEach(({ k, base, mine }) => {
+      const theirs = typeof remote[k] === 'string' ? remote[k] : null;
+      written[k] = mergeSyncValue(base, mine, theirs);
+    });
+    tx.set(ref, { kv: written, updatedAt: serverTimestamp() }, { merge: true });
+  });
+  if (activeWorkspaceOwnerId !== ownerId) return;
+  let changed = false;
+  sent.forEach(({ k, mine }) => {
+    const saved = written[k];
+    const now = localStorage.getItem(k);
+    // 올리는 사이에 또 바뀐 키는 방금 저장된 값 위에 다시 합쳐 다음 번에 올린다.
+    const next = now === mine ? saved : mergeSyncValue(mine, now, saved);
+    if (next === saved) dirtyKeys.delete(k);
+    else dirtyKeys.set(k, saved);
+    if (next !== now) {
+      if (next === null) origRemoveItem(k); else origSetItem(k, next);
+      changed = true;
+    }
+  });
+  saveDirtyKeys();
+  if (changed) notifyWorkspaceChanged();
+}
+async function flushWorkspacePush() {
+  while (syncPushRunning) { try { await syncPushRunning; } catch (_) {} }
+  if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
+  if (!activeWorkspaceOwnerId || !dirtyKeys.size) return true;
+  syncPushRunning = pushDirtyKeys();
+  try {
+    await syncPushRunning;
   } catch (err) {
     notifySyncError(err);
+    if (((err && err.code) || '') !== 'permission-denied') scheduleWorkspacePush(RETRY_MS);
     throw err;
+  } finally {
+    syncPushRunning = null;
   }
+  if (dirtyKeys.size) scheduleWorkspacePush();
+  return true;
 }
 window.MM_FLUSH_SYNC = async () => {
   try { return await flushWorkspacePush(); } catch (_) { return false; }
@@ -120,28 +252,33 @@ async function flushBeforeLogout() {
     ]);
   } catch (_) {}
 }
-function scheduleWorkspacePush() {
-  if (!activeWorkspaceOwnerId || syncApplyingRemote) return;
+function scheduleWorkspacePush(delay) {
+  if (!activeWorkspaceOwnerId) return;
   if (syncPushTimer) clearTimeout(syncPushTimer);
   syncPushTimer = setTimeout(async () => {
     syncPushTimer = null;
     try { await flushWorkspacePush(); } catch (_) {}
-  }, 450);
+  }, delay || 450);
 }
+window.addEventListener('online', () => { if (dirtyKeys.size) scheduleWorkspacePush(); });
 localStorage.setItem = function(k, v) {
+  const before = localStorage.getItem(k);
   origSetItem(k, v);
-  if (isSyncKey(k)) { pendingDeletes.delete(k); scheduleWorkspacePush(); }
+  markDirty(k, before);
 };
 localStorage.removeItem = function(k) {
+  const before = localStorage.getItem(k);
   origRemoveItem(k);
-  if (isSyncKey(k)) { pendingDeletes.add(k); scheduleWorkspacePush(); }
+  markDirty(k, before);
 };
 
 function startWorkspaceSync(ownerId) {
   if (unsubWorkspace) { try { unsubWorkspace(); } catch (_) {} unsubWorkspace = null; }
-  pendingDeletes.clear();
+  if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
   activeWorkspaceOwnerId = ownerId || null;
+  dirtyKeys = ownerId ? loadDirtyKeys(ownerId) : new Map();
   if (!ownerId) return;
+  if (dirtyKeys.size) scheduleWorkspacePush();
   const ref = doc(db, 'workspaces', ownerId, 'data', 'main');
   let initialSynced = false;
   unsubWorkspace = onSnapshot(ref, async (snap) => {
@@ -158,35 +295,21 @@ function startWorkspaceSync(ownerId) {
     initialSynced = true;
     const remote = (snap.data() && snap.data().kv) || {};
     let changed = false;
-    syncApplyingRemote = true;
-    try {
-      Object.entries(remote).forEach(([k, v]) => {
-        if (!isSyncKey(k)) return;
-        if (v === null) {
-          // 다른 기기에서 삭제된 키: 로컬에서도 제거해 부활을 막는다.
-          if (localStorage.getItem(k) !== null) { origRemoveItem(k); changed = true; }
-          pendingDeletes.delete(k);
-          return;
-        }
-        if (typeof v !== 'string') return;
-        // 아직 서버에 올리지 못한 이 기기의 삭제는 되살리지 않는다.
-        if (pendingDeletes.has(k)) return;
-        if (localStorage.getItem(k) !== v) {
-          origSetItem(k, v);
-          changed = true;
-        }
-      });
-    } finally {
-      syncApplyingRemote = false;
-    }
-    if (changed) {
-      // 시공팀 앱에서 올라온 청구(worker_claim:)·지급 상태(bill_claim_paid:) 등 원격 변경을
-      // 메인 앱의 청구 배지·열린 청구 창이 바로 반영하도록 storage 이벤트로 알린다.
-      try { window.dispatchEvent(new Event('storage')); } catch (_) {}
-      if (typeof window.MM_REFRESH_TRADES === 'function') {
-        window.MM_REFRESH_TRADES();
+    Object.entries(remote).forEach(([k, v]) => {
+      // 아직 서버에 올리지 못한 이 기기의 수정·삭제는 덮어쓰지 않는다(올릴 때 서버 값과 합친다).
+      if (!isSyncKey(k) || dirtyKeys.has(k)) return;
+      if (v === null) {
+        // 다른 기기에서 삭제된 키: 로컬에서도 제거해 부활을 막는다.
+        if (localStorage.getItem(k) !== null) { origRemoveItem(k); changed = true; }
+        return;
       }
-    }
+      if (typeof v !== 'string') return;
+      if (localStorage.getItem(k) !== v) {
+        origSetItem(k, v);
+        changed = true;
+      }
+    });
+    if (changed) notifyWorkspaceChanged();
   }, () => {});
 }
 
