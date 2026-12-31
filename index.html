@@ -24,7 +24,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="ci-logo.png">
 <link rel="apple-touch-icon" href="ci-logo.png">
-<link rel="stylesheet" href="styles.css?v=20261231c1">
+<link rel="stylesheet" href="styles.css?v=20270101a1">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -341,7 +341,7 @@
     <div class="settings-divider" id="sheetsSyncDivider" aria-hidden="true" style="display:none;"></div>
     <div class="sheets-sync-section" id="sheetsSyncSection" style="display:none;">
       <div class="settings-section-label">구글 시트 연동 <span class="sheets-sync-owner-tag">관리자 전용</span></div>
-      <p class="sheets-sync-desc">내 구글 시트 <b>2027년 일정표(앱연동)</b>과 현장·공정·직원일정을 주고받아요. 연결 주소와 토큰은 관리자만 읽을 수 있는 곳에 저장돼요.</p>
+      <p class="sheets-sync-desc">내 구글 시트 <b>2027년 일정표(앱연동)</b>과 현장·공정·직원일정을 주고받아요. <b>공정표(막대)</b> 탭에 직접 쓴 내용도 함께 맞춰요. 연결 주소와 토큰은 관리자만 읽을 수 있는 곳에 저장돼요.</p>
       <div class="auth-field">
         <label for="sheetsSyncUrl">시트 연결 주소</label>
         <input id="sheetsSyncUrl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
@@ -368,7 +368,7 @@
       <p class="sheets-sync-last" id="sheetsSyncLast"></p>
     </div>
     <div class="theme-sheet-actions">
-      <span id="appVersionLine" style="margin-right:auto;font-size:11px;font-weight:600;color:var(--quiet);">앱 버전 20261231c1</span>
+      <span id="appVersionLine" style="margin-right:auto;font-size:11px;font-weight:600;color:var(--quiet);">앱 버전 20270101a1</span>
     </div>
   </div>
 </div>
@@ -920,8 +920,8 @@
 
 <script src="app.js?v=20261231a1"></script>
 <script src="backup.js?v=20261230a15"></script>
-<script type="module" src="auth.js?v=20261231b1"></script>
-<script type="module" src="sheets-sync.js?v=20261231c1"></script>
+<script type="module" src="auth.js?v=20270101a1"></script>
+<script type="module" src="sheets-sync.js?v=20270101a1"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (초대·화면 테마·회원 관리·공정 관리·개인정보 수정 창 5개 공통)
    창이 열린 동안 html·body를 fixed로 고정해 뒷배경이 스크롤·이동하지 않게 하고,
