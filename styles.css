@@ -5206,3 +5206,7 @@
   .site-pager {
     margin-top: 0;
   }
+
+/* 구글 시트 연동: 차이 보기 결과 */
+.sheets-sync-diff { margin-top: 10px; padding: 12px; border: 1px solid var(--line, #ddd); border-radius: 12px; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheets-sync-diff[hidden] { display: none; }

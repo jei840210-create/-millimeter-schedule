@@ -64,6 +64,8 @@ const els = {
   pull: document.getElementById('sheetsSyncPullBtn'),
   push: document.getElementById('sheetsSyncPushBtn'),
   merge: document.getElementById('sheetsSyncMergeBtn'),
+  diff: document.getElementById('sheetsSyncDiffBtn'),
+  diffBox: document.getElementById('sheetsSyncDiff'),
   auto: document.getElementById('sheetsSyncAuto'),
   status: document.getElementById('sheetsSyncStatus'),
   last: document.getElementById('sheetsSyncLast')
@@ -110,7 +112,7 @@ function formatLocalTime(iso) {
 }
 function setBusy(on) {
   busy = !!on;
-  [els.save, els.ping, els.pull, els.push, els.merge].forEach(b => { if (b) b.disabled = busy; });
+  [els.save, els.ping, els.pull, els.push, els.merge, els.diff].forEach(b => { if (b) b.disabled = busy; });
 }
 
 // ── 설정 저장소(파이어베이스 · 관리자만) ─────────────────────
@@ -863,6 +865,87 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
   };
 }
 
+// ── 차이 보기(읽기만 함) ──────────────────────────────────────
+const SITE_LABEL = {
+  name: '현장명', brand: '브랜드', year: '연도', status: '상태', manager: '담당', period: '기간', totalAmount: '총액',
+  deposit: '계약금', midPay: '중도금', balance: '잔금', paidStage: '입금 단계', address: '주소', note: '메모'
+};
+function stepText(r) {
+  return [r.date, `${Number(r.days) || 1}일`, r.trade, r.worker, r.status, (Number(r.rate) || 0).toLocaleString('ko-KR') + '원', r.memo].filter(Boolean).join(' ');
+}
+function memoText(r) { return `${r.date} ${r.row_label || MEMO_ROW_KEY}: ${r.text}`; }
+/** 앱과 시트의 차이를 글로 만든다. 앱·시트 어느 쪽에도 쓰지 않는다. */
+function describeDiff(sheet, local, meta) {
+  const isCanceled = id => localStorage.getItem('canceled:' + id) === '1';
+  const lSites = new Map(local.sites.map(s => [s.site_id, s]));
+  const sSites = new Map(sheet.sites.map(s => [s.site_id, s]));
+  const lSteps = groupBy(local.steps, 'site_id');
+  const sSteps = groupBy(sheet.steps, 'site_id');
+  const { report } = mergeSnapshots(sheet, local, meta);
+  const title = s => s.name || s.site_id;
+  const onlyApp = local.sites.filter(s => !sSites.has(s.site_id)).map(s => '· ' + title(s));
+  const onlySheetRows = sheet.sites.filter(s => !lSites.has(s.site_id));
+  const onlySheet = onlySheetRows.filter(s => !isCanceled(s.site_id)).map(s => '· ' + title(s));
+  const deletedInApp = onlySheetRows.filter(s => isCanceled(s.site_id)).map(s => '· ' + title(s));
+  const changed = [];
+  local.sites.forEach(l => {
+    const s = sSites.get(l.site_id);
+    if (!s) return;
+    const ls = lSteps.get(l.site_id) || [];
+    const ss = sSteps.get(l.site_id) || [];
+    if (sigSite(l, ls) === sigSite(s, ss)) return;
+    const lines = [`· ${title(l)} (맞추면 ${report.localWinnerIds.has(l.site_id) ? '앱' : '시트'} 내용으로)`];
+    Object.keys(SITE_LABEL).forEach(h => {
+      const a = SITE_NUM.has(h) ? Number(l[h]) || 0 : String(l[h] || '');
+      const b = SITE_NUM.has(h) ? Number(s[h]) || 0 : String(s[h] || '');
+      if (a !== b) lines.push(`   ${SITE_LABEL[h]}: 앱 ${a.toLocaleString('ko-KR') || '(빈칸)'} / 시트 ${b.toLocaleString('ko-KR') || '(빈칸)'}`);
+    });
+    // 똑같은 공정이 두 줄이어도 개수까지 비교한다.
+    const rest = ss.map(sigStep);
+    ls.forEach(r => {
+      const i = rest.indexOf(sigStep(r));
+      if (i >= 0) rest.splice(i, 1); else lines.push('   앱 공정: ' + stepText(r));
+    });
+    const restL = ls.map(sigStep);
+    ss.forEach(r => {
+      const i = restL.indexOf(sigStep(r));
+      if (i >= 0) restL.splice(i, 1); else lines.push('   시트 공정: ' + stepText(r));
+    });
+    changed.push(lines.join('\n'));
+  });
+  const lMemos = new Map(local.staffMemos.map(m => [m.memo_id, m]));
+  const sMemos = new Map(sheet.staffMemos.map(m => [m.memo_id, m]));
+  const memoOnlyApp = local.staffMemos.filter(m => !sMemos.has(m.memo_id)).map(m => '· ' + memoText(m));
+  const memoOnlySheet = sheet.staffMemos.filter(m => !lMemos.has(m.memo_id)).map(m => '· ' + memoText(m));
+  const memoChanged = local.staffMemos.filter(m => sMemos.has(m.memo_id) && sigMemo(m) !== sigMemo(sMemos.get(m.memo_id)))
+    .map(m => `· 앱 ${memoText(m)}\n   시트 ${memoText(sMemos.get(m.memo_id))}`);
+  const groups = [
+    ['앱에만 있는 현장', onlyApp], ['시트에만 있는 현장', onlySheet], ['앱에서 지웠지만 시트에 남은 현장', deletedInApp],
+    ['내용이 다른 현장', changed],
+    ['앱에만 있는 직원일정', memoOnlyApp], ['시트에만 있는 직원일정', memoOnlySheet], ['내용이 다른 직원일정', memoChanged]
+  ].filter(g => g[1].length);
+  const head = `앱: 현장 ${local.sites.length}곳 · 공정 ${local.steps.length}줄 · 직원일정 ${local.staffMemos.length}건\n` +
+    `시트: 현장 ${sheet.sites.length}곳 · 공정 ${sheet.steps.length}줄 · 직원일정 ${sheet.staffMemos.length}건`;
+  return {
+    same: !groups.length,
+    summary: groups.map(g => `${g[0]} ${g[1].length}`).join(' · '),
+    text: [head, ...groups.map(g => `[${g[0]} ${g[1].length}]\n${g[1].join('\n')}`)].join('\n\n')
+  };
+}
+async function doDiff() {
+  setBusy(true);
+  setStatus('앱과 시트를 비교하는 중이에요…', '');
+  if (els.diffBox) els.diffBox.hidden = true;
+  try {
+    const sheet = normalizePull(await callApi({ action: 'pull' }));
+    const d = describeDiff(sheet, buildLocalSnapshot(), readMeta());
+    if (els.diffBox) { els.diffBox.textContent = d.text; els.diffBox.hidden = false; }
+    setStatus(d.same ? '앱과 시트 내용이 같아요.' : '비교만 했고 아무것도 바꾸지 않았어요. ' + d.summary, 'ok');
+  } catch (err) {
+    setStatus(err instanceof UserError ? err.message : '비교하는 중 문제가 생겼어요.', 'err');
+  } finally { setBusy(false); }
+}
+
 // ── 동작: 연결 확인 / 가져오기 / 내보내기 / 양방향 맞추기 ──────
 async function doPing() {
   setBusy(true);
@@ -922,16 +1005,27 @@ function conflictNames(conflicts) {
 async function doPush() {
   setBusy(true);
   try {
-    const local = buildLocalSnapshot();
+    let local = buildLocalSnapshot();
     if (!local.sites.length && !local.staffMemos.length) {
       setStatus('내보낼 현장이나 직원일정이 없어요.', '');
       return;
     }
     setStatus('시트에 쓸 내용을 미리 확인하는 중이에요…', '');
-    const preview = await callApi({
+    const dryRun = snap => callApi({
       action: 'push', dryRun: true,
-      sites: local.sites, steps: local.steps, stepSiteIds: local.order, staffMemos: local.staffMemos
+      sites: snap.sites, steps: snap.steps, stepSiteIds: snap.order, staffMemos: snap.staffMemos
     });
+    let preview = await dryRun(local);
+    const newerInSheet = conflictNames(preview.conflicts);
+    if (newerInSheet && window.confirm(
+      `시트에서 더 나중에 고친 줄이 있어요: ${newerInSheet}\n\n이 줄도 앱 내용으로 덮을까요?\n\n[확인] 앱이 맞아요. 시트를 앱 내용으로 바꿔요.\n[취소] 이 줄은 시트 내용을 그대로 둬요.`
+    )) {
+      // 시트 서버는 수정 시각이 더 늦은 쪽을 남기므로, 앱 줄의 수정 시각을 지금으로 올려 다시 확인한다.
+      const now = new Date().toISOString();
+      const stamp = rows => rows.map(row => ({ ...row, updated_at: now }));
+      local = { sites: stamp(local.sites), steps: stamp(local.steps), staffMemos: stamp(local.staffMemos), order: local.order };
+      preview = await dryRun(local);
+    }
     const c = preview.counts || {};
     const changed = (c.sitesCreated || 0) + (c.sitesUpdated || 0) + (c.stepsWritten || 0) + (c.memosCreated || 0) + (c.memosUpdated || 0);
     const conflictLine = conflictNames(preview.conflicts);
@@ -942,7 +1036,7 @@ async function doPush() {
     const ok = window.confirm(
       `시트로 내보낼까요?\n\n${summarizePush(c)}` +
       (conflictLine ? `\n\n시트가 더 최신이라 건너뛸 줄: ${conflictLine}` : '') +
-      `\n\n앱 내용으로 시트의 현장목록·공정일정·직원일정을 덮어써요.`
+      `\n\n앱 내용으로 시트의 현장목록·공정일정·직원일정을 덮어써요. 시트에만 있는 줄은 지워지지 않아요.`
     );
     if (!ok) { setStatus('내보내기를 취소했어요.', ''); return; }
     const res = await callApi({
@@ -974,6 +1068,14 @@ async function runMerge(opts) {
     const merged = mergeSnapshots(sheet, local, meta, now);
     const rep = merged.report;
     const mergedSnap = merged.snapshot;
+
+    if (!silent) {
+      const d = describeDiff(sheet, local, meta);
+      if (!d.same && !window.confirm(`앱과 시트를 맞출까요?\n\n${d.summary}\n\n한쪽에만 있는 것은 다른 쪽에도 생기고, 내용이 다른 것은 나중에 고친 쪽으로 바뀌어요. 자세한 내용은 [차이 보기]에서 볼 수 있어요.`)) {
+        setStatus('맞추기를 취소했어요. 아무것도 바뀌지 않았어요.', '');
+        return;
+      }
+    }
 
     // 시트가 이긴 현장만 앱에 다시 쓴다(앱이 이긴 현장은 앱의 기존 자료를 그대로 둔다).
     if (rep.sheetWinnerIds.size > 0) {
@@ -1042,6 +1144,7 @@ if (els.save) els.save.addEventListener('click', () => saveConfig());
 if (els.ping) els.ping.addEventListener('click', () => doPing());
 if (els.pull) els.pull.addEventListener('click', () => doPull());
 if (els.push) els.push.addEventListener('click', () => doPush());
+if (els.diff) els.diff.addEventListener('click', () => doDiff());
 if (els.merge) els.merge.addEventListener('click', () => runMerge({}));
 if (els.auto) els.auto.addEventListener('change', () => {
   config = { ...config, autoSync: !!(els.auto && els.auto.checked) };
