@@ -38,6 +38,12 @@ const INVITE_KEY = 'mm_pending_invite';
 const isSyncKey = k => k === 'custom_site_ids' || k === 'gantt_memos' || k === 'staff_roster' ||
   /^(site|canceled|sitemeta|deletedsteps|step|customsteps|note|specialnote|bill_claim_paid|worker_claim|staff_profile|wjob):/.test(k) ||
   /^(worker_|claim)/.test(k);
+// 스스로 가입할 때 가질 수 있는 권한은 직원·시공팀뿐이다. 화면 값이 조작돼도 관리자(owner)는 되지 않는다.
+// 관리자는 기존 관리자가 '회원 관리'에서 권한을 바꿔 줘야만 될 수 있다.
+function resolveSignupRole(selectedRole) {
+  const wanted = pendingInvite ? pendingInvite.team : selectedRole;
+  return wanted === 'worker' ? 'worker' : 'staff';
+}
 let pendingInvite = null;
 let unsubWorkspace = null;
 let syncApplyingRemote = false;
@@ -557,7 +563,7 @@ function krError(err) {
 if (signupRoleSel && signupTradesWrap) {
   const syncSignupRoleFields = () => {
     const isWorker = signupRoleSel.value === 'worker';
-    const showPos = signupRoleSel.value === 'staff' || signupRoleSel.value === 'owner';
+    const showPos = !isWorker;
     signupTradesWrap.style.display = isWorker ? '' : 'none';
     if (signupPositionWrap) signupPositionWrap.style.display = showPos ? '' : 'none';
     if (isWorker) admin.renderSignupTradeChips();
@@ -606,8 +612,8 @@ signupForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearAuthMsg();
   const name = document.getElementById('signupName').value.trim();
-  const role = document.getElementById('signupRole').value;
-  const position = (role === 'staff' || role === 'owner') ? (document.getElementById('signupPosition')?.value || '').trim() : '';
+  const role = resolveSignupRole(document.getElementById('signupRole').value);
+  const position = role === 'staff' ? (document.getElementById('signupPosition')?.value || '').trim() : '';
   const phone = document.getElementById('signupPhone').value.trim();
   const baseAddr = document.getElementById('signupAddress').value.trim();
   const detailAddr = (document.getElementById('signupAddressDetail')?.value || '').trim();
@@ -629,12 +635,11 @@ signupForm.addEventListener('submit', async (e) => {
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pw);
     try { await updateProfile(cred.user, { displayName: name }); } catch (_) {}
-    const effectiveRole = pendingInvite ? (pendingInvite.team === 'worker' ? 'worker' : 'staff') : role;
-    const ownerId = pendingInvite ? pendingInvite.ownerId : (role === 'owner' ? cred.user.uid : null);
+    const ownerId = pendingInvite ? pendingInvite.ownerId : null;
     try {
       await setDoc(doc(db, 'users', cred.user.uid), {
         name,
-        role: effectiveRole,
+        role,
         position,
         ownerId,
         inviteCode: pendingInvite ? pendingInvite.code : null,
@@ -813,13 +818,19 @@ if (socialProfileForm) {
     if (!pendingSocialUser) return;
     const u = pendingSocialUser;
     const name = spName.value.trim();
-    const role = pendingInvite ? (pendingInvite.team === 'worker' ? 'worker' : 'staff') : spRole.value;
+    const role = resolveSignupRole(spRole.value);
     const phone = spPhone.value.trim();
     const baseAddr = spAddress.value.trim();
     const detailAddr = (document.getElementById('spAddressDetail')?.value || '').trim();
     const address = detailAddr ? `${baseAddr} ${detailAddr}` : baseAddr;
-    const ownerId = pendingInvite ? pendingInvite.ownerId : (role === 'owner' ? u.uid : null);
+    const ownerId = pendingInvite ? pendingInvite.ownerId : null;
     try {
+      // 이미 가입 정보가 있는 계정(기존 관리자 등)의 권한을 덮어쓰지 않는다.
+      const existing = await getDoc(doc(db, 'users', u.uid));
+      if (existing.exists()) {
+        location.reload();
+        return;
+      }
       await setDoc(doc(db, 'users', u.uid), {
         name,
         role,
@@ -872,6 +883,7 @@ onAuthStateChanged(auth, async (user) => {
   let ownerId = null;
   let isDisabled = false;
   let hasProfile = false;
+  let profileLoadFailed = false;
   currentUser = user;
   currentUserEmail = user.email || '';
   try {
@@ -889,7 +901,12 @@ onAuthStateChanged(auth, async (user) => {
       if (d.ownerId) ownerId = d.ownerId;
       else if (d.role === 'owner') ownerId = user.uid;
     }
-  } catch (_) {}
+  } catch (_) { profileLoadFailed = true; }
+  // 회원 정보를 못 읽은 것과 가입 정보가 없는 것은 다르다. 기존 회원에게 가입 창을 띄우지 않는다.
+  if (profileLoadFailed && !hasProfile) {
+    showAuthMsg('회원 정보를 불러오지 못했어요. 인터넷 연결을 확인하고 화면을 새로고침해 주세요.', 'err');
+    return;
+  }
   currentUserRole = role;
   currentRoleLabel = roleLabel;
   syncRoleUi(role, false);
