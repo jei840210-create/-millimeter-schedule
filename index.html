@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>밀리미터 일정표</title>
+<title>JK PLAN</title>
 <meta name="theme-color" content="#141414">
 <meta http-equiv="Cache-Control" content="no-cache">
 <script>
@@ -16,16 +16,24 @@
   document.documentElement.setAttribute('data-theme', t);
   var meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t === 'white' ? '#F2F2F7' : '#141414');
+  /* 이미 로그인한 기기는 로그인 확인이 끝날 때까지 흰 로그인 창을 감춘다 (블랙 화면에서 번쩍임 방지).
+     확인이 늦거나 실패하면 6초 뒤 로그인 창을 보여 준다. */
+  try {
+    if (localStorage.getItem('mm_signed_in') === '1') {
+      document.documentElement.classList.add('auth-resuming');
+      setTimeout(function () { document.documentElement.classList.remove('auth-resuming'); }, 6000);
+    }
+  } catch (e) {}
 })();
 </script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="ci-logo.png">
-<link rel="apple-touch-icon" href="ci-logo.png">
+<link rel="icon" type="image/png" href="jkplan-icon-192.png">
+<link rel="apple-touch-icon" href="jkplan-icon-192.png">
 <link rel="stylesheet" href="fonts/pretendard.css?v=1.3.9">
-<link rel="stylesheet" href="styles.css?v=20270101i1">
+<link rel="stylesheet" href="styles.css?v=20270101k1">
 <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 </head>
 <body>
@@ -44,12 +52,9 @@
 </svg>
 <div id="authGate" aria-live="polite">
   <div class="auth-card">
-    <div class="auth-brand" style="flex-direction:column;text-align:center;gap:10px;margin-bottom:18px;">
-      <img id="authBrandLogo" src="ci-logo.png" alt="회사 로고" style="width:52px;height:52px;object-fit:contain;">
-      <div>
-        <h2 id="authBrandName" style="font-size:21px;font-weight:800;letter-spacing:-0.02em;">밀리미터 일정표</h2>
-        <p id="authBrandSub" style="margin-top:4px;">계속하려면 다음 중 하나로 로그인하세요.</p>
-      </div>
+    <div class="login-brand">
+      <img src="jkplan-logo.svg" alt="" width="71" height="60">
+      <h2><b>JK</b> PLAN</h2>
     </div>
 
     <div class="social-login-group" id="socialQuickMenu">
@@ -160,7 +165,7 @@
   <div class="auth-card">
     <h3 id="brandEditTitle" style="margin:0 0 14px;font-size:17px;font-weight:800;">회사 로고·이름·설명 수정 (사장 전용)</h3>
     <div class="brand-logo-preview-row">
-      <img id="brandLogoPreview" src="ci-logo.png" alt="로고 미리보기">
+      <img id="brandLogoPreview" src="jkplan-icon-192.png" alt="로고 미리보기">
       <div style="display:flex;flex-direction:column;gap:6px;">
         <label class="brand-mini-btn" style="text-align:center;">
           로고 사진 선택
@@ -171,7 +176,7 @@
     </div>
     <div class="auth-field">
       <label for="brandNameInput">회사 이름</label>
-      <input id="brandNameInput" type="text" maxlength="40" placeholder="예: 밀리미터 일정표">
+      <input id="brandNameInput" type="text" maxlength="40" placeholder="예: JK PLAN">
     </div>
     <div class="auth-field">
       <label for="brandDescInput">설명</label>
@@ -420,11 +425,11 @@
   <header class="topbar">
     <div class="brand" id="topBrandArea">
       <div class="brand-logo-wrap">
-        <img id="topBrandLogo" src="ci-logo.png" alt="회사 로고">
+        <img id="topBrandLogo" src="jkplan-icon-192.png" alt="회사 로고">
         <span class="brand-plus-badge" aria-hidden="true">+</span>
       </div>
       <div>
-        <h1><span id="topBrandName">밀리미터 일정표</span></h1>
+        <h1><span id="topBrandName">JK PLAN</span></h1>
         <p id="topBrandDesc">전체 현장 · 공정 확인 · 일당 정산 시제품</p>
       </div>
     </div>
@@ -934,7 +939,7 @@
 
 <script src="app.js?v=20270101i1"></script>
 <script src="backup.js?v=20261230a15"></script>
-<script type="module" src="auth.js?v=20270101f1"></script>
+<script type="module" src="auth.js?v=20270101k1"></script>
 <script type="module" src="sheets-sync.js?v=20270101f1"></script>
 <script>
 /* 공용 모달 배경 스크롤 잠금 (초대·화면 테마·회원 관리·공정 관리·개인정보 수정 창 5개 공통)

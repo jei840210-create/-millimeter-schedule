@@ -9,10 +9,13 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const DEFAULT_BRAND = {
-  name: '밀리미터 일정표',
+  name: 'JK PLAN',
   subtitle: '전체 현장 · 공정 확인 · 일당 정산 시제품',
-  logoDataUrl: 'ci-logo.png'
+  logoDataUrl: 'jkplan-icon-192.png'
 };
+// 예전 기본값이 서버에 저장돼 있으면 새 기본값으로 읽는다. 직접 바꾼 이름과 로고는 그대로 둔다.
+const OLD_DEFAULT_NAME = '밀리미터 일정표';
+const OLD_DEFAULT_LOGO = 'ci-logo.png';
 
 const BUILTIN_TRADES = [
   { name: '철거', color: '#8B5E3C' },
@@ -126,8 +129,6 @@ export function initAdmin({ db, selectedSignupTrades }) {
   const topBrandLogo = document.getElementById('topBrandLogo');
   const topBrandName = document.getElementById('topBrandName');
   const topBrandDesc = document.getElementById('topBrandDesc');
-  const authBrandLogo = document.getElementById('authBrandLogo');
-  const authBrandName = document.getElementById('authBrandName');
   const brandSheet = document.getElementById('brandEditSheet');
   const brandLogoPreview = document.getElementById('brandLogoPreview');
   const brandLogoFile = document.getElementById('brandLogoFile');
@@ -326,15 +327,13 @@ export function initAdmin({ db, selectedSignupTrades }) {
   }
 
   function applyBrand(b) {
-    const name = (b && b.name) ? b.name : DEFAULT_BRAND.name;
+    const name = (b && b.name && b.name !== OLD_DEFAULT_NAME) ? b.name : DEFAULT_BRAND.name;
     const subtitle = (b && b.subtitle) ? b.subtitle : DEFAULT_BRAND.subtitle;
-    const logo = (b && b.logoDataUrl) ? b.logoDataUrl : DEFAULT_BRAND.logoDataUrl;
+    const logo = (b && b.logoDataUrl && b.logoDataUrl !== OLD_DEFAULT_LOGO) ? b.logoDataUrl : DEFAULT_BRAND.logoDataUrl;
     currentBrand = { name, subtitle, logoDataUrl: logo };
     if (topBrandName) topBrandName.textContent = name;
     if (topBrandDesc) topBrandDesc.textContent = subtitle;
     if (topBrandLogo) topBrandLogo.src = logo;
-    if (authBrandName) authBrandName.textContent = name;
-    if (authBrandLogo) authBrandLogo.src = logo;
     document.title = name;
   }
 
