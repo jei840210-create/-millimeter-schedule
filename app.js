@@ -1262,7 +1262,11 @@
     return Number(site.year) || 2026;
   }
 
-  function renderLedger(sites) {
+  function renderLedger(allSites) {
+    // 매출은 계약된 현장만 센다. '계약 전' 현장은 합계·건수·목록에서 모두 뺀다.
+    const isPre = s => s.status === 'pre' || s.status === 'plan';
+    const sites = allSites.filter(s => !isPre(s));
+    const preCount = allSites.filter(s => isPre(s) && (ledgerYear === 'all' || String(getSiteStartYear(s)) === ledgerYear)).length;
     const withYear = sites.map(s => ({ site: s, sy: getSiteStartYear(s) }));
     const _lNow = new Date();
     const _lCurY = _lNow.getFullYear();
@@ -1298,7 +1302,7 @@
         <div class="stat-tile"><div class="k">매출 합계 (부가세 포함)</div><div class="v">${won(sumContract)}</div></div>
         <div class="stat-tile"><div class="k">공사 건수</div><div class="v">${filtered.length}건</div></div>
       </div>
-      <p class="note-box">공사 시작일 기준으로 해당 연도 매출에 잡힙니다.</p>
+      <p class="note-box">공사 시작일 기준으로 해당 연도 매출에 잡힙니다.${preCount ? ` 계약 전 현장 ${preCount}곳은 넣지 않았어요.` : ''}</p>
     `;
     wrap.appendChild(sumCard);
 
@@ -1340,13 +1344,15 @@
     const listEl = siteCard.querySelector('#ledgerSiteList');
     const pagerEl = siteCard.querySelector('#ledgerPager');
     function buildLedgerRow({ site: s, sy }) {
+      // '계약 전'으로 등록한 현장은 계약한 뒤에도 입금 단계에 그 문구가 남아 있어, 지금 상태로 바꿔 보여 준다.
+      const stage = s.paidStage === '계약 전' ? (SITE_STATUS_LABEL[s.status] || '확인 중') : (s.paidStage || '확인 중');
       const row = document.createElement('div');
       row.className = 'row-line';
       row.style.cursor = 'pointer';
       row.innerHTML = `
         <div>
           <div class="name">${esc(s.name)}</div>
-          <div class="sub">${sy}년 · ${esc(s.period || '일정 미정')} · <span class="${(s.status==='pre'||s.status==='plan')?'pre-count':''}">${esc(s.paidStage || '확인 중')}</span></div>
+          <div class="sub">${sy}년 · ${esc(s.period || '일정 미정')} · <span>${esc(stage)}</span></div>
         </div>
         <div class="amt">${won(s.totalAmount)}</div>
       `;
