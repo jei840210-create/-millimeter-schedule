@@ -3872,13 +3872,6 @@
     overscroll-behavior: contain;
     padding-right: 2px;
   }
-  @keyframes claimsSheetIn {
-    from { opacity: 0; transform: scale(0.94); }
-    to { opacity: 1; transform: scale(1); }
-  }
-  #claimsSheet.open .sheet {
-    animation: claimsSheetIn 180ms cubic-bezier(.2, .8, .2, 1);
-  }
 
   /* 지급 상태 필터 4개(전체 · 완료 · 대기 N · ⋯): 가로 전체 폭을 넓게 쓰며 간격 넓게, 글씨 조금 크게 */
   #claimsSheet .claim-filter-bar {
@@ -5210,3 +5203,16 @@
 /* 구글 시트 연동: 차이 보기 결과 */
 .sheets-sync-diff { margin-top: 10px; padding: 12px; border: 1px solid var(--line, #ddd); border-radius: 12px; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sheets-sync-diff[hidden] { display: none; }
+
+/* ===== 창 여는 애니메이션 (모든 창 공통) =====
+   role="dialog" aria-modal="true" 인 창에 .open 이 붙는 순간 한 번 재생된다.
+   새 창을 만들 때도 같은 속성을 쓰면 자동으로 적용된다.
+   끝난 뒤 transform 이 남지 않도록 시작(from) 상태만 적는다. */
+@keyframes mmBackdropIn { from { opacity: 0; } }
+@keyframes mmWindowIn { from { transform: translateY(36px) scale(.95); } }
+[role="dialog"][aria-modal="true"].open { animation: mmBackdropIn 200ms ease-out; }
+[role="dialog"][aria-modal="true"].open > * { animation: mmWindowIn 300ms cubic-bezier(.2, .8, .2, 1); }
+/* 기기에서 '애니메이션 줄이기'를 켠 경우: 움직임 없이 서서히 나타나기만 한다 */
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"][aria-modal="true"].open > * { animation: none; }
+}
