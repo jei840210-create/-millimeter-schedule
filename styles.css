@@ -46,7 +46,7 @@
   body {
     background: var(--ground);
     color: var(--text);
-    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     word-break: keep-all;
     overflow-wrap: break-word;
@@ -1093,9 +1093,9 @@
     position: absolute;
     top: 10px;
     height: 42px;
-    border-radius: 4px;
+    border-radius: 2px;
     border: 0;
-    padding: 0 4px;
+    padding: 0 2px;
     color: #FFFFFF;
     font: inherit;
     font-size: 12px;
@@ -5216,3 +5216,45 @@
 @media (prefers-reduced-motion: reduce) {
   [role="dialog"][aria-modal="true"].open > * { animation: none; }
 }
+
+  /* 공정표에서 직원·비고 칸을 누르면 뜨는 창: 그날의 칸별 전체 글씨 */
+  .memo-day-date {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--quiet);
+  }
+  .memo-day-slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--t-line);
+  }
+  .memo-day-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .memo-day-slot.is-empty .memo-day-text {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--quiet);
+  }
+  .memo-day-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--quiet);
+  }
+  .btn.memo-day-edit {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 40px;
+    padding: 0 16px;
+  }
