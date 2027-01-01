@@ -19,7 +19,7 @@ import {
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20261230a9";
+import { initAdmin } from "./admin.js?v=20270101e1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -404,7 +404,7 @@ function watchPendingLink(user) {
       const newRole = nextRole || currentUserRole;
       currentUserRole = newRole;
       currentRoleLabel = ROLE_LABEL[newRole] || '';
-      admin.setSession(user, newRole);
+      admin.setSession(user, newRole, nextOwnerId);
       syncRoleUi(newRole, false);
       startWorkspaceSync(nextOwnerId);
       renderAccountText(d.name || user.displayName || user.email, currentRoleLabel || '회원');
@@ -734,6 +734,9 @@ loginForm.addEventListener('submit', async (e) => {
   }
 });
 
+// 이메일 가입 중에는 회원 정보 저장이 끝난 뒤에 로그인 처리를 이어 간다.
+// 먼저 이어 가면 서버가 아직 권한을 몰라 회사 일정표 요청을 거절하고, 앱을 다시 열 때까지 비어 보인다.
+let signupSaving = null;
 signupForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearAuthMsg();
@@ -758,6 +761,8 @@ signupForm.addEventListener('submit', async (e) => {
   }
   const btn = document.getElementById('signupSubmitBtn');
   btn.disabled = true;
+  let signupDone = () => {};
+  signupSaving = new Promise((resolve) => { signupDone = resolve; });
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pw);
     try { await updateProfile(cred.user, { displayName: name }); } catch (_) {}
@@ -775,12 +780,14 @@ signupForm.addEventListener('submit', async (e) => {
         email,
         createdAt: serverTimestamp()
       });
-    } catch (_) {}
-    sessionStorage.removeItem(INVITE_KEY);
-    pendingInvite = null;
+      sessionStorage.removeItem(INVITE_KEY);
+      pendingInvite = null;
+    } catch (_) {} // 저장에 실패하면 가입 정보 창이 다시 뜨므로 초대 정보는 남겨 둔다.
   } catch (err) {
     showAuthMsg(krError(err), 'err');
   } finally {
+    signupSaving = null;
+    signupDone();
     btn.disabled = false;
   }
 });
@@ -1012,6 +1019,7 @@ onAuthStateChanged(auth, async (user) => {
   let profileLoadFailed = false;
   currentUser = user;
   currentUserEmail = user.email || '';
+  if (signupSaving) await signupSaving;
   try {
     const snap = await getDoc(doc(db, 'users', user.uid));
     if (snap.exists()) {
@@ -1062,7 +1070,7 @@ onAuthStateChanged(auth, async (user) => {
     } catch (_) {}
   }
   const linkPending = role !== 'owner' && !ownerId;
-  admin.setSession(user, role);
+  admin.setSession(user, role, ownerId);
   startWorkspaceSync(ownerId);
   syncRoleUi(role, linkPending);
   if (linkPending) watchPendingLink(user);
