@@ -112,6 +112,9 @@ export function initAdmin({ db, selectedSignupTrades }) {
   let currentBrand = { ...DEFAULT_BRAND };
   let currentUserRole = null;
   let currentUser = null;
+  // 지금 보고 있는 회사 일정표의 주인 uid. 두 번째 관리자는 자기 uid와 다르므로,
+  // 초대·연결·복구는 항상 이 값으로 해야 같은 일정표에 연결된다.
+  let companyId = null;
   let pendingLogoDataUrl = null;
   let unsubBrand = null;
   let unsubStaffRoster = null;
@@ -514,7 +517,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
   }
 
   async function generateInvite(team) {
-    if (currentUserRole !== 'owner' || !currentUser) {
+    if (currentUserRole !== 'owner' || !currentUser || !companyId) {
       setInviteMsg('관리자 계정만 초대 링크를 만들 수 있어요.', 'err');
       return;
     }
@@ -526,7 +529,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
     const code = makeInviteCode();
     try {
       await setDoc(doc(db, 'invites', code), {
-        ownerId: currentUser.uid,
+        ownerId: companyId,
         team: isWorker ? 'worker' : 'staff',
         active: true,
         createdAt: serverTimestamp()
@@ -713,7 +716,11 @@ export function initAdmin({ db, selectedSignupTrades }) {
         const isMe = m.uid === currentUser.uid;
         const roleTxt = m.disabled ? '탈퇴/차단' : ({ owner: '관리자', staff: '직원', worker: '시공팀' }[m.role] || '미지정');
         // 아직 대표님(관리자) 계정에 연결되지 않은 활동 중 회원(ownerId 없음)
-        const isPendingLink = !m.disabled && m.role !== 'owner' && !m.ownerId;
+        // 예전에 두 번째 관리자가 초대·연결해, 회사가 아니라 그 관리자 개인에게 붙은 회원도 다시 연결할 수 있게 한다.
+        const isMisLinked = !m.disabled && m.role !== 'owner' && !!m.ownerId && m.ownerId !== companyId
+          && rows.some(x => x.uid === m.ownerId && x.ownerId === companyId);
+        const isPendingLink = !m.disabled && m.role !== 'owner' && (!m.ownerId || isMisLinked);
+        const isOtherCompanyOwner = !m.disabled && m.role === 'owner' && (m.ownerId || m.uid) !== companyId;
 
         const top = document.createElement('div');
         top.className = 'member-card-top';
@@ -740,8 +747,15 @@ export function initAdmin({ db, selectedSignupTrades }) {
         if (isPendingLink) {
           const pendingNote = document.createElement('div');
           pendingNote.className = 'member-pending-note';
-          pendingNote.textContent = '연결 대기 중 — 아직 대표님 계정에 연결되지 않아 공정표가 보이지 않아요. 연결을 누르면 바로 연결됩니다.';
+          pendingNote.textContent = isMisLinked
+            ? '회사 일정표가 아닌 곳에 연결돼 있어 공정표가 보이지 않아요. 연결을 누른 뒤 이 회원이 앱을 다시 열면 보입니다.'
+            : '연결 대기 중 — 아직 대표님 계정에 연결되지 않아 공정표가 보이지 않아요. 연결을 누르면 바로 연결됩니다.';
           card.appendChild(pendingNote);
+        } else if (isOtherCompanyOwner) {
+          const ownerNote = document.createElement('div');
+          ownerNote.className = 'member-pending-note';
+          ownerNote.textContent = '이 관리자는 나와 다른 일정표를 보고 있어요.';
+          card.appendChild(ownerNote);
         }
 
         if (!isMe) {
@@ -758,7 +772,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
               connectBtn.addEventListener('click', async () => {
                 connectBtn.disabled = true;
                 try {
-                  await updateDoc(doc(db, 'users', m.uid), { ownerId: currentUser.uid });
+                  await updateDoc(doc(db, 'users', m.uid), { ownerId: companyId });
                   // loadMembers()가 안내 문구를 지우므로, 목록을 새로 그린 뒤에 성공 안내를 남긴다.
                   loadMembers();
                   setMemberMsg(`${m.name || '회원'}님을 연결했어요. 이제 이 회원에게 회사 공정표가 보여요.`, 'ok');
@@ -781,7 +795,12 @@ export function initAdmin({ db, selectedSignupTrades }) {
             sel.addEventListener('change', async () => {
               const nextRole = sel.value;
               try {
-                await updateDoc(doc(db, 'users', m.uid), { role: nextRole });
+                const patch = { role: nextRole };
+                // 아직 연결 안 된 회원을 관리자로 바꾸면 빈 일정표가 따로 생기므로, 내 회사에 함께 연결한다.
+                if (nextRole === 'owner' && !m.ownerId && m.role !== 'owner') patch.ownerId = companyId;
+                await updateDoc(doc(db, 'users', m.uid), patch);
+                m.role = nextRole;
+                if (patch.ownerId) m.ownerId = patch.ownerId;
                 badge.className = 'member-badge role-' + nextRole;
                 badge.textContent = { owner: '관리자', staff: '직원', worker: '시공팀' }[nextRole] || nextRole;
                 setMemberMsg(`${m.name || '회원'}님 권한을 변경했어요.`, 'ok');
@@ -819,7 +838,7 @@ export function initAdmin({ db, selectedSignupTrades }) {
             restoreBtn.textContent = '다시 허용(복구)';
             restoreBtn.addEventListener('click', async () => {
               try {
-                await updateDoc(doc(db, 'users', m.uid), { disabled: false, ownerId: currentUser.uid });
+                await updateDoc(doc(db, 'users', m.uid), { disabled: false, ownerId: companyId });
                 setMemberMsg(`${m.name || '회원'}님을 다시 허용했어요.`, 'ok');
                 loadMembers();
               } catch (_) {
@@ -883,8 +902,9 @@ export function initAdmin({ db, selectedSignupTrades }) {
     getStaffRoster: () => (staffRosterSorted.length ? staffRosterForStorage(staffRosterSorted) : readStaffRosterCache()),
     refreshStaffRoster,
     updateStaffPosition,
-    setSession(user, role) {
+    setSession(user, role, ownerId) {
       currentUser = user || null;
+      companyId = user ? (ownerId || (role === 'owner' ? user.uid : null)) : null;
       currentUserRole = role || null;
       if (unsubBrand) { try { unsubBrand(); } catch (_) {} unsubBrand = null; }
       stopStaffRosterWatch();
