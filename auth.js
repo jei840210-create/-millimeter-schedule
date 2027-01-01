@@ -15,11 +15,12 @@ import {
   doc,
   setDoc,
   getDoc,
+  collection,
   onSnapshot,
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20270101e1";
+import { initAdmin } from "./admin.js?v=20270101f1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -109,6 +110,7 @@ function loadDirtyKeys(ownerId) {
 }
 function markDirty(k, before) {
   if (!activeWorkspaceOwnerId || !isSyncKey(k)) return;
+  if (localStorage.getItem(LOCAL_OWNER_KEY) !== activeWorkspaceOwnerId) return; // 다른 탭에서 로그아웃함
   if (!dirtyKeys.has(k)) {
     if (localStorage.getItem(k) === before) return;
     dirtyKeys.set(k, before);
@@ -191,6 +193,8 @@ function notifyWorkspaceChanged() {
 // 삭제한 키는 null(tombstone)로 남겨 merge:true에서도 옛 값이 되살아나지 않게 한다.
 async function pushDirtyKeys() {
   const ownerId = activeWorkspaceOwnerId;
+  // 다른 탭에서 로그아웃해 기기 자료가 지워진 상태다. 빈 값을 '삭제'로 올리면 안 된다.
+  if (localStorage.getItem(LOCAL_OWNER_KEY) !== ownerId) { dirtyKeys = new Map(); return; }
   const sent = Array.from(dirtyKeys, ([k, base]) => ({ k, base, mine: localStorage.getItem(k) }));
   const ref = doc(db, 'workspaces', ownerId, 'data', 'main');
   let written = {};
@@ -247,7 +251,10 @@ const LOGOUT_FLUSH_TIMEOUT_MS = 2500;
 async function flushBeforeLogout() {
   try {
     await Promise.race([
-      Promise.resolve().then(() => flushWorkspacePush()).catch(() => false),
+      Promise.all([
+        flushWorkspacePush().catch(() => false),
+        saveSheetBase().catch(() => false)
+      ]),
       new Promise(resolve => setTimeout(() => resolve(false), LOGOUT_FLUSH_TIMEOUT_MS))
     ]);
   } catch (_) {}
@@ -272,18 +279,101 @@ localStorage.removeItem = function(k) {
   markDirty(k, before);
 };
 
+// ── 로그아웃·계정 전환 때 기기의 회사 자료 비우기 ──
+// 이 기기에 있는 자료가 어느 회사 것인지 적어 두고, 로그아웃하거나 다른 회사로 로그인하면 지운다.
+// 아직 서버에 올리지 못한 수정만 회사별로 따로 보관했다가, 같은 회사로 다시 로그인하면 이어서 올린다.
+const LOCAL_OWNER_KEY = 'mm_local_owner';
+const PENDING_PREFIX = 'mm_sync_pending:';
+const SHEET_META_KEY = 'mm_sheets_sync_meta'; // sheets-sync.js의 META_KEY와 같아야 한다.
+const SHEET_BASE_PREFIX = 'mm_sheets_base:';
+function readJsonKey(k) {
+  try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; }
+}
+function clearLocalWorkspace(owner) {
+  const entries = Array.from(loadDirtyKeys(owner), ([k, base]) => [k, base, localStorage.getItem(k)]);
+  if (entries.length) {
+    const kept = readJsonKey(PENDING_PREFIX + owner);
+    if (Array.isArray(kept)) entries.push(...kept.filter(([k]) => !entries.some(e => e[0] === k)));
+    // 보관에 실패하면(저장 공간 부족 등) 수정을 잃지 않도록 지우지 않는다.
+    try { origSetItem(PENDING_PREFIX + owner, JSON.stringify(entries)); } catch (_) { return; }
+  }
+  // 이 표시를 맨 먼저 지워야, 열려 있는 다른 탭이 지워진 자료를 다시 쓰거나 삭제로 올리지 않는다.
+  origRemoveItem(LOCAL_OWNER_KEY);
+  Object.keys(readWorkspaceSnapshot()).forEach(k => origRemoveItem(k));
+  origRemoveItem(DIRTY_KEY);
+  // 구글 시트와 마지막으로 맞춘 기준은 서버에 보관된 것이 확인됐을 때만 지운다(saveSheetBase).
+  const meta = readJsonKey(SHEET_META_KEY);
+  const base = readJsonKey(SHEET_BASE_PREFIX + owner);
+  if (meta && base && meta.ownerId === owner && meta.savedAt === base.savedAt) origRemoveItem(SHEET_META_KEY);
+  notifyWorkspaceChanged();
+}
+function restorePendingEdits(ownerId) {
+  const entries = readJsonKey(PENDING_PREFIX + ownerId);
+  if (!Array.isArray(entries)) return;
+  try {
+    entries.forEach(([k, base, mine]) => {
+      if (!isSyncKey(k) || dirtyKeys.has(k)) return;
+      if (mine === null) origRemoveItem(k); else origSetItem(k, mine);
+      dirtyKeys.set(k, base);
+    });
+    origSetItem(DIRTY_KEY, JSON.stringify({ ownerId, keys: Array.from(dirtyKeys) }));
+    origRemoveItem(PENDING_PREFIX + ownerId);
+  } catch (_) {}
+  notifyWorkspaceChanged();
+}
+// 시트와 마지막으로 맞춘 기준이 없으면 다음 맞추기에서 시트 수정이 앱 내용으로 덮일 수 있다.
+// 그래서 로그아웃 전에 서버에 맡기고, 다시 로그인하면 되찾은 뒤에만 시트와 맞춘다.
+async function saveSheetBase() {
+  const ownerId = activeWorkspaceOwnerId;
+  const meta = readJsonKey(SHEET_META_KEY);
+  if (!ownerId || !meta || meta.ownerId !== ownerId) return;
+  const key = SHEET_BASE_PREFIX + ownerId;
+  const prev = readJsonKey(key);
+  const docId = (prev && prev.docId) || 'sheetbase_' + doc(collection(db, 'workspaces')).id;
+  await setDoc(doc(db, 'workspaces', ownerId, 'data', docId), { meta: JSON.stringify(meta), updatedAt: serverTimestamp() });
+  origSetItem(key, JSON.stringify({ docId, savedAt: meta.savedAt }));
+}
+async function restoreSheetBase(ownerId) {
+  const saved = readJsonKey(SHEET_BASE_PREFIX + ownerId);
+  if (!saved || !saved.docId) return;
+  const ownMeta = () => { const m = readJsonKey(SHEET_META_KEY); return !!m && m.ownerId === ownerId; };
+  while (activeWorkspaceOwnerId === ownerId && !ownMeta()) {
+    try {
+      const snap = await getDoc(doc(db, 'workspaces', ownerId, 'data', saved.docId));
+      if (activeWorkspaceOwnerId !== ownerId) return;
+      const meta = snap.exists() && snap.data().meta;
+      if (meta && !ownMeta()) origSetItem(SHEET_META_KEY, meta);
+      return;
+    } catch (_) {
+      await new Promise(resolve => setTimeout(resolve, RETRY_MS));
+    }
+  }
+}
+
 function startWorkspaceSync(ownerId) {
   if (unsubWorkspace) { try { unsubWorkspace(); } catch (_) {} unsubWorkspace = null; }
   if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
+  const prevOwner = activeWorkspaceOwnerId;
   activeWorkspaceOwnerId = ownerId || null;
   window.MM_WORKSPACE_READY = null; // 서버 자료를 다 받은 뒤에만 구글 시트와 맞춘다.
+  const savedDirty = readJsonKey(DIRTY_KEY);
+  const localOwner = localStorage.getItem(LOCAL_OWNER_KEY) || (savedDirty && savedDirty.ownerId) || prevOwner;
+  if (localOwner && localOwner !== ownerId) clearLocalWorkspace(localOwner);
   dirtyKeys = ownerId ? loadDirtyKeys(ownerId) : new Map();
   if (!ownerId) return;
+  try { origSetItem(LOCAL_OWNER_KEY, ownerId); } catch (_) {}
+  restorePendingEdits(ownerId);
+  const sheetBaseReady = restoreSheetBase(ownerId).catch(() => {});
+  const markReady = () => sheetBaseReady.then(() => {
+    if (activeWorkspaceOwnerId === ownerId) window.MM_WORKSPACE_READY = ownerId;
+  });
   if (dirtyKeys.size) scheduleWorkspacePush();
   const ref = doc(db, 'workspaces', ownerId, 'data', 'main');
   let initialSynced = false;
   unsubWorkspace = onSnapshot(ref, async (snap) => {
     if (!snap.exists()) {
+      // 연결이 끊겨 아직 못 읽은 것일 뿐, 서버에 자료가 없는 것이 아니다.
+      if (snap.metadata.fromCache) return;
       if (!initialSynced) {
         initialSynced = true;
         const localData = readWorkspaceSnapshot();
@@ -291,7 +381,7 @@ function startWorkspaceSync(ownerId) {
           try { await setDoc(ref, { kv: localData, updatedAt: serverTimestamp() }, { merge: true }); } catch (err) { notifySyncError(err); }
         }
       }
-      if (activeWorkspaceOwnerId === ownerId) window.MM_WORKSPACE_READY = ownerId;
+      markReady();
       return;
     }
     initialSynced = true;
@@ -311,7 +401,7 @@ function startWorkspaceSync(ownerId) {
         changed = true;
       }
     });
-    window.MM_WORKSPACE_READY = ownerId;
+    markReady();
     if (changed) notifyWorkspaceChanged();
   }, () => {});
 }
@@ -813,6 +903,11 @@ logoutBtn.addEventListener('click', async () => {
   // 직전 0.5초 안에 바꾼 내용이 서버에 올라가기 전에 로그아웃되면 사라질 수 있어 먼저 마저 올린다.
   logoutBtn.disabled = true;
   try { await flushBeforeLogout(); } catch (_) {}
+  const unsaved = dirtyKeys.size > 0;
+  if (unsaved && !window.confirm('아직 서버에 저장하지 못한 수정이 있어요.\n\n지금 로그아웃하면 그 수정만 이 기기에 보관하고, 이 기기에서 같은 계정으로 다시 로그인하면 이어서 저장해요. 로그아웃할까요?')) {
+    logoutBtn.disabled = false;
+    return;
+  }
   try { await signOut(auth); } catch (_) {}
   logoutBtn.disabled = false;
 });
@@ -998,8 +1093,9 @@ onAuthStateChanged(auth, async (user) => {
     currentUserEmail = '';
     selectedProfileTrades.clear();
     forceCloseProfileSheet();
-    startWorkspaceSync(null);
+    // 명단 감시를 먼저 멈춰야, 비운 뒤에 직원 명단이 다시 저장되지 않는다.
     admin.setSession(null, null);
+    startWorkspaceSync(null);
     stopPendingLinkWatch();
     syncRoleUi('', false);
     if (typeof window.MM_CLOSE_ALL_MODALS === 'function') window.MM_CLOSE_ALL_MODALS();

@@ -911,6 +911,10 @@ export function initAdmin({ db, selectedSignupTrades }) {
       document.body.classList.toggle('is-owner-mode', role === 'owner');
       document.body.classList.toggle('is-staff-mode', role === 'staff');
       if (!user) {
+        // 다음에 로그인하는 계정에 이전 회사의 직원·회원 명단이 남지 않게 한다.
+        staffRosterRows = [];
+        staffRosterSorted = [];
+        if (memberMgrList) memberMgrList.innerHTML = '';
         if (topBrandArea) topBrandArea.classList.remove('is-owner');
         if (brandSheet) brandSheet.classList.remove('open');
         // 로그아웃 시 초대·화면 테마·회원 관리·공정 관리 창 4개를 모두 닫고 배경 잠금 해제
