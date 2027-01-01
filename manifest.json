@@ -1,16 +1,13 @@
 {
-  "name": "밀리미터 일정표",
-  "short_name": "밀리미터",
+  "name": "JK PLAN",
+  "short_name": "JK PLAN",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#111214",
   "theme_color": "#111214",
   "icons": [
-    {
-      "src": "ci-logo.png",
-      "sizes": "227x227",
-      "type": "image/png",
-      "purpose": "any"
-    }
+    { "src": "jkplan-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "jkplan-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "jkplan-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

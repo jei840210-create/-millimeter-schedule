@@ -20,7 +20,7 @@ import {
   runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { initAdmin } from "./admin.js?v=20270101f1";
+import { initAdmin } from "./admin.js?v=20270101k1";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAXwdUB3JEMRZuO1l3xuN2xJN_Nvic48JY",
@@ -413,6 +413,10 @@ const admin = initAdmin({ db, selectedSignupTrades });
 
 const appMainWrap = document.getElementById('appMainWrap');
 const gate = document.getElementById('authGate');
+// 로그인 확인이 끝나지 않은 동안 감춰 둔 로그인 창을 보여 준다 (index.html 첫 스크립트와 짝).
+function revealGate() {
+  document.documentElement.classList.remove('auth-resuming');
+}
 const tabLogin = document.getElementById('authTabLogin');
 const tabSignup = document.getElementById('authTabSignup');
 const loginForm = document.getElementById('authLoginForm');
@@ -1086,6 +1090,8 @@ onAuthStateChanged(auth, async (user) => {
   window.MM_AUTH_ACTIVE = !!user;
   try { window.dispatchEvent(new Event('storage')); } catch (_) {}
   if (!user) {
+    try { localStorage.removeItem('mm_signed_in'); } catch (_) {}
+    revealGate();
     currentUser = null;
     currentUserProfile = null;
     currentUserRole = '';
@@ -1134,6 +1140,7 @@ onAuthStateChanged(auth, async (user) => {
   } catch (_) { profileLoadFailed = true; }
   // 회원 정보를 못 읽은 것과 가입 정보가 없는 것은 다르다. 기존 회원에게 가입 창을 띄우지 않는다.
   if (profileLoadFailed && !hasProfile) {
+    revealGate();
     showAuthMsg('회원 정보를 불러오지 못했어요. 인터넷 연결을 확인하고 화면을 새로고침해 주세요.', 'err');
     return;
   }
@@ -1141,6 +1148,7 @@ onAuthStateChanged(auth, async (user) => {
   currentRoleLabel = roleLabel;
   syncRoleUi(role, false);
   if (!hasProfile && socialProfileSheet) {
+    revealGate();
     pendingSocialUser = user;
     spName.value = user.displayName || '';
     if (pendingInvite) {
@@ -1175,6 +1183,8 @@ onAuthStateChanged(auth, async (user) => {
   accountBar.style.display = 'flex';
   if (appMainWrap) appMainWrap.style.display = '';
   gate.style.display = 'none';
+  revealGate();
+  try { localStorage.setItem('mm_signed_in', '1'); } catch (_) {}
   if (typeof window.MM_SCROLL_GANTT_TODAY === 'function') {
     requestAnimationFrame(() => window.MM_SCROLL_GANTT_TODAY());
   }

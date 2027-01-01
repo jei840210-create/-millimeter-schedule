@@ -2568,7 +2568,9 @@
     --t-soft-btn-2: #2C2C2E;
   }
 
-  :root[data-theme="white"] {
+  /* 로그인 창은 화면 테마와 상관없이 늘 화이트 */
+  :root[data-theme="white"],
+  html:not(.auth-resuming) #authGate {
     color-scheme: light;
     --ground: #F2F2F7;
     --surface: #FFFFFF;
@@ -5270,3 +5272,27 @@
     min-height: 40px;
     padding: 0 16px;
   }
+
+  /* ===== 로그인 창 (JK PLAN) ===== */
+  #authGate { color: var(--text); }
+  html:not(.auth-resuming) #authGate { background: #F2F2F7; }
+  html.auth-resuming #authGate .auth-card { visibility: hidden; }
+  .login-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin: 12px 0 24px;
+  }
+  .login-brand img { display: block; }
+  .login-brand h2 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 300;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    color: #111111;
+  }
+  .login-brand h2 b { font-weight: 800; }
+  /* 가입 창처럼 길 때 위쪽(로고)이 잘리지 않고 끝까지 스크롤되게 */
+  #authGate .auth-card { margin: auto; }
