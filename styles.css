@@ -46,7 +46,7 @@
   body {
     background: var(--ground);
     color: var(--text);
-    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     word-break: keep-all;
     overflow-wrap: break-word;
@@ -822,8 +822,8 @@
     min-width: 0;
   }
   .gantt-left {
-    flex: 0 0 72px;
-    width: 72px;
+    flex: 0 0 58px;
+    width: 58px;
     background: var(--fill);
     display: flex;
     flex-direction: column;
@@ -853,10 +853,10 @@
     background: var(--fill);
   }
   .gantt-left-head {
-    flex: 0 0 72px;
-    width: 72px;
+    flex: 0 0 58px;
+    width: 58px;
     height: 62px;
-    padding: 0 8px;
+    padding: 0 5px;
     display: flex;
     align-items: center;
     position: relative;
@@ -868,7 +868,7 @@
   }
   .gantt-left-row {
     height: 62px;
-    padding: 2px 4px 2px 6px;
+    padding: 2px 2px 2px 5px;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -1017,10 +1017,11 @@
     overflow-wrap: anywhere;
   }
   .gantt-left-row .gp {
-    font-size: 10px;
+    font-size: 9px;
+    font-variant-numeric: proportional-nums;
     color: var(--quiet);
     white-space: nowrap;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.04em;
   }
   .gantt-scroll {
     flex: 1;
@@ -1093,13 +1094,13 @@
     position: absolute;
     top: 10px;
     height: 42px;
-    border-radius: 4px;
+    border-radius: 2px;
     border: 0;
-    padding: 0 4px;
+    padding: 0 2px;
     color: #FFFFFF;
     font: inherit;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 500;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1116,13 +1117,13 @@
     text-overflow: clip;
     white-space: nowrap;
   }
-  /* 이름 옆(직원·비고) 막대의 기본 모양: '글씨만' — 색 막대 없이 글씨만 (매트 블랙·화이트 모두 var(--text) 색) */
+  /* 이름 옆(직원·비고) 막대의 기본 모양: '글씨만' — 색 없이 얇은 테두리와 글씨만 (매트 블랙·화이트 모두 var(--text) 색) */
   .gantt-seg.is-text-only {
     background: transparent !important;
     color: var(--text) !important;
     box-shadow: none !important;
-    border: 0 !important;
-    font-weight: 600;
+    border: 1px solid rgb(127 127 127 / .5) !important;
+    font-weight: 500;
   }
   .gantt-seg.is-text-only.is-clipped {
     display: block;
@@ -5216,3 +5217,56 @@
 @media (prefers-reduced-motion: reduce) {
   [role="dialog"][aria-modal="true"].open > * { animation: none; }
 }
+
+  /* 공정표에서 직원·비고 칸을 누르면 뜨는 창: 그날의 칸별 전체 글씨 */
+  .gantt-memo-more {
+    position: absolute;
+    pointer-events: none;
+    background: radial-gradient(circle, var(--t-text) 1px, transparent 1.4px) center / 5px 5px repeat-x;
+    background-size: 5px 5px;
+    clip-path: inset(0 calc(50% - 7.5px));
+  }
+  .memo-day-list {
+    max-height: 50vh;
+    overflow-y: auto;
+  }
+  .memo-day-date {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--quiet);
+  }
+  .memo-day-slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--t-line);
+  }
+  .memo-day-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .memo-day-slot.is-empty {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--quiet);
+  }
+  .memo-day-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--quiet);
+  }
+  .btn.memo-day-edit {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 40px;
+    padding: 0 16px;
+  }
