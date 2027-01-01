@@ -276,6 +276,7 @@ function startWorkspaceSync(ownerId) {
   if (unsubWorkspace) { try { unsubWorkspace(); } catch (_) {} unsubWorkspace = null; }
   if (syncPushTimer) { clearTimeout(syncPushTimer); syncPushTimer = null; }
   activeWorkspaceOwnerId = ownerId || null;
+  window.MM_WORKSPACE_READY = null; // 서버 자료를 다 받은 뒤에만 구글 시트와 맞춘다.
   dirtyKeys = ownerId ? loadDirtyKeys(ownerId) : new Map();
   if (!ownerId) return;
   if (dirtyKeys.size) scheduleWorkspacePush();
@@ -290,6 +291,7 @@ function startWorkspaceSync(ownerId) {
           try { await setDoc(ref, { kv: localData, updatedAt: serverTimestamp() }, { merge: true }); } catch (err) { notifySyncError(err); }
         }
       }
+      if (activeWorkspaceOwnerId === ownerId) window.MM_WORKSPACE_READY = ownerId;
       return;
     }
     initialSynced = true;
@@ -309,6 +311,7 @@ function startWorkspaceSync(ownerId) {
         changed = true;
       }
     });
+    window.MM_WORKSPACE_READY = ownerId;
     if (changed) notifyWorkspaceChanged();
   }, () => {});
 }

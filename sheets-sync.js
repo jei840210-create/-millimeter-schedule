@@ -16,7 +16,7 @@ import {
 
 const CFG_DOC_ID = 'sheetsSync';
 const META_KEY = 'mm_sheets_sync_meta';       // 이 기기에만 남는 마지막 동기화 기준(동기화 키 아님)
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = 90000;            // 막대 탭을 다시 그리는 데 시간이 걸릴 수 있다
 const AUTO_SYNC_MS = 60000;
 
 const SITE_HEAD = ['site_id', 'name', 'brand', 'year', 'status', 'manager', 'period', 'totalAmount', 'deposit', 'midPay', 'balance', 'paidStage', 'address', 'note', 'updated_at'];
@@ -64,6 +64,8 @@ const els = {
   pull: document.getElementById('sheetsSyncPullBtn'),
   push: document.getElementById('sheetsSyncPushBtn'),
   merge: document.getElementById('sheetsSyncMergeBtn'),
+  diff: document.getElementById('sheetsSyncDiffBtn'),
+  diffBox: document.getElementById('sheetsSyncDiff'),
   auto: document.getElementById('sheetsSyncAuto'),
   status: document.getElementById('sheetsSyncStatus'),
   last: document.getElementById('sheetsSyncLast')
@@ -110,7 +112,7 @@ function formatLocalTime(iso) {
 }
 function setBusy(on) {
   busy = !!on;
-  [els.save, els.ping, els.pull, els.push, els.merge].forEach(b => { if (b) b.disabled = busy; });
+  [els.save, els.ping, els.pull, els.push, els.merge, els.diff].forEach(b => { if (b) b.disabled = busy; });
 }
 
 // ── 설정 저장소(파이어베이스 · 관리자만) ─────────────────────
@@ -224,7 +226,7 @@ async function callApi(payload) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ token, ...payload })
       }),
-      new Promise((_, reject) => setTimeout(() => reject(new UserError('시트 서버 응답이 느려서 멈췄어요(25초). 잠시 뒤 다시 눌러 주세요.')), REQUEST_TIMEOUT_MS))
+      new Promise((_, reject) => setTimeout(() => reject(new UserError('시트 서버 응답이 느려서 멈췄어요(90초). 잠시 뒤 다시 눌러 주세요.')), REQUEST_TIMEOUT_MS))
     ]);
   } catch (err) {
     if (err instanceof UserError) throw err;
@@ -357,6 +359,37 @@ function normalizePull(data) {
   const staffMemos = (Array.isArray(data.staffMemos) ? data.staffMemos : []).map(normMemoRow)
     .filter(r => r.memo_id && localStorage.getItem('canceled:memo:' + r.memo_id) !== '1'); // 앱에서 지운 일정은 다시 들이지 않는다.
   return { sites, steps, staffMemos };
+}
+
+const isCanceledKey = id => localStorage.getItem('canceled:' + id) === '1';
+/** 앱에서 지웠는데 시트에 아직 남은 현장·일정 번호 */
+function pendingDeletes(raw) {
+  const ids = (rows, key) => (Array.isArray(rows) ? rows : []).map(o => String((o && o[key]) || '').trim()).filter(Boolean);
+  return {
+    sites: ids(raw.sites, 'site_id').filter(isCanceledKey),
+    memos: ids(raw.staffMemos, 'memo_id').filter(id => isCanceledKey('memo:' + id))
+  };
+}
+function dropCanceledSites(snap) {
+  return {
+    ...snap,
+    sites: snap.sites.filter(s => !isCanceledKey(s.site_id)),
+    steps: snap.steps.filter(s => !isCanceledKey(s.site_id))
+  };
+}
+/** 시트에서 지운 직원일정을 앱에서도 지운다. 그 뒤 앱에서 고친 일정은 남긴다. */
+function applySheetMemoDeletes(ids, meta) {
+  const gone = new Set((Array.isArray(ids) ? ids : []).map(String));
+  if (!gone.size) return 0;
+  const list = readJson('gantt_memos', []);
+  if (!Array.isArray(list)) return 0;
+  const keep = list.filter(m => {
+    if (!m || !gone.has(String(m.id))) return true;
+    const base = meta.memos[m.id];
+    return !!base && base.sig !== sigMemo(localMemoToRow(m, ''));
+  });
+  if (keep.length !== list.length) localStorage.setItem('gantt_memos', JSON.stringify(keep));
+  return list.length - keep.length;
 }
 
 // ── 앱 localStorage → 시트 행 ────────────────────────────────
@@ -505,14 +538,17 @@ function makeSnapshotSigs(sites, steps, memos) {
   memos.forEach(m => { memoSigs[m.memo_id] = { sig: sigMemo(m), updated_at: m.updated_at || '' }; });
   return { sites: siteSigs, memos: memoSigs };
 }
+function workspaceOwner() { return window.MM_WORKSPACE_READY || ''; }
 function readMeta() {
   const m = readJson(META_KEY, null);
   if (!m || typeof m !== 'object') return { sites: {}, memos: {} };
+  // 같은 기기에서 다른 회사 일정표로 로그인했으면 이전 기준을 쓰지 않는다.
+  if (m.ownerId && m.ownerId !== workspaceOwner()) return { sites: {}, memos: {} };
   return { sites: m.sites && typeof m.sites === 'object' ? m.sites : {}, memos: m.memos && typeof m.memos === 'object' ? m.memos : {} };
 }
 function writeMeta(snapshotSigs) {
   try {
-    localStorage.setItem(META_KEY, JSON.stringify({ savedAt: new Date().toISOString(), sites: snapshotSigs.sites || {}, memos: snapshotSigs.memos || {} }));
+    localStorage.setItem(META_KEY, JSON.stringify({ savedAt: new Date().toISOString(), ownerId: workspaceOwner(), sites: snapshotSigs.sites || {}, memos: snapshotSigs.memos || {} }));
   } catch (_) {}
 }
 
@@ -741,6 +777,69 @@ function applySnapshotToLocal(snap, opts) {
 }
 
 // ── 양방향 합치기 ─────────────────────────────────────────────
+const SITE_SIG_HEAD = SITE_HEAD.filter(h => h !== 'updated_at');
+/** 둘 중 늦은 시각. 기기 시계가 늦어도 시트가 '더 최신'이라며 거절하지 않게 한다. */
+function laterIso(a, b) { return (Date.parse(b) || 0) > (Date.parse(a) || 0) ? b : a; }
+/**
+ * 앱과 시트가 같은 현장을 둘 다 고쳤을 때, 마지막으로 맞춘 내용(baseSig)을 기준으로 합친다.
+ * 한쪽만 고친 칸·공정은 그대로 살리고, 같은 것을 둘 다 고쳤을 때만 앱 내용을 쓴다.
+ */
+function mergeBothSite(baseSig, lRow, lSteps, sRow, sSteps) {
+  let base;
+  try { base = JSON.parse(baseSig); } catch (_) { return null; }
+  if (!Array.isArray(base) || !Array.isArray(base[0]) || !Array.isArray(base[1])) return null;
+  const clash = [];
+  const row = { ...sRow };
+  SITE_SIG_HEAD.forEach((h, i) => {
+    const val = r => SITE_NUM.has(h) ? Number(r[h]) || 0 : String(r[h] || '');
+    if (val(lRow) === base[0][i]) return;
+    if (val(sRow) !== base[0][i] && val(sRow) !== val(lRow)) clash.push(SITE_LABEL[h] || h);
+    row[h] = lRow[h];
+  });
+  const minus = (list, other) => { // 여러 번 나오는 같은 공정은 개수까지 센다
+    const rest = other.slice();
+    return list.filter(x => { const i = rest.indexOf(x); if (i < 0) return true; rest.splice(i, 1); return false; });
+  };
+  const lSig = lSteps.map(sigStep), sSig = sSteps.map(sigStep);
+  const lDel = minus(base[1], lSig), sDel = minus(base[1], sSig);
+  const lAdd = minus(lSig, base[1]);
+  let sAdd = minus(sSig, base[1]);
+  // sig 순서: [공정, 작업자, 날짜, …]. 이름이 같은 것을 먼저, 없으면 같은 날·같은 작업자의 것을 고친 결과로 본다.
+  const revisedOf = (b, list) => {
+    const y = JSON.parse(b);
+    const by = test => list.findIndex(a => test(JSON.parse(a)));
+    const near = by(x => x[0] === y[0] && (x[1] === y[1] || x[2] === y[2]));
+    return near >= 0 ? near : by(x => x[1] === y[1] && x[2] === y[2]);
+  };
+  // 같은 공정을 양쪽에서 다르게 고친 경우: 앱 것을 남긴다.
+  const lAddLeft = lAdd.slice();
+  const bothDel = lDel.filter(x => sDel.indexOf(x) >= 0);
+  sAdd = minus(sAdd, lAdd); // 양쪽이 똑같이 고친 것은 한 번만
+  bothDel.forEach(b => {
+    const mine = revisedOf(b, lAddLeft);
+    const theirs = revisedOf(b, sAdd);
+    if (mine < 0 || theirs < 0) return;
+    clash.push('공정 ' + JSON.parse(b)[0]);
+    lAddLeft.splice(mine, 1);
+    sAdd.splice(theirs, 1);
+  });
+  const want = minus(base[1], [...lDel, ...minus(sDel, lDel)]).concat(sAdd, lAdd);
+  const pool = [...sSteps, ...lSteps];
+  const steps = want.map(sig => ({ ...pool.find(st => sigStep(st) === sig), site_name: row.name })).filter(st => st.trade !== undefined);
+  return { row, steps, clash };
+}
+function mergeBothMemo(baseSig, lRow, sRow) {
+  let base;
+  try { base = JSON.parse(baseSig); } catch (_) { return null; }
+  const row = { ...sRow };
+  let clash = false;
+  ['row_label', 'date', 'text'].forEach((h, i) => {
+    if (lRow[h] === base[i]) return;
+    if (sRow[h] !== base[i] && sRow[h] !== lRow[h]) clash = true;
+    row[h] = lRow[h];
+  });
+  return { row, clash };
+}
 function mergeSnapshots(sheet, local, meta, nowIso) {
   const now = nowIso || new Date().toISOString();
   const sheetSites = new Map(sheet.sites.map(s => [s.site_id, s]));
@@ -755,6 +854,7 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
   const outSteps = [];
   const sheetWinnerIds = new Set();
   const localWinnerIds = new Set();
+  const bothIds = new Set();
   const conflicts = [];
   let fromSheet = 0, fromLocal = 0, same = 0;
 
@@ -766,6 +866,7 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
     const b = meta.sites[id] || null;
 
     let winner = '';
+    let both = null;
     if (lRow && !sRow) {
       winner = 'local';
     } else if (!lRow && sRow) {
@@ -783,6 +884,11 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
           winner = 'local';
         } else if (!localChanged && sheetChanged) {
           winner = 'sheet';
+        } else if (bSig && (both = mergeBothSite(bSig, lRow, lSteps, sRow, sSteps))) {
+          winner = 'both';
+          if (both.clash.length) {
+            conflicts.push({ type: 'site', id, name: `${both.row.name}(${both.clash.join('·')})`, chosen: '앱', localAt: lRow.updated_at || '', sheetAt: sRow.updated_at || '' });
+          }
         } else {
           const lt = Date.parse(lRow.updated_at) || 0;
           const st = Date.parse(sRow.updated_at) || 0;
@@ -796,8 +902,15 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
         }
       }
     }
-    if (winner === 'local') {
-      const upd = lRow.updated_at || now;
+    if (winner === 'both') {
+      const upd = laterIso(now, sRow.updated_at);
+      outSites.push({ ...both.row, updated_at: upd });
+      both.steps.forEach(st => outSteps.push({ ...st, updated_at: upd }));
+      sheetWinnerIds.add(id);
+      localWinnerIds.add(id);
+      bothIds.add(id);
+    } else if (winner === 'local') {
+      const upd = laterIso(lRow.updated_at || now, sRow && sRow.updated_at);
       outSites.push({ ...lRow, updated_at: upd });
       lSteps.forEach(st => outSteps.push({ ...st, updated_at: upd }));
       localWinnerIds.add(id);
@@ -836,6 +949,13 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
       const sheetChanged = !bSig || sigMemo(sRow) !== bSig;
       if (localChanged && !sheetChanged) winner = 'local';
       else if (!localChanged && sheetChanged) winner = 'sheet';
+      else if (bSig && mergeBothMemo(bSig, lRow, sRow)) {
+        const m = mergeBothMemo(bSig, lRow, sRow);
+        outMemos.push({ ...m.row, updated_at: laterIso(now, sRow.updated_at) });
+        if (m.clash) conflicts.push({ type: 'memo', id, name: lRow.text || sRow.text || '', chosen: '앱', localAt: lRow.updated_at || '', sheetAt: sRow.updated_at || '' });
+        memosFromLocal++;
+        return;
+      }
       else {
         const lt = Date.parse(lRow.updated_at) || 0;
         const st = Date.parse(sRow.updated_at) || 0;
@@ -848,7 +968,7 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
         });
       }
     }
-    if (winner === 'local') { outMemos.push({ ...lRow, updated_at: lRow.updated_at || now }); memosFromLocal++; }
+    if (winner === 'local') { outMemos.push({ ...lRow, updated_at: laterIso(lRow.updated_at || now, sRow && sRow.updated_at) }); memosFromLocal++; }
     else if (winner === 'sheet') { outMemos.push({ ...sRow }); memosFromSheet++; }
     else { outMemos.push({ ...sRow }); memosSame++; }
   });
@@ -858,9 +978,96 @@ function mergeSnapshots(sheet, local, meta, nowIso) {
     report: {
       fromSheet, fromLocal, same, conflicts,
       memosFromSheet, memosFromLocal, memosSame,
-      sheetWinnerIds, localWinnerIds
+      sheetWinnerIds, localWinnerIds, bothIds
     }
   };
+}
+
+// ── 차이 보기(읽기만 함) ──────────────────────────────────────
+const SITE_LABEL = {
+  name: '현장명', brand: '브랜드', year: '연도', status: '상태', manager: '담당', period: '기간', totalAmount: '총액',
+  deposit: '계약금', midPay: '중도금', balance: '잔금', paidStage: '입금 단계', address: '주소', note: '메모'
+};
+function stepText(r) {
+  return [r.date, `${Number(r.days) || 1}일`, r.trade, r.worker, r.status, (Number(r.rate) || 0).toLocaleString('ko-KR') + '원', r.memo].filter(Boolean).join(' ');
+}
+function memoText(r) { return `${r.date} ${r.row_label || MEMO_ROW_KEY}: ${r.text}`; }
+/** 앱과 시트의 차이를 글로 만든다. 앱·시트 어느 쪽에도 쓰지 않는다. */
+function describeDiff(sheet, local, meta) {
+  const isCanceled = id => localStorage.getItem('canceled:' + id) === '1';
+  const lSites = new Map(local.sites.map(s => [s.site_id, s]));
+  const sSites = new Map(sheet.sites.map(s => [s.site_id, s]));
+  const lSteps = groupBy(local.steps, 'site_id');
+  const sSteps = groupBy(sheet.steps, 'site_id');
+  const { report } = mergeSnapshots(sheet, local, meta);
+  const title = s => s.name || s.site_id;
+  const onlyApp = local.sites.filter(s => !sSites.has(s.site_id)).map(s => '· ' + title(s));
+  const onlySheetRows = sheet.sites.filter(s => !lSites.has(s.site_id));
+  const onlySheet = onlySheetRows.filter(s => !isCanceled(s.site_id)).map(s => '· ' + title(s));
+  const deletedInApp = onlySheetRows.filter(s => isCanceled(s.site_id)).map(s => '· ' + title(s));
+  const changed = [];
+  local.sites.forEach(l => {
+    const s = sSites.get(l.site_id);
+    if (!s) return;
+    const ls = lSteps.get(l.site_id) || [];
+    const ss = sSteps.get(l.site_id) || [];
+    if (sigSite(l, ls) === sigSite(s, ss)) return;
+    const lines = [`· ${title(l)} (맞추면 ${report.bothIds.has(l.site_id) ? '양쪽을 합친' : report.localWinnerIds.has(l.site_id) ? '앱' : '시트'} 내용으로)`];
+    Object.keys(SITE_LABEL).forEach(h => {
+      const a = SITE_NUM.has(h) ? Number(l[h]) || 0 : String(l[h] || '');
+      const b = SITE_NUM.has(h) ? Number(s[h]) || 0 : String(s[h] || '');
+      if (a !== b) lines.push(`   ${SITE_LABEL[h]}: 앱 ${a.toLocaleString('ko-KR') || '(빈칸)'} / 시트 ${b.toLocaleString('ko-KR') || '(빈칸)'}`);
+    });
+    // 똑같은 공정이 두 줄이어도 개수까지 비교한다.
+    const rest = ss.map(sigStep);
+    ls.forEach(r => {
+      const i = rest.indexOf(sigStep(r));
+      if (i >= 0) rest.splice(i, 1); else lines.push('   앱 공정: ' + stepText(r));
+    });
+    const restL = ls.map(sigStep);
+    ss.forEach(r => {
+      const i = restL.indexOf(sigStep(r));
+      if (i >= 0) restL.splice(i, 1); else lines.push('   시트 공정: ' + stepText(r));
+    });
+    changed.push(lines.join('\n'));
+  });
+  const lMemos = new Map(local.staffMemos.map(m => [m.memo_id, m]));
+  const sMemos = new Map(sheet.staffMemos.map(m => [m.memo_id, m]));
+  const memoOnlyApp = local.staffMemos.filter(m => !sMemos.has(m.memo_id)).map(m => '· ' + memoText(m));
+  const memoOnlySheet = sheet.staffMemos.filter(m => !lMemos.has(m.memo_id)).map(m => '· ' + memoText(m));
+  const memoChanged = local.staffMemos.filter(m => sMemos.has(m.memo_id) && sigMemo(m) !== sigMemo(sMemos.get(m.memo_id)))
+    .map(m => `· 앱 ${memoText(m)}\n   시트 ${memoText(sMemos.get(m.memo_id))}`);
+  const groups = [
+    ['앱에만 있는 현장', onlyApp], ['시트에만 있는 현장', onlySheet], ['앱에서 지웠지만 시트에 남은 현장', deletedInApp],
+    ['내용이 다른 현장', changed],
+    ['앱에만 있는 직원일정', memoOnlyApp], ['시트에만 있는 직원일정', memoOnlySheet], ['내용이 다른 직원일정', memoChanged]
+  ].filter(g => g[1].length);
+  const head = `앱: 현장 ${local.sites.length}곳 · 공정 ${local.steps.length}줄 · 직원일정 ${local.staffMemos.length}건\n` +
+    `시트: 현장 ${sheet.sites.length}곳 · 공정 ${sheet.steps.length}줄 · 직원일정 ${sheet.staffMemos.length}건`;
+  return {
+    same: !groups.length,
+    summary: groups.map(g => `${g[0]} ${g[1].length}`).join(' · '),
+    text: [head, ...groups.map(g => `[${g[0]} ${g[1].length}]\n${g[1].join('\n')}`)].join('\n\n')
+  };
+}
+async function doDiff() {
+  setBusy(true);
+  setStatus('앱과 시트를 비교하는 중이에요…', '');
+  if (els.diffBox) els.diffBox.hidden = true;
+  try {
+    const sheet = normalizePull(await callApi({ action: 'pull' }));
+    const d = describeDiff(sheet, buildLocalSnapshot(), readMeta());
+    if (els.diffBox) { els.diffBox.textContent = d.text; els.diffBox.hidden = false; }
+    setStatus(d.same ? '앱과 시트 내용이 같아요.' : '비교만 했고 아무것도 바꾸지 않았어요. ' + d.summary, 'ok');
+  } catch (err) {
+    setStatus(err instanceof UserError ? err.message : '비교하는 중 문제가 생겼어요.', 'err');
+  } finally { setBusy(false); }
+}
+
+/** 예전 시트 코드는 공정표(막대)에 직접 쓴 글을 읽지 않고 지우므로, 그 코드가 연결돼 있으면 시트에 쓰지 않는다. */
+const OLD_SCRIPT_TEXT = '시트의 연결 코드가 아직 예전 버전이에요. Apps Script의 [배포 관리]에서 새 버전으로 배포한 뒤 다시 눌러 주세요.';
+function requireBarScript(ok) {
+  if (!ok) throw new UserError(OLD_SCRIPT_TEXT);
 }
 
 // ── 동작: 연결 확인 / 가져오기 / 내보내기 / 양방향 맞추기 ──────
@@ -874,7 +1081,9 @@ async function doPing() {
     if (typeof t.sites === 'number') parts.push('현장 ' + t.sites + '곳');
     if (typeof t.steps === 'number') parts.push('공정 ' + t.steps + '줄');
     if (typeof t.memos === 'number') parts.push('직원일정 ' + t.memos + '건');
-    setStatus(`연결되었어요! 시트: ${d.spreadsheetTitle || '이름 없음'}${parts.length ? ' · ' + parts.join(' · ') : ''}`, 'ok');
+    const found = `시트: ${d.spreadsheetTitle || '이름 없음'}${parts.length ? ' · ' + parts.join(' · ') : ''}`;
+    if (d.scriptVersion) setStatus(`연결되었어요! ${found} · 시트 코드 ${d.scriptVersion}`, 'ok');
+    else setStatus(`연결은 되었어요. ${found}\n${OLD_SCRIPT_TEXT}`, 'err');
   } catch (err) {
     setStatus(err instanceof UserError ? err.message : '연결 확인 중 문제가 생겼어요.', 'err');
   } finally { setBusy(false); }
@@ -885,7 +1094,7 @@ async function doPull() {
   setStatus('시트에서 가져오는 중이에요…', '');
   try {
     const raw = await callApi({ action: 'pull' });
-    const snap = normalizePull(raw);
+    const snap = dropCanceledSites(normalizePull(raw));
     if (!snap.sites.length && readCustomIds().length) {
       setStatus('시트에 현장이 하나도 없어서 가져오지 않았어요. 앱 일정표는 그대로예요. 먼저 [시트로 내보내기]를 눌러 주세요.', 'err');
       return;
@@ -922,16 +1131,28 @@ function conflictNames(conflicts) {
 async function doPush() {
   setBusy(true);
   try {
-    const local = buildLocalSnapshot();
+    let local = buildLocalSnapshot();
     if (!local.sites.length && !local.staffMemos.length) {
       setStatus('내보낼 현장이나 직원일정이 없어요.', '');
       return;
     }
     setStatus('시트에 쓸 내용을 미리 확인하는 중이에요…', '');
-    const preview = await callApi({
+    requireBarScript((await callApi({ action: 'ping' })).scriptVersion);
+    const dryRun = snap => callApi({
       action: 'push', dryRun: true,
-      sites: local.sites, steps: local.steps, stepSiteIds: local.order, staffMemos: local.staffMemos
+      sites: snap.sites, steps: snap.steps, stepSiteIds: snap.order, staffMemos: snap.staffMemos
     });
+    let preview = await dryRun(local);
+    const newerInSheet = conflictNames(preview.conflicts);
+    if (newerInSheet && window.confirm(
+      `시트에서 더 나중에 고친 줄이 있어요: ${newerInSheet}\n\n이 줄도 앱 내용으로 덮을까요?\n\n[확인] 앱이 맞아요. 시트를 앱 내용으로 바꿔요.\n[취소] 이 줄은 시트 내용을 그대로 둬요.`
+    )) {
+      // 시트 서버는 수정 시각이 더 늦은 쪽을 남기므로, 앱 줄의 수정 시각을 지금으로 올려 다시 확인한다.
+      const now = new Date().toISOString();
+      const stamp = rows => rows.map(row => ({ ...row, updated_at: now }));
+      local = { sites: stamp(local.sites), steps: stamp(local.steps), staffMemos: stamp(local.staffMemos), order: local.order };
+      preview = await dryRun(local);
+    }
     const c = preview.counts || {};
     const changed = (c.sitesCreated || 0) + (c.sitesUpdated || 0) + (c.stepsWritten || 0) + (c.memosCreated || 0) + (c.memosUpdated || 0);
     const conflictLine = conflictNames(preview.conflicts);
@@ -942,7 +1163,7 @@ async function doPush() {
     const ok = window.confirm(
       `시트로 내보낼까요?\n\n${summarizePush(c)}` +
       (conflictLine ? `\n\n시트가 더 최신이라 건너뛸 줄: ${conflictLine}` : '') +
-      `\n\n앱 내용으로 시트의 현장목록·공정일정·직원일정을 덮어써요.`
+      `\n\n앱 내용으로 시트의 현장목록·공정일정·직원일정을 덮어써요. 시트에만 있는 줄은 지워지지 않아요.`
     );
     if (!ok) { setStatus('내보내기를 취소했어요.', ''); return; }
     const res = await callApi({
@@ -959,55 +1180,92 @@ async function doPush() {
   } finally { setBusy(false); }
 }
 
+/** 앱의 회사 자료를 서버에서 다 받기 전에 맞추면 옛 자료가 섞이므로 기다린다. */
+function requireWorkspace() {
+  if (!workspaceOwner()) throw new UserError('앱 자료를 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');
+}
 async function runMerge(opts) {
   opts = opts || {};
   const silent = !!opts.silent;
   if (busy) return;
+  if (silent && !workspaceOwner()) return;
   setBusy(true);
   if (!silent) setStatus('시트와 앱을 비교하는 중이에요…', '');
   try {
+    requireWorkspace();
+    const owner = workspaceOwner();
     const raw = await callApi({ action: 'pull' });
+    if (workspaceOwner() !== owner) throw new UserError('로그인한 계정이 바뀌어 맞추기를 멈췄어요.');
+    requireBarScript(raw.bar);
+    const deletes = pendingDeletes(raw);
     const sheet = normalizePull(raw);
-    const local = buildLocalSnapshot();
     const meta = readMeta();
+
+    if (!silent) {
+      const d = describeDiff(sheet, buildLocalSnapshot(), meta);
+      if (!d.same && !window.confirm(`앱과 시트를 맞출까요?\n\n${d.summary}\n\n한쪽에서만 고친 것은 다른 쪽에 반영하고, 같은 것을 둘 다 고쳤으면 앱 내용을 써요. 자세한 내용은 [차이 보기]에서 볼 수 있어요.`)) {
+        setStatus('맞추기를 취소했어요. 앱은 바뀌지 않았어요.', '');
+        return;
+      }
+    }
+
+    const removed = applySheetMemoDeletes(raw.deletedMemoIds, meta);
+    const live = dropCanceledSites(sheet);
+    const local = buildLocalSnapshot();
     const now = new Date().toISOString();
-    const merged = mergeSnapshots(sheet, local, meta, now);
+    const merged = mergeSnapshots(live, local, meta, now);
     const rep = merged.report;
     const mergedSnap = merged.snapshot;
 
-    // 시트가 이긴 현장만 앱에 다시 쓴다(앱이 이긴 현장은 앱의 기존 자료를 그대로 둔다).
+    // 시트에서 바뀐 현장만 앱에 다시 쓴다(앱에서만 바뀐 현장은 앱의 기존 자료를 그대로 둔다).
     if (rep.sheetWinnerIds.size > 0) {
       applySnapshotToLocal(mergedSnap, { onlySiteIds: rep.sheetWinnerIds });
     } else {
-      // 직원일정은 합친 결과로 항상 맞춘다.
-      applyingSheet = true;
-      try {
-        localStorage.setItem('gantt_memos', JSON.stringify(mergedSnap.staffMemos.map(memoRowToAppObj).filter(Boolean)));
-      } finally { applyingSheet = false; }
+      const next = JSON.stringify(mergedSnap.staffMemos.map(memoRowToAppObj).filter(Boolean));
+      if (next !== localStorage.getItem('gantt_memos')) {
+        applyingSheet = true;
+        try { localStorage.setItem('gantt_memos', next); } finally { applyingSheet = false; }
+        try { window.dispatchEvent(new Event('storage')); } catch (_) {}
+      }
     }
     // 시트에서 가져온 변경이 파이어베이스 작업공간(팀원 앱)에도 바로 퍼지게 한다.
     try { if (typeof window.MM_FLUSH_SYNC === 'function') await window.MM_FLUSH_SYNC(); } catch (_) {}
 
-    // 앱이 이긴 현장(과 새 메모)을 시트로 보낸다.
-    const pushRes = await callApi({
-      action: 'push', dryRun: false,
-      sites: mergedSnap.sites,
-      steps: mergedSnap.steps,
-      stepSiteIds: Array.from(rep.localWinnerIds),
-      staffMemos: mergedSnap.staffMemos
+    // 앱에서 바뀐 것이 있을 때만 시트에 쓴다. 바뀐 것이 없는데 쓰면 막대 탭이 괜히 다시 확인된다.
+    const needPush = rep.localWinnerIds.size > 0 || rep.memosFromLocal > 0 || deletes.sites.length > 0 || deletes.memos.length > 0;
+    let pushRes = null;
+    if (needPush) {
+      pushRes = await callApi({
+        action: 'push', dryRun: false,
+        sites: mergedSnap.sites.filter(s => rep.localWinnerIds.has(s.site_id)),
+        steps: mergedSnap.steps.filter(s => rep.localWinnerIds.has(s.site_id)),
+        stepSiteIds: Array.from(rep.localWinnerIds),
+        staffMemos: mergedSnap.staffMemos,
+        deletedSiteIds: deletes.sites,
+        deletedMemoIds: deletes.memos
+      });
+    }
+    // 그 사이 시트에서 또 고쳐 거절된 것은 예전 기준을 남겨, 다음 번에 양쪽 수정을 합친다.
+    const sigs = makeSnapshotSigs(mergedSnap.sites, mergedSnap.steps, mergedSnap.staffMemos);
+    ((pushRes && pushRes.conflicts) || []).forEach(c => {
+      const kind = c && c.type === 'memo' ? 'memos' : 'sites';
+      if (!c || !sigs[kind][c.id]) return;
+      if (meta[kind][c.id]) sigs[kind][c.id] = meta[kind][c.id]; else delete sigs[kind][c.id];
     });
-    writeMeta(makeSnapshotSigs(mergedSnap.sites, mergedSnap.steps, mergedSnap.staffMemos));
-    await markSynced(new Date().toISOString());
+    writeMeta(sigs);
+    const changed = needPush || rep.fromSheet > 0 || rep.memosFromSheet > 0 || removed > 0;
+    if (changed || !silent) await markSynced(new Date().toISOString());
 
     const cf = rep.conflicts || [];
     const cfNames = conflictNames(cf);
-    const summary = `양방향 맞추기 완료 — 시트→앱 ${rep.fromSheet}곳 · 앱→시트 ${rep.fromLocal}곳 · 그대로 ${rep.same}곳` +
-      (cf.length ? ` · 둘 다 바뀐 ${cf.length}곳은 더 최신 것 사용 (${cfNames})` : '');
-    if (silent) {
-      setStatus(summary, 'ok');
-    } else {
-      setStatus(summary + (pushRes && pushRes.counts ? ` / 시트 저장: ${summarizePush(pushRes.counts)}` : ''), 'ok');
-    }
+    const warn = ((raw.bar && raw.bar.warnings) || []).concat((pushRes && pushRes.gantt && pushRes.gantt.warnings) || []).filter((w, i, all) => all.indexOf(w) === i);
+    const delCount = removed + ((pushRes && pushRes.counts && ((pushRes.counts.memosDeleted || 0) + (pushRes.counts.sitesDeleted || 0))) || 0);
+    const summary = `맞추기 완료 (${formatLocalTime(new Date().toISOString()).slice(-5)}) — 현장: 시트→앱 ${rep.fromSheet} · 앱→시트 ${rep.fromLocal} · 합침 ${rep.bothIds.size}` +
+      ` / 직원일정: 시트→앱 ${rep.memosFromSheet} · 앱→시트 ${rep.memosFromLocal}` +
+      (delCount ? ` / 지움 ${delCount}` : '') +
+      (cf.length ? ` · 같은 것을 둘 다 고쳐 한쪽을 쓴 곳: ${cfNames}` : '') +
+      (warn.length ? ` · 확인: ${warn.slice(0, 2).join(' ')}` : '');
+    setStatus(summary, 'ok');
   } catch (err) {
     if (!silent) setStatus(err instanceof UserError ? err.message : '양방향 맞추기 중 문제가 생겼어요.', 'err');
     else setStatus('자동 맞추기 실패: ' + (err instanceof UserError ? err.message : '알 수 없는 오류'), 'err');
@@ -1018,14 +1276,26 @@ async function runMerge(opts) {
 function updateAutoTimer() {
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
   if (!config.autoSync) return;
-  autoTimer = setInterval(() => {
-    if (busy) return;
-    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
-    const s = getSession();
-    if (s.role !== 'owner' || !config.url || !config.token) return;
-    runMerge({ silent: true });
-  }, AUTO_SYNC_MS);
+  autoTimer = setInterval(autoMerge, AUTO_SYNC_MS);
+  setTimeout(autoMerge, 3000); // 앱을 열면 1분을 기다리지 않고 바로 맞춘다.
 }
+let lastAutoAt = 0;
+let waitTimer = null;
+function autoMerge() {
+  if (busy || !config.autoSync) return;
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  const s = getSession();
+  if (s.role !== 'owner' || !config.url || !config.token) return;
+  if (!workspaceOwner()) {
+    clearTimeout(waitTimer);
+    waitTimer = setTimeout(autoMerge, 3000);
+    return;
+  }
+  if (Date.now() - lastAutoAt < 10000) return;
+  lastAutoAt = Date.now();
+  runMerge({ silent: true });
+}
+document.addEventListener('visibilitychange', autoMerge); // 다른 앱을 보다가 돌아왔을 때
 function refreshSection() {
   const s = getSession();
   const isOwner = s.role === 'owner' && !!s.uid;
@@ -1042,6 +1312,7 @@ if (els.save) els.save.addEventListener('click', () => saveConfig());
 if (els.ping) els.ping.addEventListener('click', () => doPing());
 if (els.pull) els.pull.addEventListener('click', () => doPull());
 if (els.push) els.push.addEventListener('click', () => doPush());
+if (els.diff) els.diff.addEventListener('click', () => doDiff());
 if (els.merge) els.merge.addEventListener('click', () => runMerge({}));
 if (els.auto) els.auto.addEventListener('change', () => {
   config = { ...config, autoSync: !!(els.auto && els.auto.checked) };
