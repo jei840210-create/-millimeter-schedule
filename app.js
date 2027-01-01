@@ -1502,6 +1502,7 @@
     return out;
   }
 
+  const GANTT_CELL_W = 46;
   let ganttYear = new Date().getFullYear();
   let ganttOlderYearsOpen = false;
   let mmGanttFirstOpen = true;
@@ -1799,7 +1800,7 @@
     const startDate = new Date(ganttYear, 0, 1);
     const endDate = new Date(ganttYear, 11, 31);
     const totalDays = Math.round((endDate - startDate) / 86400000) + 1;
-    const cellW = 46;
+    const cellW = GANTT_CELL_W;
     const dows = ['일','월','화','수','목','금','토'];
     const days = [];
     const monthStartIdx = {};
@@ -2646,7 +2647,7 @@
       b.classList.toggle('active-state', b.dataset.st === editingStatus);
     });
     document.getElementById('copyPreviewBox').style.display = 'none';
-    initDragCalForStep(st.date, site.year);
+    initDragCalForStep(st.date, site.year, site);
     window.__stepInitialSnap = JSON.stringify({
       t: '',
       w: document.getElementById('stWorker').value,
@@ -2708,8 +2709,8 @@
     }
     grid.innerHTML = html;
   }
-  function initDragCalForStep(dateStr, baseYear) {
-    const expanded = expandDates(dateStr, baseYear);
+  function initDragCalForStep(dateStr, baseYear, site) {
+    const expanded = site ? expandStepDatesForSite(site, dateStr) : expandDates(dateStr, baseYear);
     if (expanded.length) {
       dcStartKey = expanded[0];
       dcEndKey = expanded[expanded.length - 1];
@@ -2730,6 +2731,33 @@
       document.getElementById('dcHint').textContent = '하루는 톡 누르고, 2~3일 이상은 손가락으로 쭉 드래그하세요.';
     }
     renderDragCal();
+  }
+  // 공정 날짜는 '1/5'처럼 연도 없이 저장되고 연도는 현장 기간으로 정해진다.
+  // 달력에서 고른 연도가 현장 기간으로 나오지 않으면, 그 날짜까지 현장 기간을 늘려 연도를 맞춘다.
+  // 반환: 바꿀 것 없음 null · 늘릴 기간 { period, year } · 맞출 수 없음 { error: true }
+  function periodPatchForPickedDate(site, dateText, self) {
+    if (!dcStartKey) return null;
+    const a = dcEndKey && dcEndKey < dcStartKey ? dcEndKey : dcStartKey;
+    const b = dcEndKey && dcEndKey > dcStartKey ? dcEndKey : dcStartKey;
+    const md = k => `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))}`;
+    // 날짜 칸에 직접 적은 경우에는 고른 연도를 알 수 없으므로 현장 기간을 그대로 따른다.
+    if (dateText !== (a === b ? md(a) : `${md(a)}~${md(b)}`)) return null;
+    if (expandStepDatesForSite(site, dateText)[0] === a) return null;
+    const p = parsePeriodToDates(site.period, site.year);
+    const start = p.start && p.start < a ? p.start : a;
+    const end = p.end && p.end > b ? p.end : b;
+    const next = { period: formatPeriodFromDates(start, end), year: Number(start.slice(0, 4)) };
+    const moved = { ...site, ...next };
+    const othersKept = site.steps.every(st => st === self ||
+      expandStepDatesForSite(site, st.date)[0] === expandStepDatesForSite(moved, st.date)[0]);
+    if (!othersKept || expandStepDatesForSite(moved, dateText)[0] !== a) return { error: true };
+    return next;
+  }
+  function savePeriodPatch(site, patch) {
+    if (!patch) return;
+    let prev = {};
+    try { prev = JSON.parse(localStorage.getItem('sitemeta:' + site.id) || '{}') || {}; } catch {}
+    localStorage.setItem('sitemeta:' + site.id, JSON.stringify({ ...prev, ...patch }));
   }
   const dcGridEl = document.getElementById('dcGrid');
   document.getElementById('dcPrev').addEventListener('click', () => {
@@ -2807,11 +2835,19 @@
     }
     const rateEl = document.getElementById('stRate');
     const rateVal = parseNumInput(rateEl ? rateEl.value : '');
-    if (!rateVal) {
+    // 일당 0원은 직접 0을 적었거나 원래 일당이 없던 공정일 때만 그대로 저장한다(빈칸 실수는 막는다).
+    const rateBlank = !String(rateEl ? rateEl.value : '').trim();
+    if (rateBlank && !(mode === 'edit' && stepObj && !Number(stepObj.rate))) {
       showToast('1일 일당을 입력해 주세요.');
       if (rateEl) { try { rateEl.focus(); } catch (_) {} }
       return;
     }
+    const periodPatch = periodPatchForPickedDate(site, document.getElementById('stDate').value.trim(), stepObj);
+    if (periodPatch && periodPatch.error) {
+      showToast('현장 기간과 너무 떨어진 날짜예요. 현장 기간을 먼저 고쳐 주세요.');
+      return;
+    }
+    const periodNote = periodPatch ? ` 현장 기간도 ${periodPatch.period}로 늘렸어요.` : '';
     if (mode === 'add') {
       const trade = document.getElementById('stTradeInput').value.trim();
       if (!trade) { showToast('공정을 선택하거나 이름을 입력해 주세요.'); return; }
@@ -2830,8 +2866,9 @@
       try { list = JSON.parse(localStorage.getItem('customsteps:' + site.id) || '[]'); } catch {}
       list.push(newStep);
       localStorage.setItem('customsteps:' + site.id, JSON.stringify(list));
+      savePeriodPatch(site, periodPatch);
       stepSheet.classList.remove('open');
-      showToast(`'${trade}' 공정을 추가했어요.`);
+      showToast(`'${trade}' 공정을 추가했어요.${periodNote}`);
       render();
       return;
     }
@@ -2857,8 +2894,9 @@
       localStorage.setItem(`step:${site.id}:${saveIdx}`, JSON.stringify(payload));
     }
     if (stepObj && stepObj._workerJobId) mirrorStatusToWorkerJob(stepObj._workerJobId, editingStatus);
+    savePeriodPatch(site, periodPatch);
     stepSheet.classList.remove('open');
-    showToast(`${stepObj.trade} 공정을 저장했어요.`);
+    showToast(`${stepObj.trade} 공정을 저장했어요.${periodNote}`);
     render();
   });
   document.getElementById('deleteStepBtn').addEventListener('click', () => {
@@ -3073,6 +3111,21 @@
       const ed = eIso ? new Date(eIso + 'T00:00:00') : new Date(sd.getTime() + 19 * 86400000);
       const rawSteps = make20DaySteps(sd.getMonth() + 1, sd.getDate(), DEFAULT_TRADES.map(() => 'wait'));
       const totalDays = Math.max(1, Math.round((ed - sd) / 86400000) + 1);
+      // 기본 20일 일정보다 짧은 공사는 마감 전 공정들을 비율대로 줄여 종료일 안에 넣는다(겹치는 날은 층으로 쌓인다).
+      const beforeEnd = rawSteps.slice(0, -1);
+      const baseDays = beforeEnd.reduce((sum, st) => sum + st.days, 0);
+      const room = Math.max(1, totalDays - 1);
+      if (room < baseDays) {
+        let used = 0;
+        beforeEnd.forEach(st => {
+          const from = Math.floor(used * room / baseDays);
+          used += st.days;
+          const to = Math.max(from, Math.floor(used * room / baseDays) - 1);
+          const day = n => new Date(sd.getFullYear(), sd.getMonth(), sd.getDate() + n);
+          st.date = fmtRange(day(from), day(to));
+          st.days = to - from + 1;
+        });
+      }
       if (rawSteps.length && totalDays >= 1) {
         // Always ensure 마감 sits on the ending date
         const last = rawSteps[rawSteps.length - 1];
@@ -3150,7 +3203,7 @@
       sessionStorage.setItem('mm_gantt_year', String(ganttYear));
       const sd = new Date(newS + 'T00:00:00');
       const doy = Math.round((sd - new Date(year, 0, 1)) / 86400000);
-      pendingGanttScroll = Math.max(0, (doy - 1) * 34);
+      pendingGanttScroll = Math.max(0, (doy - 1) * GANTT_CELL_W);
       activeTab = 'calendar';
       selectedSiteId = null;
       showToast(`'${name}' 계약 전 테두리 일정으로 ${year}년 공정표에 올렸어요.`);
