@@ -1064,6 +1064,12 @@ async function doDiff() {
   } finally { setBusy(false); }
 }
 
+/** 예전 시트 코드는 공정표(막대)에 직접 쓴 글을 읽지 않고 지우므로, 그 코드가 연결돼 있으면 시트에 쓰지 않는다. */
+const OLD_SCRIPT_TEXT = '시트의 연결 코드가 아직 예전 버전이에요. Apps Script의 [배포 관리]에서 새 버전으로 배포한 뒤 다시 눌러 주세요.';
+function requireBarScript(ok) {
+  if (!ok) throw new UserError(OLD_SCRIPT_TEXT);
+}
+
 // ── 동작: 연결 확인 / 가져오기 / 내보내기 / 양방향 맞추기 ──────
 async function doPing() {
   setBusy(true);
@@ -1075,7 +1081,9 @@ async function doPing() {
     if (typeof t.sites === 'number') parts.push('현장 ' + t.sites + '곳');
     if (typeof t.steps === 'number') parts.push('공정 ' + t.steps + '줄');
     if (typeof t.memos === 'number') parts.push('직원일정 ' + t.memos + '건');
-    setStatus(`연결되었어요! 시트: ${d.spreadsheetTitle || '이름 없음'}${parts.length ? ' · ' + parts.join(' · ') : ''}`, 'ok');
+    const found = `시트: ${d.spreadsheetTitle || '이름 없음'}${parts.length ? ' · ' + parts.join(' · ') : ''}`;
+    if (d.scriptVersion) setStatus(`연결되었어요! ${found} · 시트 코드 ${d.scriptVersion}`, 'ok');
+    else setStatus(`연결은 되었어요. ${found}\n${OLD_SCRIPT_TEXT}`, 'err');
   } catch (err) {
     setStatus(err instanceof UserError ? err.message : '연결 확인 중 문제가 생겼어요.', 'err');
   } finally { setBusy(false); }
@@ -1129,6 +1137,7 @@ async function doPush() {
       return;
     }
     setStatus('시트에 쓸 내용을 미리 확인하는 중이에요…', '');
+    requireBarScript((await callApi({ action: 'ping' })).scriptVersion);
     const dryRun = snap => callApi({
       action: 'push', dryRun: true,
       sites: snap.sites, steps: snap.steps, stepSiteIds: snap.order, staffMemos: snap.staffMemos
@@ -1187,6 +1196,7 @@ async function runMerge(opts) {
     const owner = workspaceOwner();
     const raw = await callApi({ action: 'pull' });
     if (workspaceOwner() !== owner) throw new UserError('로그인한 계정이 바뀌어 맞추기를 멈췄어요.');
+    requireBarScript(raw.bar);
     const deletes = pendingDeletes(raw);
     const sheet = normalizePull(raw);
     const meta = readMeta();
