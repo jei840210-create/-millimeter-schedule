@@ -1509,8 +1509,11 @@
   }
 
   const GANTT_CELL_W = 46;
-  // 공정표 윗줄(직원·결제일·설계팀·비고)은 하루를 항상 3칸으로 나눠 보여 준다. 4건 이상 겹칠 때만 칸이 늘어난다.
+  // 공정표 윗줄(직원·결제일·설계팀·비고)은 하루에 3줄까지 보여 준다. 그보다 많으면 칸 아래에 ··· 표시만 하고, 칸을 누르면 모두 보인다.
   const MEMO_SLOTS = 3;
+  const MEMO_MORE_H = 7;
+  // 줄 이름 → 그 줄의 날짜 창을 여는 함수(공정표를 그릴 때마다 새로 채운다)
+  let memoDayOpeners = {};
   let ganttYear = new Date().getFullYear();
   let ganttOlderYearsOpen = false;
   let mmGanttFirstOpen = true;
@@ -1924,6 +1927,7 @@
       return title.indexOf(prefix) === 0 ? title : `${prefix} ${title}`.trim();
     }
     const pinRowStates = [];
+    memoDayOpeners = {};
     pinnedRows.forEach((pr, pIdx) => {
       const isLastPinned = pIdx === pinnedRows.length - 1;
       const bBottom = isLastPinned ? '1.5px solid rgb(127 127 127 / .28)' : '1px solid rgb(127 127 127 / .12)';
@@ -1960,7 +1964,7 @@
         else memoLaneEnds[lane] = p.eIdx;
         p.lane = lane;
       });
-      const memoLaneH = 17;
+      const memoLaneH = 13;
       const memoLaneGap = 1;
       const memoPad = 2;
       const rowH = memoPad * 2 + MEMO_SLOTS * memoLaneH + (MEMO_SLOTS - 1) * memoLaneGap;
@@ -1991,20 +1995,24 @@
         const dayIdx = Math.max(0, Math.min(totalDays - 1, Math.floor(x / cellW)));
         openMemoDay(dayIdx);
       });
-      // 누른 날짜의 칸(3칸)을 그대로 펼쳐 전체 글씨를 보여 주는 창
+      // 누른 날짜의 일정을 모두 펼쳐 전체 글씨를 보여 주는 창
       const openMemoDay = (dayIdx) => {
         const day = days[dayIdx];
         if (!day) return;
-        const slots = [];
-        rowMemoPlaced.forEach(p => {
-          if (p.sIdx <= dayIdx && dayIdx <= p.eIdx) {
-            slots[p.lane] = { mm: p.mm, text: memoBarText(p.mm, p.info) || displayName, owner: p.info.matched ? pr.key : MEMO_ROW_KEY };
-          }
-        });
-        openMemoDaySheet(pr.key, day.key, slots);
+        const items = rowMemoPlaced
+          .filter(p => p.sIdx <= dayIdx && dayIdx <= p.eIdx)
+          .sort((a, b) => a.lane - b.lane)
+          .map(p => ({ mm: p.mm, text: memoBarText(p.mm, p.info) || displayName, owner: p.info.matched ? pr.key : MEMO_ROW_KEY }));
+        openMemoDaySheet(pr.key, day.key, items);
       };
-      const pinBars = [];
+      memoDayOpeners[pr.key] = iso => openMemoDay(dayIndex[iso]);
+      const moreDayList = [];
+      const moreDays = new Set();
       rowMemoPlaced.forEach(({ mm, info, sIdx, eIdx, lane }) => {
+        if (lane >= MEMO_SLOTS) {
+          for (let i = sIdx; i <= eIdx; i++) moreDays.add(i);
+          return;
+        }
         const barW = (eIdx - sIdx + 1) * cellW - 3;
         const mseg = document.createElement('button');
         const mmColor = (mm.colorExplicit === true) ? ((mm.color && mm.color !== 'none') ? mm.color : 'none') : displayColor;
@@ -2013,13 +2021,24 @@
         mseg.type = 'button';
         const memoFullText = memoBarText(mm, info) || displayName;
         const memoChars = Array.from(memoFullText);
-        let memoEstW = 0;
-        for (const ch of memoChars) memoEstW += ch.charCodeAt(0) > 127 ? 10 : 6;
-        // 좁은 칸(하루 막대 포함)이나 글씨가 넘치는 막대는 '…' 대신 앞 4글자만 보여 준다.
-        const memoClipped = barW <= 46 || memoEstW > Math.max(12, barW - 6);
-        // 앞 4글자는 하루 칸(46px) 안에도 4번째 글자까지 다 들어오게 여백·자간을 살짝 줄인다.
-        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH}px;left:${sIdx * cellW + 2}px;width:${barW}px;font-size:${barW < 42 ? '9.5px' : '10px'};padding:0 ${memoClipped ? 1 : 3}px;${memoClipped ? 'letter-spacing:-0.05em;' : ''}` + (memoTextOnly ? '' : `background:${mmColor};color:#FFFFFF;`);
-        mseg.textContent = memoClipped ? memoChars.slice(0, 4).join('') : memoFullText;
+        const estW = chars => chars.reduce((w, ch) => w + (ch === ' ' ? 0.2 : ch.charCodeAt(0) > 127 ? 0.82 : 0.58), 0);
+        // 한 줄에 다 안 들어가면 '…' 없이 앞 5글자(띄어쓰기 제외)만 보여 준다.
+        const innerW = barW - 4;
+        const memoClipped = estW(memoChars) * 9.5 > innerW;
+        let shown = memoChars;
+        if (memoClipped) {
+          const fitCount = barW > cellW ? Math.floor(innerW / (0.82 * 9.5)) : 5;
+          let n = 0;
+          shown = [];
+          for (const ch of memoChars) {
+            if (ch !== ' ' && ++n > fitCount) break;
+            shown.push(ch);
+          }
+          if (shown[shown.length - 1] === ' ') shown.pop();
+        }
+        const memoFont = Math.max(8, Math.min(9.5, Math.floor(innerW / estW(shown) * 10) / 10));
+        mseg.style.cssText = `top:${memoPad + lane * (memoLaneH + memoLaneGap)}px;height:${memoLaneH}px;line-height:${memoLaneH - 2}px;left:${sIdx * cellW + 2}px;width:${barW}px;font-size:${memoFont}px;padding:0 1px;letter-spacing:-0.05em;` + (memoTextOnly ? '' : `background:${mmColor};color:#FFFFFF;`);
+        mseg.textContent = shown.join('');
         mseg.title = `${info.matched ? displayName : info.rawOwner + ' · 비고'} · ${mm.title || ''}${mm.memo ? ' · ' + mm.memo : ''}`;
         if (memoClipped) mseg.classList.add('is-clipped');
         mseg.addEventListener('click', (e) => {
@@ -2028,10 +2047,17 @@
           openMemoDay(Math.max(sIdx, Math.min(eIdx, Math.floor(x / cellW))));
         });
         tr.appendChild(mseg);
-        pinBars.push({ sIdx, eIdx, lane });
+      });
+      moreDays.forEach(i => {
+        const more = document.createElement('span');
+        more.className = 'gantt-memo-more';
+        more.style.cssText = `top:${memoPad + MEMO_SLOTS * (memoLaneH + memoLaneGap) - 1}px;left:${i * cellW}px;width:${cellW}px;height:${MEMO_MORE_H}px;`;
+        more.title = '일정이 더 있어요';
+        tr.appendChild(more);
+        moreDayList.push(i);
       });
       tracks.appendChild(tr);
-      pinRowStates.push({ lr, tr, bars: pinBars, memoLaneH, memoLaneGap, memoPad });
+      pinRowStates.push({ lr, tr, moreDays: moreDayList, baseH: rowH });
     });
 
     wireGanttYearChips(card, _curYear, render);
@@ -2190,15 +2216,11 @@
     emptyRow.textContent = '이 기간에는 잡힌 공사가 없어요. 위쪽 월 버튼으로 이동해 보세요.';
     tracks.appendChild(emptyRow);
 
-    // 직원·비고 줄은 늘 3칸 높이. 보이는 날짜에 4건 이상 겹친 날이 있을 때만 그만큼 늘린다.
+    // 직원·비고 줄은 늘 3줄 높이. 보이는 날짜에 4건 이상인 날이 있으면 ··· 표시 자리만큼만 늘린다.
     // 왼쪽 이름 칸(lr)과 오른쪽 트랙(tr)을 항상 같은 높이로 맞춰 어긋남을 없앤다.
     function updatePinnedRowHeights(visStart, visEnd) {
-      pinRowStates.forEach(({ lr, tr, bars, memoPad, memoLaneH, memoLaneGap }) => {
-        let lanes = MEMO_SLOTS;
-        bars.forEach(b => {
-          if (b.eIdx >= visStart && b.sIdx <= visEnd) lanes = Math.max(lanes, b.lane + 1);
-        });
-        const rowH = memoPad * 2 + lanes * memoLaneH + (lanes - 1) * memoLaneGap;
+      pinRowStates.forEach(({ lr, tr, moreDays, baseH }) => {
+        const rowH = baseH + (moreDays.some(i => i >= visStart && i <= visEnd) ? MEMO_MORE_H : 0);
         lr.style.height = rowH + 'px';
         tr.style.height = rowH + 'px';
       });
@@ -3536,54 +3558,65 @@
     sel.innerHTML = html;
     sel.value = (cur && (names.indexOf(cur) >= 0 || isFixed || cur === extra)) ? cur : MEMO_ROW_KEY;
   }
-  // 공정표에서 직원·결제일·설계팀·비고 칸을 누르면 뜨는 창: 그날의 칸별 전체 글씨 + 수정 · 추가 · 닫기
+  // 공정표에서 직원·결제일·설계팀·비고 칸을 누르면 뜨는 창: 그날 일정의 전체 글씨 + 수정 · 일정 추가 · 닫기(줄 수 제한 없음)
   const memoDaySheet = document.getElementById('memoDaySheet');
   const closeMemoDaySheet = () => memoDaySheet.classList.remove('open');
-  function openMemoDaySheet(rowKey, dateIso, slots) {
+  // 날짜 창에서 수정·추가로 들어갔으면 저장·삭제 뒤 그 날짜 창으로 돌아와 이어서 넣을 수 있게 한다.
+  let memoReturnDay = null;
+  function reopenMemoDay(owner, start, end) {
+    const back = memoReturnDay;
+    memoReturnDay = null;
+    if (!back) return;
+    const rowKey = !owner ? back.rowKey : (memoDayOpeners[owner] ? owner : MEMO_ROW_KEY);
+    const iso = !start || (start <= back.dateIso && back.dateIso <= end) ? back.dateIso : start;
+    if (memoDayOpeners[rowKey]) memoDayOpeners[rowKey](iso);
+  }
+  function openMemoDaySheet(rowKey, dateIso, items) {
     const [y, m, d] = dateIso.split('-').map(Number);
     const dow = ['일','월','화','수','목','금','토'][new Date(y, m - 1, d).getDay()];
     document.getElementById('memoDayTitle').textContent = rowKey;
     document.getElementById('memoDayDate').textContent = `${m}월 ${d}일 (${dow})`;
     const list = document.getElementById('memoDayList');
     list.innerHTML = '';
-    const add = () => { closeMemoDaySheet(); openMemoSheet(null, rowKey, dateIso); };
+    const openEditor = (mm, owner) => { closeMemoDaySheet(); openMemoSheet(mm, owner, dateIso); memoReturnDay = { rowKey, dateIso }; };
     const md = iso => iso.split('-').slice(1).map(Number).join('/');
-    for (let i = 0; i < Math.max(MEMO_SLOTS, slots.length); i++) {
-      const slot = slots[i];
+    items.forEach(item => {
       const row = document.createElement('div');
-      row.className = 'memo-day-slot' + (slot ? '' : ' is-empty');
+      row.className = 'memo-day-slot';
       const txt = document.createElement('div');
       txt.className = 'memo-day-text';
-      txt.textContent = slot ? slot.text : '비어 있음';
-      if (slot) {
-        const start = slot.mm.start || '', end = slot.mm.end || start;
-        const memo = String(slot.mm.memo || '').trim();
-        const subText = [start && end !== start ? `${md(start)} ~ ${md(end)}` : '', /^시트 줄:/.test(memo) ? '' : memo].filter(Boolean).join(' · ');
-        if (subText) {
-          const sub = document.createElement('div');
-          sub.className = 'memo-day-sub';
-          sub.textContent = subText;
-          txt.appendChild(sub);
-        }
+      txt.textContent = item.text;
+      const start = item.mm.start || '', end = item.mm.end || start;
+      const memo = String(item.mm.memo || '').trim();
+      const subText = [start && end !== start ? `${md(start)} ~ ${md(end)}` : '', /^시트 줄:/.test(memo) ? '' : memo].filter(Boolean).join(' · ');
+      if (subText) {
+        const sub = document.createElement('div');
+        sub.className = 'memo-day-sub';
+        sub.textContent = subText;
+        txt.appendChild(sub);
       }
-      row.appendChild(txt);
-      if (slot) {
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.className = 'btn memo-day-edit';
-        edit.textContent = '수정';
-        edit.setAttribute('aria-label', `${slot.text} 수정`);
-        edit.addEventListener('click', () => { closeMemoDaySheet(); openMemoSheet(slot.mm, slot.owner); });
-        row.appendChild(edit);
-      }
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn memo-day-edit';
+      edit.textContent = '수정';
+      edit.setAttribute('aria-label', `${item.text} 수정`);
+      edit.addEventListener('click', () => openEditor(item.mm, item.owner));
+      row.append(txt, edit);
       list.appendChild(row);
+    });
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'memo-day-slot is-empty';
+      empty.textContent = '아직 일정이 없어요.';
+      list.appendChild(empty);
     }
-    document.getElementById('memoDayAddBtn').onclick = add;
+    document.getElementById('memoDayAddBtn').onclick = () => openEditor(null, rowKey);
     memoDaySheet.classList.add('open');
   }
   document.getElementById('memoDayCloseBtn').addEventListener('click', closeMemoDaySheet);
   memoDaySheet.addEventListener('click', e => { if (e.target === memoDaySheet) closeMemoDaySheet(); });
   function openMemoSheet(mm, presetOwner, presetDate) {
+    memoReturnDay = null;
     const n = new Date();
     const p2 = x => String(x).padStart(2, '0');
     const todayIso = presetDate || `${n.getFullYear()}-${p2(n.getMonth()+1)}-${p2(n.getDate())}`;
@@ -3632,8 +3665,10 @@
     }
     saveGanttMemos(list);
     memoSheet.classList.remove('open');
-    showToast(editingMemoId ? `'${owner} · ${title}' 일정을 수정했어요.` : `'${owner} · ${title}' 일정을 추가했어요.`);
+    // 날짜 창으로 돌아가면 목록에 바로 보이므로, 아래쪽 버튼을 가리는 알림은 띄우지 않는다.
+    if (!memoReturnDay) showToast(editingMemoId ? `'${owner} · ${title}' 일정을 수정했어요.` : `'${owner} · ${title}' 일정을 추가했어요.`);
     render();
+    reopenMemoDay(owner, start, end < start ? start : end);
   });
   document.getElementById('memoDeleteBtn').addEventListener('click', () => {
     document.getElementById('memoDeleteConfirm').style.display = 'flex';
@@ -3648,8 +3683,9 @@
     localStorage.setItem('canceled:memo:' + editingMemoId, '1');
     saveGanttMemos(list);
     memoSheet.classList.remove('open');
-    showToast('비고 일정을 삭제했어요.');
+    if (!memoReturnDay) showToast('비고 일정을 삭제했어요.');
     render();
+    reopenMemoDay();
   });
 
   // Staff profile sheet (가입한 관리자·직원 줄에서 열림 — 직책·연락처·색은 staff_profile:<이름>에 저장)
