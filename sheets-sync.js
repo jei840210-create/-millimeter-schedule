@@ -547,6 +547,7 @@ function readMeta() {
   return { sites: m.sites && typeof m.sites === 'object' ? m.sites : {}, memos: m.memos && typeof m.memos === 'object' ? m.memos : {} };
 }
 function writeMeta(snapshotSigs) {
+  if (!workspaceOwner()) return; // 맞추는 사이에 로그아웃했으면 회사 자료를 기기에 남기지 않는다.
   try {
     localStorage.setItem(META_KEY, JSON.stringify({ savedAt: new Date().toISOString(), ownerId: workspaceOwner(), sites: snapshotSigs.sites || {}, memos: snapshotSigs.memos || {} }));
   } catch (_) {}
@@ -1303,6 +1304,7 @@ function refreshSection() {
   if (els.section) els.section.style.display = isOwner ? '' : 'none';
   if (!isOwner) {
     if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    if (els.diffBox) { els.diffBox.textContent = ''; els.diffBox.hidden = true; }
     return;
   }
   loadConfig(false).then(() => updateLastText());
